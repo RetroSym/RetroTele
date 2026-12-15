@@ -176,7 +176,7 @@ assert voice["media"] == "Voice message 0:04", voice["media"]
 assert voice["audio"]["voice"] == 1 and voice["audio"]["ext"] == "ogg", voice["audio"]
 del notes[:]
 app_for("u42").play_audio(voice)
-assert notes and "can't play" in notes[-1], notes
+assert notes and "isn't installed" in notes[-1], notes   # no tgopusdec in the test
 
 # music: label "Music Artist - Title", plays from the media folder
 music = norm(cl, {"_": "message", "id": 8, "peer_id": {"_": "peerUser", "user_id": 42}, "date": 1,
@@ -671,6 +671,58 @@ v.paint(graphics.Image.new((240, 292)), 240, 292)
 texts = [t[2] for t in graphics.drawn]
 assert u"Message" in texts and u"Only admins can post here" not in texts, texts
 
+
+# ================================================================ join / leave (from Symbigram)
+c = client()
+sent = []
+c.call = lambda f, ok, err: sent.append(f)
+c.peers["h5"]["hash"] = 77
+c.join_chat("h5", lambda r: None, lambda e: None)
+assert sent[-1]["_"] == "channels.joinChannel", sent[-1]
+assert sent[-1]["channel"]["channel_id"] == 5 and sent[-1]["channel"]["access_hash"] == 77
+c.leave_chat("h5", lambda r: None, lambda e: None)
+assert sent[-1]["_"] == "channels.leaveChannel", sent[-1]
+c.leave_chat("c900", lambda r: None, lambda e: None)
+assert sent[-1]["_"] == "messages.deleteChatUser" and sent[-1]["chat_id"] == 900, sent[-1]
+assert sent[-1]["user_id"] == {"_": "inputUserSelf"}
+c.join_invite("AbC", lambda k: None, lambda e: None)
+assert sent[-1] == {"_": "messages.importChatInvite", "hash": "AbC"}, sent[-1]
+u = {"_": "updates", "updates": [], "users": [], "chats": [], "date": 1, "seq": 0}
+assert tgclient.join_updates({"_": "messages.chatInviteJoinResultOk", "updates": u}) is u
+assert tgclient.join_updates(u) is u
+assert tgclient.join_updates({"_": "messages.chatInviteJoinResultWebView"}) is None
+
+# links typed in "New chat" / search: invite links ask to join, t.me/name opens the chat
+a = app_for("u42")
+got = []
+a.join_link = lambda h: got.append(("join", h))
+a.client.resolve_username = lambda n, ok, err: got.append(("name", n))
+appuifw.query = lambda *x, **k: 1
+for text, want in [("https://t.me/+AbC_12", ("join", "AbC_12")),
+                   ("t.me/joinchat/XyZ?x=1", ("join", "XyZ")),
+                   ("@durov", ("name", "@durov")),
+                   ("https://t.me/durov/12", ("name", "durov")),
+                   ("telegram.me/SomeChannel", ("name", "SomeChannel"))]:
+    del got[:]
+    a.lookup(text)
+    assert got == [want], (text, got)
+appuifw.query = lambda *x, **k: None
+
+# the chat menu offers Join for a channel opened by its @name, Leave once you're in
+a = app_for("h5", 0)
+a.upload = None
+a.client.peers["h5"]["left"] = 1
+a.update_chat_menu()
+labels = [x[0] for x in appuifw.app.menu]
+assert u"Join channel" in labels and u"Leave channel" not in labels, labels
+a.client.peers["h5"]["left"] = 0
+a.update_chat_menu()
+labels = [x[0] for x in appuifw.app.menu]
+assert u"Leave channel" in labels and u"Join channel" not in labels, labels
+a = app_for("c900")
+a.upload = None
+a.update_chat_menu()
+assert u"Leave group" in [x[0] for x in appuifw.app.menu]
 
 print "matrix OK: media labels, menus, chat kinds, download paths, saving files, per-kind rendering"
 shutil.rmtree(TMP)

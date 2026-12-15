@@ -1,0 +1,22 @@
+// kf_tgnative.pyd: the same compiled crypto as tgnative.mmp, built for
+// Python for S60 2.0 (Python 2.5, Nokia 808 and other Symbian^3 / Belle
+// phones). "import tgnative" finds it through the kf_ prefix; Ensymble
+// renames it to kf_tgnative_<uid>.pyd and sets its capabilities to the app's.
+TARGET        kf_tgnative.pyd
+TARGETTYPE    dll
+UID           0x1000008d 0xE7A3D5B9
+CAPABILITY    NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID      0
+EPOCSTACKSIZE 0x8000
+
+NOSTRICTDEF
+EXPORTUNFROZEN
+
+SYSTEMINCLUDE \epoc32\include\python25
+SYSTEMINCLUDE \epoc32\include\stdapis
+SYSTEMINCLUDE \epoc32\include
+
+SOURCEPATH    ..
+SOURCE        tgnative.c
+
+LIBRARY       python25.lib euser.lib libc.lib

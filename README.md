@@ -20,12 +20,34 @@ changes still need a run on the phone, their log lines are in `E:\retrotele_log.
 
 Not supported yet / known issues:
 
-- **Voice and video notes are sent from a file, not recorded in the app.** Python for S60 1.4.5 has no microphone recording API, so record with the phone's Recorder (or a video clip) first, then use *Send voice note* / *Send video note*. Incoming voice notes are Opus/OGG, which the N79 cannot decode.
+- **Voice and video notes are sent from a file, not recorded in the app.** Python for S60 1.4.5 has no microphone recording API, so record with the phone's Recorder (or a video clip) first, then use *Send voice note* / *Send video note*. Incoming voice notes (Opus/OGG) play through RetroTele's own Opus decoder (`tgopusdec.pyd`, new, not yet tried on a phone).
 - **Bluetooth and wired headsets in calls.** They are ignored: calls always use the phone microphone and the phone speaker or earpiece (key 2 toggles); RetroTele asks the phone to keep the call audio on its own speaker/earpiece even when a headset is connected. (Modern earbuds such as the Galaxy Buds 2 Pro connect to the N79 for music (A2DP) only. An experimental Bluetooth routing exists behind a config flag, see docs/CALL-277-SPEC.md.)
 - The other person's video above 240x480 is not shown until their app steps down (usually within seconds).
 - The other person's video can be choppy at times (software decoding next to our camera and the call audio).
 - Video needs the 2.7.7 call library (Settings > Call version). The 7.0.0 path is voice only, so video calls need an app that still speaks 2.7.7.
 - If call audio ever stays silent, restart the phone (the Nokia VoIP audio service can get stuck).
+
+## Nokia 808 PureView (Symbian Belle, touch): new, not yet tried on a phone
+
+`pys60/build_sis_808.sh` builds RetroTele for the Nokia 808 on **Python for S60 2.0.0**
+(the N79 build is unchanged and still uses 1.4.5):
+
+- full 360x640 screens drawn with smooth (antialiased) text, made for touch: tap to open, drag
+  to scroll with fling, long press for the message or chat menu, swipe between folder tabs, a
+  back arrow in every header, swipe right from the left edge to go back
+- the same app and features as on the N79; the compiled crypto, the video self-view and the
+  Opus decoder are rebuilt for Python 2.5 (`kf_tgnative.pyd`, `kf_tgvdisp.pyd`,
+  `kf_tgopusdec.pyd`, see `native/setup_python25_sdk.sh`)
+- from Symbigram: incoming voice messages play (Opus decoded in the app), and you can join or
+  leave channels and groups, and open `t.me/name` or invite links (`t.me/+...`) from *New chat*
+
+Install order on the 808: `pips.sis`, then `Python_2.0.0.sis` (Python for S60 2.0.0), then one of
+
+- `RetroTele-808.sis`: the app with user-grantable capabilities only, installs on a stock 808
+- `RetroTele-808-calls.sis`: the same plus the call helpers, which need a hacked phone exactly
+  like the N79 build (below). Whether the N79 call helpers work on Belle is untested.
+
+Both use UID 0xE7A3D5B8, so they are a separate app from the N79 build.
 
 ## Requirements: a hacked (unlocked) phone
 

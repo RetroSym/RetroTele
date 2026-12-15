@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 PY2=../tools/mamba/py27/bin/python2
-for f in retrotele.py launcher.py tgcrypto.py tl.py mtproto.py tgclient.py tgsrp.py tgui.py callaudio.py callvideo.py fileinfo.py filepick.py videomirror.py v7probe.py; do
+for f in retrotele.py launcher.py tgcrypto.py tl.py mtproto.py tgclient.py tgsrp.py tgui.py callaudio.py callvideo.py fileinfo.py filepick.py videomirror.py v7probe.py oggopus.py; do
   python3 tools/check_py22.py "$f"
 done
 python3 tools/check_ints.py *.py
@@ -14,6 +14,11 @@ python3 tools/check_ints.py *.py
 "$PY2" tests/test_videomirror.py
 "$PY2" tests/test_callvideo.py
 "$PY2" tests/test_v7probe.py
+# voice messages: needs the Opus source (native/opus/build_opus.sh fetches it)
+if [ -f ../native/opus/src/include/opus.h ]; then
+  OUT=/tmp/tgopusdec_host PY27="$PY2" sh ../native/tgopusdec/host_build.sh >/dev/null
+  TGOPUSDEC_DIR=/tmp/tgopusdec_host "$PY2" tests/test_oggopus.py
+fi
 if [ "$LIVE" = 1 ]; then
   "$PY2" -u tests/live_dh.py
   FUNC=help.getConfig "$PY2" -u tests/live_dh.py | tail -1 | cut -c1-200

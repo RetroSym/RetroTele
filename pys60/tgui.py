@@ -1037,6 +1037,9 @@ class ChatListView(CanvasView):
         self.draw()
 
     def key(self, k):
+        if k == "search":           # the magnifier in the touch header
+            self.app.search()
+            return
         rows = self.rows()
         n = len(rows)
         if k == "up":

@@ -25,6 +25,60 @@ def _log(msg):
 _log("")
 _log("== starter running, python " + sys.version.split(" ")[0])
 
+def _unpack808():
+    """Python for S60 2.0 (Nokia 808, build_sis_808.sh): the modules come as *.pym files
+    next to this one (the packager would otherwise only put them in lib.zip, where the
+    phone compiles them again at every start). Copy them once per build into mods\\ as
+    .py files, so Python keeps the compiled .pyc files there. lib.zip still has the
+    same modules if mods\\ can't be written."""
+    here = os.getcwd()
+    if here[-1:] != "\\":
+        here = here + "\\"
+    try:
+        f = open(here + "build808.txt", "r")
+        stamp = f.read()
+        f.close()
+    except:
+        return
+    mods = here + "mods\\"
+    old = ""
+    try:
+        f = open(mods + "build808.txt", "r")
+        old = f.read()
+        f.close()
+    except:
+        pass
+    try:
+        if old != stamp:
+            _log("starter: unpacking modules for build " + stamp.strip())
+            if not os.path.exists(mods):
+                os.mkdir(mods)
+            for n in os.listdir(here):
+                if n[-4:] != ".pym":
+                    continue
+                f = open(here + n, "rb")
+                data = f.read()
+                f.close()
+                for ext in (".pyc", ".pyo"):
+                    try:
+                        os.remove(mods + n[:-4] + ext)
+                    except:
+                        pass
+                f = open(mods + n[:-4] + ".py", "wb")
+                f.write(data)
+                f.close()
+            f = open(mods + "build808.txt", "w")
+            f.write(stamp)
+            f.close()
+        sys.path.insert(0, mods)
+        _log("starter: modules from " + mods)
+    except:
+        _log("starter: no mods folder (" + str(sys.exc_info()[1]) + "), using lib.zip")
+
+
+if sys.version[:3] >= "2.5":
+    _unpack808()
+
 _here = None
 for _drive in ["C", "E"]:
     _p = _drive + ":\\private\\" + UID + "\\"
@@ -54,7 +108,7 @@ def _fail(where):
 
 _ok = 1
 # load the helper modules one by one, so the log shows which one fails
-for _m in ["tgcrypto", "tl", "mtproto", "fileinfo", "tgclient", "tgsrp", "tgui", "callaudio", "filepick"]:
+for _m in ["tgcrypto", "tl", "mtproto", "fileinfo", "tgclient", "tgsrp", "tgui", "callaudio", "filepick", "oggopus"]:
     if _ok:
         _log("starter: loading " + _m)
         try:

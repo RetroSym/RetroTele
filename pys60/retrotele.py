@@ -701,6 +701,12 @@ class App:
             self.client.set_call_version("7.0.0")  # test: offer 7.0.0 only
         boot_log("call version %s" % self.client.call_mode)
         boot_log("native crypto: %d, full check: %d" % (tgcrypto.NATIVE, self.client.verify))
+        try:
+            import oggopus
+            tgclient.OPUS_OK[0] = oggopus.available()
+        except:
+            pass
+        boot_log("opus decoder: %d" % tgclient.OPUS_OK[0])
         self.status(u"Connecting...")
         self.client.start()
         if self.client.logged_in():
@@ -1231,7 +1237,8 @@ class App:
         q = appuifw.query(u"Search chats and contacts", "text")
         if not q:
             return
-        q = to_u(q).lower()
+        q0 = to_u(q).strip()
+        q = q0.lower()
         found = []
         seen = {}
         for r in self.dialogs + (self.archived or []):
@@ -1242,8 +1249,8 @@ class App:
             if not seen.has_key(k) and to_u(self.client.peer_name(k)).lower().find(q) >= 0:
                 found.append(k)
         if not found:
-            if appuifw.query(u"No chat found. Look up @" + q + u" on Telegram?", "query"):
-                self.lookup(to_b(q))
+            if appuifw.query(u"No chat found. Look up " + q0 + u" on Telegram?", "query"):
+                self.lookup(to_b(q0))
             return
         names = []
         for k in found:
@@ -1253,15 +1260,63 @@ class App:
             self.open_chat(found[i])
 
     def new_chat(self):
-        name = appuifw.query(u"Username (without @)", "text")
+        name = appuifw.query(u"Username or t.me link", "text")
         if name:
             self.lookup(to_b(name).strip())
 
     def lookup(self, name):
+        """@name, name, or a t.me link: t.me/name opens it, t.me/+HASH or
+        t.me/joinchat/HASH asks to join a private group or channel."""
+        name = name.strip()
+        low = name.lower()
+        for pre in ("https://", "http://"):
+            if low[:len(pre)] == pre:
+                name = name[len(pre):]
+                low = low[len(pre):]
+        for pre in ("t.me/", "telegram.me/", "telegram.dog/"):
+            if low[:len(pre)] == pre:
+                name = name[len(pre):]
+                low = low[len(pre):]
+                break
+        h = None
+        if name[:1] == "+":
+            h = name[1:]
+        elif low[:9] == "joinchat/":
+            h = name[9:]
+        if h is not None:
+            h = h.split("/")[0].split("?")[0]
+            if h and appuifw.query(u"Join this group or channel by its invite link?", "query"):
+                self.join_link(h)
+            return
+        name = name.split("/")[0].split("?")[0]
         self.status(u"Looking up...")
         self.client.resolve_username(name, lambda key, self=self: (self.done_wait(),
                                                                    self.open_chat(key)),
                                      self.load_failed)
+
+    def join_link(self, link_hash):
+        self.status(u"Joining...")
+
+        def ok(key, self=self):
+            self.done_wait()
+            self.refresh_needed()
+            if key is None:
+                self.show_toast(u"Request sent", u"The admins will let you in")
+            else:
+                self.open_chat(key)
+
+        def fail(e, self=self):
+            self.done_wait()
+            t = str(e)
+            if t.find("INVITE_REQUEST_SENT") >= 0:
+                self.show_toast(u"Request sent", u"The admins will let you in")
+            elif t.find("USER_ALREADY_PARTICIPANT") >= 0:
+                appuifw.note(u"You're already in this chat.", "info")
+            elif t.find("INVITE_HASH") >= 0:
+                appuifw.note(u"This invite link is expired or wrong.", "error")
+            else:
+                self.load_failed(e)
+        self.client.join_invite(link_hash, ok, fail)
 
     def mark_tab_read(self):
         rows = self.list_view.rows()
@@ -1361,9 +1416,46 @@ class App:
         m = m + [(u"Load older messages", self.load_older),
                  (u"Jump to latest", self.jump_latest),
                  (u"View profile", self.view_profile),
-                 (u"Refresh", self.reload_chat),
-                 (u"Back to chats", self.back_to_chats)]
+                 (u"Refresh", self.reload_chat)]
+        p = self.client.peer(key)
+        if key[0] == "h" and p.get("left"):
+            m.append((u"Join " + self.kind_word(key), self.join_current))
+        elif key[0] in ("h", "c") and not p.get("left"):
+            m.append((u"Leave " + self.kind_word(key), self.leave_current))
+        m.append((u"Back to chats", self.back_to_chats))
         appuifw.app.menu = m
+
+    def kind_word(self, key):
+        if self.client.peer(key).get("kind") == "channel":
+            return u"channel"
+        return u"group"
+
+    def join_current(self):
+        key = self.chat_key
+        self.status(u"Joining...")
+
+        def ok(res, self=self, key=key):
+            self.done_wait()
+            self.show_toast(u"Joined", to_u(self.client.peer_name(key)))
+            self.refresh_needed()
+            if self.screen == "chat" and self.chat_key == key:
+                self.update_chat_menu()
+        self.client.join_chat(key, ok, self.load_failed)
+
+    def leave_current(self):
+        key = self.chat_key
+        if not appuifw.query(u"Leave " + to_u(one_line(self.client.peer_name(key), 30)) +
+                             u"?", "query"):
+            return
+        self.status(u"Leaving...")
+
+        def ok(res, self=self, key=key):
+            self.done_wait()
+            self.show_toast(u"Left", to_u(self.client.peer_name(key)))
+            self.refresh_needed()
+            if self.screen == "chat" and self.chat_key == key:
+                self.back_to_chats()
+        self.client.leave_chat(key, ok, self.load_failed)
 
     def reload_chat(self):
         key = self.chat_key
@@ -1946,16 +2038,41 @@ class App:
         self.status(u"Saving...")
         self.client.download(info, path, ok, fail, progress)
 
+    def wav_for(self, info, path):
+        """Voice notes are Ogg Opus, which the phone can't play: decode them once into a
+        WAV file next to the download (oggopus.py + tgopusdec). None if that fails."""
+        if not tgclient.is_opus(info):
+            return path
+        wav = path + ".wav"
+        if os.path.exists(wav):
+            return wav
+        self.status(u"Decoding voice message...")
+        try:
+            import oggopus
+            t0 = time.time()
+            secs = oggopus.to_wav(path, wav)
+            self.log("opus: %.1f s decoded in %.1f s" % (secs, time.time() - t0))
+        except:
+            self.log("opus decode failed: " + str(sys.exc_info()[1]))
+            self.done_wait()
+            appuifw.note(u"Could not decode this voice message: " +
+                         to_u(str(sys.exc_info()[1])), "error")
+            return None
+        self.done_wait()
+        return wav
+
     def play_audio(self, m):
         info = m["audio"]
         if not tgclient.audio_playable(info):
-            appuifw.note(u"This is an Opus/OGG recording, which the N79 can't play yet. "
-                         u"You can still save it to the phone: Options > "
-                         u"Save voice message.", "info")
+            appuifw.note(u"This is an Opus/OGG recording, and the Opus decoder "
+                         u"(tgopusdec) isn't installed. You can still save it to the "
+                         u"phone: Options > Save voice message.", "info")
             return
         path = self.media_path(info)
         if os.path.exists(path):
-            self.open_player(info, path)
+            wav = self.wav_for(info, path)
+            if wav:
+                self.open_player(info, wav)
             return
         if not hasattr(self, "downloads"):
             self.downloads = {}
@@ -1994,7 +2111,9 @@ class App:
             del self.downloads[info["id"]]
             self.done_wait()
             if self.screen == "chat" and self.chat_key == key:
-                self.open_player(info, p)
+                wav = self.wav_for(info, p)
+                if wav:
+                    self.open_player(info, wav)
             else:
                 self.show_toast(u"Downloaded", title + u": select it to play")
 

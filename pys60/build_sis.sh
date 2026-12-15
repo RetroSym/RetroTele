@@ -26,7 +26,7 @@ if [ ! -f cert/retrotele_key.pem ]; then
   openssl rsa -in cert/retrotele_key.pem -traditional -out cert/retrotele_key.pem
 fi
 
-MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py tgclient.py tgsrp.py tgui.py callaudio.py callvideo.py filepick.py v7probe.py"
+MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py tgclient.py tgsrp.py tgui.py callaudio.py callvideo.py filepick.py v7probe.py oggopus.py"
 for f in retrotele.py launcher.py videomirror.py $MODULES; do python3 tools/check_py22.py "$f" >/dev/null; done
 python3 tools/check_ints.py retrotele.py launcher.py videomirror.py $MODULES
 
@@ -52,6 +52,13 @@ if [ -f native/tgcall.pyd ]; then
   cp native/tgcall.pyd build/app/extras/sys/bin/
   EXTRAS="--extrasdir=extras"
   echo "including native/tgcall.pyd (call test)"
+fi
+# tgopusdec.pyd: the Opus decoder that plays voice messages (oggopus.py turns them into WAV)
+if [ -f native/tgopusdec.pyd ]; then
+  mkdir -p build/app/extras/sys/bin
+  cp native/tgopusdec.pyd build/app/extras/sys/bin/
+  EXTRAS="--extrasdir=extras"
+  echo "including native/tgopusdec.pyd (voice messages)"
 fi
 # the call audio helper: runs the call itself (Opus, VoIP audio, relay protocol)
 if [ -f native/tgcallaudio.exe ]; then

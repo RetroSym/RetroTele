@@ -2,6 +2,7 @@ pys60/cert/
 pys60/build/
 tools/mamba
 tools/ensymble
+tools/ensymble20
 phone-installs/
 *.pyc
 pys60/dist/

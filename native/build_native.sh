@@ -30,6 +30,13 @@ ls -la "$HERE/../pys60/native/retrotele_rscfix.exe"
 # tgopus.lib: the Opus codec (fixed point), linked into tgcall.pyd
 sh "$HERE/opus/build_opus.sh"
 
+# tgopusdec.pyd: the Opus decoder for voice messages (pys60/oggopus.py), uses tgopus.lib
+cd "$HERE/tgopusdec/group"
+bldmake bldfiles >/dev/null 2>&1
+abld build gcce urel 2>&1 | grep -iE "error" || true
+OUT="$EPOCROOT/epoc32/release/gcce/urel/tgopusdec.pyd"
+[ -f "$OUT" ] && cp "$OUT" "$HERE/../pys60/native/tgopusdec.pyd"
+
 # call7.lib: Telegram call library 7.0.0 (DTLS client, SRTP, JSON signalling, session), linked
 # into tgcallaudio.exe together with bearssl.lib (built by ../../retrotls: sh build.sh)
 sh "$HERE/call7/build.sh" symbian
@@ -86,3 +93,15 @@ bldmake bldfiles >/dev/null 2>&1
 abld build gcce urel 2>&1 | grep -iE "error" || true
 OUT="$EPOCROOT/epoc32/release/gcce/urel/tgvdisp.pyd"
 [ -f "$OUT" ] && cp "$OUT" "$HERE/../pys60/native/tgvdisp.pyd"
+
+# Python for S60 2.0 (Nokia 808 and other Belle / Symbian^3 phones): the same tgnative and
+# tgvdisp / tgopusdec sources built against Python 2.5 as kf_<name>.pyd, used by
+# pys60/build_sis_808.sh. Needs the Python 2.5 headers in \epoc32\include\python25 and
+# python25.dso in \epoc32\release\armv5\lib (see native/README-808.md).
+for m in tgnative tgvdisp tgopusdec; do
+  cd "$HERE/$m/group25"
+  bldmake bldfiles >/dev/null 2>&1
+  abld build gcce urel 2>&1 | grep -iE "error" || true
+  OUT="$EPOCROOT/epoc32/release/gcce/urel/kf_$m.pyd"
+  [ -f "$OUT" ] && cp "$OUT" "$HERE/../pys60/native/kf_$m.pyd"
+done

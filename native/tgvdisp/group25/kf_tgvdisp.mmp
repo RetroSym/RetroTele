@@ -1,0 +1,21 @@
+// kf_tgvdisp.pyd: tgvdisp.mmp built for Python for S60 2.0 (Nokia 808).
+// "import tgvdisp" finds it through the kf_ prefix.
+TARGET        kf_tgvdisp.pyd
+TARGETTYPE    dll
+UID           0x1000008d 0xE7A3D5BA
+CAPABILITY    NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID      0
+
+NOSTRICTDEF
+EXPORTUNFROZEN
+EPOCALLOWDLLDATA
+
+SYSTEMINCLUDE \epoc32\include\python25
+SYSTEMINCLUDE \epoc32\include\stdapis
+SYSTEMINCLUDE \epoc32\include
+USERINCLUDE   ..\..\tgvideo ..
+
+SOURCEPATH    ..
+SOURCE        tgvdisp.cpp
+
+LIBRARY       python25.lib euser.lib libc.lib fbscli.lib bitgdi.lib

@@ -329,16 +329,38 @@ def photo_full(ph):
                     "file_reference": ph["file_reference"], "thumb_size": t}}
 
 
+OPUS_OK = [0]      # 1 once the app has the Opus decoder (oggopus + tgopusdec)
+
+
+def is_opus(info):
+    """Voice notes and .ogg / .opus music are Ogg Opus."""
+    return info.get("voice") or info.get("ext") in ("ogg", "opus", "oga")
+
+
 def audio_playable(info):
     """Can the phone play this? MP3, M4A/AAC, WAV and AMR yes; voice notes are
-    Opus/OGG and there is no Opus decoder on the N79 yet."""
+    Opus/OGG, which play after oggopus.py turns them into WAV (needs tgopusdec)."""
     if info is None:
         return 0
-    if info.get("voice"):
-        return 0
-    if info.get("ext") in ("ogg", "opus", "oga", "flac"):
+    if is_opus(info):
+        return OPUS_OK[0]
+    if info.get("ext") == "flac":
         return 0
     return 1
+
+
+def join_updates(res):
+    """channels.joinChannel / messages.importChatInvite answer with
+    messages.chatInviteJoinResultOk {updates} in newer layers, plain Updates in older ones."""
+    if type(res) is not type({}):
+        return None
+    if res.get("_") == "messages.chatInviteJoinResultOk":
+        res = res.get("updates")
+        if type(res) is not type({}):
+            return None
+    if res.get("_", "")[:6] != "update":
+        return None
+    return res
 
 
 BUTTON_LINKS = ("inlineButtonTypeUrl", "inlineButtonTypeUrlAuth", "inlineButtonTypeWebView")
@@ -1247,6 +1269,63 @@ class Client:
                  "channel": {"_": "inputChannel", "channel_id": long(key[1:]),
                              "access_hash": self.peer(key).get("hash", 0)}}
         self.call(f, ok, on_err)
+
+    # ---------------------------------------------------------- join / leave
+    # (from Symbigram: open a public channel or group by @name, then join it)
+
+    def join_chat(self, key, on_ok, on_err):
+        """Join a public channel or supergroup that was opened by its @name."""
+        def ok(res, self=self, key=key, on_ok=on_ok):
+            res = join_updates(res)
+            if res is not None:
+                self.handle_updates(res)
+            p = self.peers.get(key)
+            if p is not None:
+                p["left"] = 0
+            on_ok(res)
+        self.call({"_": "channels.joinChannel",
+                   "channel": {"_": "inputChannel", "channel_id": long(key[1:]),
+                               "access_hash": self.peer(key).get("hash", 0)}}, ok, on_err)
+
+    def leave_chat(self, key, on_ok, on_err):
+        """Leave a channel, supergroup or basic group (the chat stays in the list as left)."""
+        def ok(res, self=self, key=key, on_ok=on_ok):
+            if type(res) is type({}):
+                self.handle_updates(res)
+            p = self.peers.get(key)
+            if p is not None:
+                p["left"] = 1
+            on_ok(res)
+        if key[0] == "h":
+            f = {"_": "channels.leaveChannel",
+                 "channel": {"_": "inputChannel", "channel_id": long(key[1:]),
+                             "access_hash": self.peer(key).get("hash", 0)}}
+        elif key[0] == "c":
+            f = {"_": "messages.deleteChatUser", "chat_id": long(key[1:]),
+                 "user_id": {"_": "inputUserSelf"}}
+        else:
+            on_err(Exception("not a group or channel"))
+            return
+        self.call(f, ok, on_err)
+
+    def join_invite(self, link_hash, on_ok, on_err):
+        """Join by a private invite link (t.me/+HASH or t.me/joinchat/HASH).
+        on_ok gets the key of the joined chat, or None if a request was sent to the admins."""
+        def ok(res, self=self, on_ok=on_ok):
+            key = None
+            res = join_updates(res)
+            if res is not None:
+                self.handle_updates(res)
+                for c in res.get("chats", []):
+                    self.add_chat(c)
+                    if c.get("_") == "chat":
+                        key = "c%d" % c["id"]
+                        break
+                    if c.get("_") == "channel":
+                        key = "h%d" % c["id"]
+                        break
+            on_ok(key)
+        self.call({"_": "messages.importChatInvite", "hash": link_hash}, ok, on_err)
 
     def set_mute(self, key, mute, on_ok, on_err):
         until = 0
