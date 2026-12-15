@@ -2,8 +2,12 @@
 """Character widths of the stand-in font (Noto Sans) for the preview renderer."""
 import json, sys
 from PIL import ImageFont
+import os
 REG = "/usr/share/fonts/noto/NotoSans-Regular.ttf"
 BOLD = "/usr/share/fonts/noto/NotoSans-Bold.ttf"
+if not os.path.exists(REG):   # Debian/Ubuntu: no Noto Sans, use DejaVu Sans
+    REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 out = {}
 for bold in (0, 1):
     for size in range(10, 30):

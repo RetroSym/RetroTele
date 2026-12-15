@@ -211,6 +211,11 @@ def make_view(*a):
             self.gen = 0
             self.tpending = 0
             self.vis = (0, 0)
+            self.px = 0
+            self.max_px = 0
+            if tgui.TOUCH[0]:
+                self.FOOT_H = 44      # finger-sized buttons
+                self.ROW_H = 48
             if start and self.can_list(start):
                 self.path = folder(start)
             self.load(u"")
@@ -287,6 +292,7 @@ def make_view(*a):
                         self.cur = i
                         break
                     i = i + 1
+            self.px = max(0, (self.cur - 1) * self.ROW_H)
             return 1
 
         def stat(self, full, cache=1):
@@ -451,8 +457,90 @@ def make_view(*a):
                 return drive_label(self.path[:2])
             return p[p.rfind(SEP) + 1:]
 
+        def paint_head(self, g, w):
+            T = tgui
+            H = self.HEADER_H
+            g.rectangle((0, 0, w, H), fill=T.BLUE)
+            x = 10
+            if T.TOUCH[0]:
+                T.back_arrow(g, 14, H / 2, T.WHITE)
+                self.hit(0, 0, 44, H, self.up)
+                x = 44
+            T.txt(g, x, 22, T.fit(g, self.title(), "name", w - x - 10), T.WHITE, "name", "b")
+            path = T.to_u(self.path)
+            if self.marks:
+                path = u"%d selected" % len(self.marks)
+            if path == u"":
+                path = u"Choose a drive"
+            while not self.marks and len(path) > 4 and T.width(g, path, "small") > w - x - 10:
+                path = u"..." + path[4:]
+            T.txt(g, x, 41, path, T.HEADER_SUB, "small", "b")
+
+        def paint_touch(self, g, w, h):
+            """Touch phones: rows at a pixel offset, buttons in the footer."""
+            T = tgui
+            g.clear(T.WHITE)
+            H = self.HEADER_H
+            top = H
+            bottom = h - self.FOOT_H
+            RH = self.ROW_H
+            rows = self.entries
+            view = bottom - top
+            total = len(rows) * RH
+            self.max_px = max(total - view, 0)
+            px = int(max(0, min(getattr(self, "px", 0), self.max_px)))
+            self.px = px
+            if not rows:
+                m = u"Empty folder"
+                g.text(((w - T.width(g, m, "text")) / 2, top + 50), m, fill=T.GREY,
+                       font=T.font("text"))
+            i = px / RH
+            first = i
+            y = top - px % RH
+            while i < len(rows) and y < bottom:
+                if self.pressed(("row", i)):
+                    g.rectangle((0, y, w, y + RH), fill=0xE9EEF3)
+                self.paint_row(g, w, y, rows[i], 0)
+                self.hit(0, max(y, top), w, min(y + RH, bottom), ("row", i))
+                y = y + RH
+                i = i + 1
+            self.scrollbar(g, w, top, bottom, px, view, total)
+            self.paint_head(g, w)
+            g.rectangle((0, bottom, w, h), fill=T.BLUE_SOFT)
+            bw = w / 3
+            for n, label, a in ((0, u"Up", self.up),
+                                (1, u"Send %d" % len(self.marks), self.send),
+                                (2, u"Cancel", self.cancel)):
+                x1 = n * bw
+                if self.pressed(a):
+                    g.rectangle((x1, bottom, x1 + bw, h), fill=0xC2D9F2)
+                tw = T.width(g, label, "smallb")
+                T.txt(g, x1 + (bw - tw) / 2, bottom + (self.FOOT_H + 12) / 2, label,
+                      T.BLUE_DARK, "smallb", "w")
+                self.hit(x1, bottom, x1 + bw, h, a)
+            self.vis = (first, i)
+            self.want_thumbs()
+            if self.msg:
+                y0 = H + 4
+                T.rrect(g, 6, y0, w - 6, y0 + 26, 8, 0x25303A)
+                T.txt(g, 14, y0 + 18, T.fit(g, self.msg, "smallb", w - 28), T.WHITE,
+                      "smallb", "t")
+
+        def scroll_by(self, d):
+            old = getattr(self, "px", 0)
+            self.px = max(0, min(old + d, getattr(self, "max_px", 0)))
+            return self.px != old
+
+        def touch_act(self, a):
+            if a[0] == "row" and a[1] < len(self.entries):
+                self.cur = a[1]
+                self.msg = u""
+                self.open_cur()
+
         def paint(self, g, w, h):
             T = tgui
+            if T.TOUCH[0]:
+                return self.paint_touch(g, w, h)
             g.clear(T.WHITE)
             H = self.HEADER_H
             g.rectangle((0, 0, w, H), fill=T.BLUE)

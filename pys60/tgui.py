@@ -10,6 +10,43 @@ import e32
 import graphics
 import key_codes
 
+# ---------------------------------------------------------------- touch
+# On touch phones (Python for S60 2.0 on the Nokia 808) every screen also takes
+# the finger: tap, drag to scroll (it keeps gliding after a flick), long press
+# and a sideways swipe. Keypad phones (PyS60 1.4.5) never turn this on.
+
+TOUCH = [0]
+_PTR = {getattr(key_codes, "EButton1Down", 257): "down",
+        getattr(key_codes, "EDrag", 263): "drag",
+        getattr(key_codes, "EButton1Up", 258): "up"}
+TAP_SLOP = 12          # px the finger may wander and still tap
+LONG_PRESS = 0.55      # s
+FRAME = 0.03           # s between drag/fling frames (about 30 per second)
+
+
+def init_touch(force=None):
+    """1 when the phone has a touch screen (call once at start)."""
+    if force is not None:
+        TOUCH[0] = force
+        return force
+    try:
+        if appuifw.touch_enabled():
+            TOUCH[0] = 1
+    except:
+        TOUCH[0] = 0
+    return TOUCH[0]
+
+
+def hit_find(hits, x, y):
+    i = len(hits) - 1
+    while i >= 0:
+        x1, y1, x2, y2, a = hits[i]
+        if x1 <= x < x2 and y1 <= y < y2:
+            return a
+        i = i - 1
+    return None
+
+
 # ---------------------------------------------------------------- look
 
 BLUE = 0x3390EC          # header, selection, badges
@@ -418,6 +455,27 @@ def tick(g, x, y, colour, double):
         g.line((x + 6, y + 7, x + 11, y + 1), outline=colour, width=2)
 
 
+def back_arrow(g, x, cy, colour):
+    """A thick "<" for the header (touch phones)."""
+    for d in (0, 1, 2):
+        g.line((x + d, cy, x + 9 + d, cy - 9), outline=colour)
+        g.line((x + d, cy, x + 9 + d, cy + 9), outline=colour)
+
+
+def magnifier(g, cx, cy, colour):
+    """Search icon for the header (touch phones)."""
+    g.ellipse((cx - 9, cy - 9, cx + 4, cy + 4), outline=colour, width=2)
+    for d in (0, 1, 2):
+        g.line((cx + 2 + d, cy + 3, cx + 8 + d, cy + 9), outline=colour)
+
+
+def plus(g, cx, cy, colour):
+    """A round "+" (attach a file) for the message bar."""
+    g.ellipse((cx - 11, cy - 11, cx + 12, cy + 12), outline=colour, width=2)
+    g.rectangle((cx - 5, cy, cx + 6, cy + 1), fill=colour)
+    g.rectangle((cx, cy - 5, cx + 1, cy + 6), fill=colour)
+
+
 def plane(g, cx, cy, s, colour):
     """A paper plane of size s centred at (cx, cy)."""
     g.polygon([(cx - s / 2, cy - s / 10), (cx + s / 2, cy - s / 2), (cx + s / 5, cy + s / 2),
@@ -610,14 +668,27 @@ class SafeDraw:
 
 class CanvasView:
     HEADER_H = 46
+    BACK = 1               # touch: draw a back arrow in the header
 
     def __init__(self, app):
         self.app = app
         self.canvas = None
         self.buf = None
+        self.hits = []         # (x1, y1, x2, y2, action), filled by paint()
+        self.press = None      # action under the finger (pressed look)
+        self.tp = None         # the touch in progress
+        self.fling = None      # [speed px/s, last time] while gliding
+        self.ftimer = None
+        self.ltimer = None
+        self.dtimer = None
+        self.last_draw = 0.0
 
     def show(self):
-        self.canvas = appuifw.Canvas(redraw_callback=self.on_redraw)
+        if TOUCH[0]:
+            self.canvas = appuifw.Canvas(redraw_callback=self.on_redraw,
+                                         event_callback=self.on_event)
+        else:
+            self.canvas = appuifw.Canvas(redraw_callback=self.on_redraw)
         appuifw.app.body = self.canvas
         c = self.canvas
         c.bind(key_codes.EKeyUpArrow, lambda self=self: self.key("up"))
@@ -657,6 +728,7 @@ class CanvasView:
             self.buf = graphics.Image.new((w, h))
         g = SafeDraw(self.buf)
         check_fonts(self.buf)
+        self.hits = []
         try:
             self.paint(g, w, h)
         except:
@@ -681,11 +753,200 @@ class CanvasView:
         except:
             pass
         dt = time.clock() - t0
+        self.last_draw = time.time()
         if dt > 0.4:
             self.app.log("slow paint %s %.2fs" % (self.__class__.__name__, dt))
 
     def key(self, k):
         pass
+
+    # ------------------------------------------------ touch input
+
+    def hit(self, x1, y1, x2, y2, action):
+        """Makes a box tappable: action is a key name for key(), a callable,
+        or anything else for act()."""
+        if TOUCH[0]:
+            self.hits.append((x1, y1, x2, y2, action))
+
+    def pressed(self, action):
+        return TOUCH[0] and self.press is not None and self.press == action
+
+    def on_event(self, ev):
+        try:
+            kind = _PTR.get(ev["type"])
+            if kind is None:
+                return
+            x, y = ev["pos"]
+        except:
+            return
+        self.app.safe(self.pointer, kind, int(x), int(y))
+
+    def stop_timer(self, name):
+        t = getattr(self, name)
+        if t is not None:
+            try:
+                t.cancel()
+            except:
+                pass
+        setattr(self, name, None)
+
+    def later(self, name, secs, func):
+        self.stop_timer(name)
+        t = e32.Ao_timer()
+        setattr(self, name, t)
+
+        def fire(self=self, name=name, func=func):
+            setattr(self, name, None)
+            self.app.safe(func)
+        t.after(secs, fire)
+
+    def frame(self):
+        """Draws now, or soon when the last frame was a moment ago (drags send
+        events faster than a full screen can be painted)."""
+        if time.time() - self.last_draw >= FRAME:
+            self.stop_timer("dtimer")
+            self.draw()
+        elif self.dtimer is None:
+            self.later("dtimer", FRAME, self.draw)
+
+    def pointer(self, kind, x, y):
+        now = time.time()
+        if kind == "down":
+            stopped = self.fling is not None and abs(self.fling[0]) > 150
+            self.fling = None
+            self.stop_timer("ftimer")
+            self.tp = {"x0": x, "y0": y, "x": x, "y": y, "t0": now, "mode": None,
+                       "trail": [(now, x, y)], "long": 0, "stopped": stopped}
+            if stopped:
+                self.press = None
+            else:
+                self.press = hit_find(self.hits, x, y)
+                self.later("ltimer", LONG_PRESS, self.long_fire)
+            self.draw()
+            return
+        tp = self.tp
+        if tp is None:
+            return
+        if kind == "drag":
+            dx = x - tp["x"]
+            dy = y - tp["y"]
+            tp["x"] = x
+            tp["y"] = y
+            tp["trail"].append((now, x, y))
+            if len(tp["trail"]) > 8:
+                del tp["trail"][0]
+            if tp["mode"] is None:
+                ax = abs(x - tp["x0"])
+                ay = abs(y - tp["y0"])
+                if ax < TAP_SLOP and ay < TAP_SLOP:
+                    return
+                self.stop_timer("ltimer")
+                self.press = None
+                if ax > ay:
+                    tp["mode"] = "h"
+                    dx = x - tp["x0"]
+                else:
+                    tp["mode"] = "v"
+                    dy = y - tp["y0"]
+            if tp["mode"] == "v":
+                self.scroll_by(-dy)
+            else:
+                self.hscroll_by(tp["x0"], tp["y0"], -dx)
+            self.frame()
+            return
+        # up
+        self.stop_timer("ltimer")
+        self.tp = None
+        a = self.press
+        self.press = None
+        if tp["long"]:
+            return
+        if tp["mode"] is None:
+            self.draw()
+            if not tp["stopped"] and a is not None:
+                # leave the touch event before opening menus or new screens
+                self.app.net.later(0, lambda self=self, a=a: self.act(a))
+            return
+        old = []
+        for e in tp["trail"]:
+            if now - e[0] <= 0.12:
+                old.append(e)
+        if tp["mode"] == "h":
+            if not self.hfling(tp, x, y, old, now):
+                tw = x - tp["x0"]
+                if abs(tw) > 60 and abs(tw) > 2 * abs(y - tp["y0"]):
+                    self.swipe(tw < 0, tp["x0"], tp["y0"])
+            self.draw()
+            return
+        if old and now - old[0][0] >= 0.01:
+            v = (old[0][2] - y) / (now - old[0][0])
+            if abs(v) > 300:
+                self.fling = [v, now]
+                self.later("ftimer", FRAME, self.glide)
+        self.draw()
+
+    def long_fire(self):
+        tp = self.tp
+        if tp is None or tp["mode"] is not None:
+            return
+        tp["long"] = 1
+        a = self.press
+        self.press = None
+        self.draw()
+        self.long_press(tp["x0"], tp["y0"], a)
+
+    def glide(self):
+        f = self.fling
+        if f is None or self.tp is not None:
+            self.fling = None
+            return
+        now = time.time()
+        dt = min(0.1, max(0.0, now - f[1]))
+        f[1] = now
+        moved = self.scroll_by(f[0] * dt)
+        f[0] = f[0] * (0.04 ** dt)        # friction: 4% of the speed left after 1 s
+        self.draw()
+        if not moved or abs(f[0]) < 40:
+            self.fling = None
+            return
+        self.later("ftimer", FRAME, self.glide)
+
+    def act(self, a):
+        """A tap on something painted with hit()."""
+        if a is None:
+            return
+        if type(a) is type(""):
+            self.key(a)
+        elif callable(a):
+            a()
+        else:
+            self.touch_act(a)
+
+    # views override these
+    def touch_act(self, a):
+        pass
+
+    def long_press(self, x, y, a):
+        if a is not None:
+            self.act(a)
+
+    def scroll_by(self, d):
+        """d px towards the end (positive: the finger moved up). 1 if it moved."""
+        return 0
+
+    def hscroll_by(self, x0, y0, d):
+        return 0
+
+    def hfling(self, tp, x, y, old, now):
+        return 0
+
+    def swipe(self, to_left, x0, y0):
+        pass
+
+    def go_back(self):
+        f = getattr(appuifw.app, "exit_key_handler", None)
+        if f is not None:
+            f()
 
     def paint(self, g, w, h):
         pass
@@ -694,13 +955,21 @@ class CanvasView:
         H = self.HEADER_H
         g.rectangle((0, 0, w, H), fill=BLUE)
         x = 10
+        ax = 0                     # left edge of the avatar
+        if TOUCH[0] and self.BACK:
+            if self.pressed(self.go_back):
+                g.rectangle((0, 0, 40, H), fill=BLUE_DARK)
+            back_arrow(g, 14, H / 2, WHITE)
+            self.hit(0, 0, 44, H, self.go_back)
+            ax = 34
+            x = 44
         if key is not None:
             self.app.avatars.draw(g, key, title, self.app.client.peer(key).get("photo"),
-                                  8, 7, 32, special)
+                                  ax + 8, 7, 32, special)
             if online:
-                g.ellipse((31, 30, 41, 40), fill=BLUE)
-                g.ellipse((33, 32, 39, 38), fill=GREEN)
-            x = 48
+                g.ellipse((ax + 31, 30, ax + 41, 40), fill=BLUE)
+                g.ellipse((ax + 33, 32, ax + 39, 38), fill=GREEN)
+            x = ax + 48
         busy = self.app.busy
         if busy:
             sub = busy
@@ -740,7 +1009,11 @@ class ChatListView(CanvasView):
         self.cur = 0
         self.top = 0
         self.tab_scroll = 0
+        self.tab_follow = 1       # scroll the tab bar to the current tab
+        self.tabs_w = 0
         self.archived = 0         # 1 while the archived chats are listed
+        self.px = 0.0             # touch: pixel scroll of the rows
+        self.max_px = 0
 
     def rows(self):
         if self.archived:
@@ -751,6 +1024,7 @@ class ChatListView(CanvasView):
         self.archived = 1
         self.cur = 0
         self.top = 0
+        self.px = 0.0
         self.app.archived_opened()
         self.draw()
 
@@ -758,6 +1032,7 @@ class ChatListView(CanvasView):
         self.archived = 0
         self.cur = 0
         self.top = 0
+        self.px = 0.0
         self.app.archived_closed()
         self.draw()
 
@@ -789,6 +1064,8 @@ class ChatListView(CanvasView):
                     self.tab = (self.tab + 1) % len(tabs)
                 self.cur = 0
                 self.top = 0
+                self.px = 0.0
+                self.tab_follow = 1
                 self.app.tab_changed(self.tab)
         elif k == "select":
             if 0 <= self.cur < n:
@@ -824,12 +1101,27 @@ class ChatListView(CanvasView):
         # the tab names come from your folders and can carry emoji: swap them for
         # the phone's own pictures, otherwise S60 draws boxes ("[][]")
         tabs = app.tabs()
+        self.BACK = self.archived
+        if TOUCH[0]:
+            y0 = self.HEADER_H
+            if not self.archived:
+                y0 = y0 + self.TABS_H
+            self.paint_touch_rows(g, w, h, y0, self.rows())
         if self.archived:
             rows = self.rows()
             self.header(g, w, u"Archived", u"%d chats" % len(rows))
             y0 = self.HEADER_H
+            if TOUCH[0]:
+                self.toast(g, w, h)
+                return
         else:
             self.header(g, w, u"RetroTele", sub)
+            if TOUCH[0]:
+                H = self.HEADER_H
+                if self.pressed("search"):
+                    g.rectangle((w - 48, 0, w, H), fill=BLUE_DARK)
+                magnifier(g, w - 24, H / 2, WHITE)
+                self.hit(w - 48, 0, w, H, "search")
             # tabs
             ty = self.HEADER_H
             g.rectangle((0, ty, w, ty + self.TABS_H), fill=BLUE)
@@ -854,23 +1146,48 @@ class ChatListView(CanvasView):
             if self.tab >= len(xs):
                 self.tab = 0
             sx, sw, sl, st = xs[self.tab]
-            if sx - self.tab_scroll < 0:
-                self.tab_scroll = sx
-            if sx + sw - self.tab_scroll > w:
-                self.tab_scroll = sx + sw - w
+            self.tabs_w = x
+            if TOUCH[0] and x < w and xs:
+                # few tabs: share the width out so each is easy to hit
+                extra = (w - x) / len(xs)
+                nxs = []
+                xx = 0
+                for x1, tw, label, t in xs:
+                    nxs.append((xx, tw + extra, label, t))
+                    xx = xx + tw + extra
+                xs = nxs
+                sx, sw, sl, st = xs[self.tab]
+                self.tabs_w = w
+            if not TOUCH[0] or self.tab_follow:
+                if sx - self.tab_scroll < 0:
+                    self.tab_scroll = sx
+                if sx + sw - self.tab_scroll > w:
+                    self.tab_scroll = sx + sw - w
+                self.tab_follow = 0
+            self.tab_scroll = max(0, min(self.tab_scroll, max(self.tabs_w - w, 0)))
             i = 0
             for x, tw, label, t in xs:
                 xx = x - self.tab_scroll
                 if xx + tw >= 0 and xx <= w:
                     colour = HEADER_SUB
+                    if self.pressed(("tab", i)):
+                        g.rectangle((xx, ty, xx + tw, ty + self.TABS_H), fill=BLUE_DARK)
                     if i == self.tab:
                         colour = WHITE
                         g.rectangle((xx + 6, ty + self.TABS_H - 3,
                                      xx + tw - 6, ty + self.TABS_H), fill=WHITE)
-                    txt(g, xx + 10, ty + 19, label, colour, "tab", "b")
+                    if TOUCH[0]:
+                        lx = xx + (tw - width(g, label, "tab")) / 2
+                    else:
+                        lx = xx + 10
+                    txt(g, lx, ty + 19, label, colour, "tab", "b")
+                    self.hit(max(xx, 0), ty, min(xx + tw, w), ty + self.TABS_H, ("tab", i))
                 i = i + 1
             y0 = ty + self.TABS_H
             rows = self.rows()
+        if TOUCH[0]:
+            self.toast(g, w, h)
+            return
         visible = max((h - y0) / self.ROW_H, 1)
         if self.cur >= len(rows):
             self.cur = max(len(rows) - 1, 0)
@@ -893,6 +1210,89 @@ class ChatListView(CanvasView):
             i = i + 1
         self.scrollbar(g, w, y0, h, self.top, visible, len(rows))
         self.toast(g, w, h)
+
+    def paint_touch_rows(self, g, w, h, y0, rows):
+        """Rows at a pixel offset: the finger moves them, they glide on. The
+        header and tabs above stay put (painted again on top)."""
+        RH = self.ROW_H
+        view = h - y0
+        total = len(rows) * RH
+        self.max_px = max(total - view, 0)
+        self.px = max(0.0, min(self.px, float(self.max_px)))
+        if self.max_px and self.px > self.max_px - 3 * RH and not self.archived:
+            self.app.near_end(self.tab)
+        top = int(self.px)
+        i = top / RH
+        y = y0 - top % RH
+        # painted before the header and tabs, which then cover the row cut at the top
+        while i < len(rows) and y < h:
+            r = rows[i]
+            if self.pressed(("row", i)):
+                g.rectangle((0, y, w, y + RH), fill=0xE9EEF3)
+            self.paint_row(g, w, y, r, 0)
+            self.hit(0, max(y, y0), w, min(y + RH, h), ("row", i))
+            y = y + RH
+            i = i + 1
+        if not rows:
+            if self.archived:
+                msg = u"No archived chats"
+            else:
+                msg = self.app.empty_text(self.tab)
+            g.text(((w - width(g, msg, "text")) / 2, y0 + 60), msg, fill=GREY,
+                   font=font("text"))
+        self.scrollbar(g, w, y0, h, top, view, total)
+
+    def scroll_by(self, d):
+        old = self.px
+        self.px = max(0.0, min(self.px + d, float(self.max_px)))
+        return self.px != old
+
+    def hscroll_by(self, x0, y0, d):
+        if self.archived or not (self.HEADER_H <= y0 < self.HEADER_H + self.TABS_H):
+            return 0
+        old = self.tab_scroll
+        self.tab_scroll = max(0, min(self.tab_scroll + int(d),
+                                     max(self.tabs_w - self.size()[0], 0)))
+        return self.tab_scroll != old
+
+    def swipe(self, to_left, x0, y0):
+        if y0 < self.HEADER_H + self.TABS_H:
+            return
+        if self.archived:
+            if not to_left:
+                self.close_archived()
+            return
+        if to_left:
+            self.key("right")
+        else:
+            self.key("left")
+
+    def touch_act(self, a):
+        if a[0] == "row":
+            rows = self.rows()
+            if a[1] < len(rows):
+                self.cur = a[1]
+                self.app.open_row(rows[a[1]])
+        elif a[0] == "tab":
+            if a[1] != self.tab:
+                self.tab = a[1]
+                self.cur = 0
+                self.top = 0
+                self.px = 0.0
+                self.tab_follow = 1
+                self.app.tab_changed(self.tab)
+                self.draw()
+
+    def long_press(self, x, y, a):
+        """Long press on a chat: select it and show the Options menu for it."""
+        if a is None or type(a) is not type(()) or a[0] != "row":
+            return
+        rows = self.rows()
+        if a[1] >= len(rows) or rows[a[1]].get("archived_row"):
+            return
+        self.cur = a[1]
+        self.app.update_list_menu()
+        self.app.net.later(0, self.app.list_row_menu)
 
     def paint_row(self, g, w, y, r, sel):
         app = self.app
@@ -1034,6 +1434,8 @@ class ChatView(CanvasView):
         self.sel = -1          # index into messages; len(messages) = input bar
         self.layout_cache = {}  # (id, text, width) -> layout
         self.scroll_to_sel = 1
+        self.up_px = 0.0        # touch: how far above the newest message
+        self.max_up = 0
 
     def messages(self):
         return self.app.chat_messages(self.key_)
@@ -1064,6 +1466,9 @@ class ChatView(CanvasView):
             return
         elif k == "right":
             self.app.view_profile()
+            return
+        elif k == "attach":
+            self.app.attach_file()
             return
         elif k in "0134679*#":
             self.app.compose()
@@ -1279,7 +1684,15 @@ class ChatView(CanvasView):
         view = bottom - top
         # the end of the conversation sits at the bottom; scroll to keep the
         # selection visible
-        if sel_y is None:
+        if TOUCH[0]:
+            # the finger scrolls: up_px counts from the newest message, so older
+            # messages loaded above do not move what is on screen
+            self.max_up = max(total - view, 0)
+            self.up_px = max(0.0, min(self.up_px, float(self.max_up)))
+            off = self.max_up - int(self.up_px)
+            if self.max_up - self.up_px < view:
+                self.app.load_older()
+        elif sel_y is None:
             off = max(total - view, 0)
         else:
             off = max(total - view, 0)
@@ -1298,6 +1711,9 @@ class ChatView(CanvasView):
                     tw = width(g, data, "smallb") + 20
                     rrect(g, (w - tw) / 2, y + 6, (w + tw) / 2, y + 24, 9, 0x8FA9BE)
                     g.text(((w - tw) / 2 + 10, y + 20), data, fill=WHITE, font=font("smallb"))
+                elif TOUCH[0]:
+                    self.paint_msg(g, w, y, data[0], data[1], self.pressed(("msg", idx)))
+                    self.hit(0, max(y, top), w, min(y + ih, bottom), ("msg", idx))
                 else:
                     self.paint_msg(g, w, y, data[0], data[1], idx == self.sel)
             y = y + ih
@@ -1310,20 +1726,31 @@ class ChatView(CanvasView):
         g.rectangle((0, bottom, w, h), fill=WHITE)
         g.line((0, bottom, w, bottom), outline=LINE)
         focus = self.sel >= n
+        if TOUCH[0]:
+            focus = self.pressed(self.app.compose)
         if cl.can_write(key):
             fc = 0xF1F3F5
+            lx = 6                 # left edge of the text box
+            if TOUCH[0]:
+                lx = 44
+                if self.pressed("attach"):
+                    g.rectangle((0, bottom + 1, 40, h), fill=0xE9EEF3)
+                plus(g, 21, bottom + self.INPUT_H / 2, GREY)
+                self.hit(0, bottom, 40, h, "attach")
             if focus:
-                rrect(g, 5, bottom + 4, w - 5, h - 4, 15, BLUE)
-                rrect(g, 7, bottom + 6, w - 7, h - 6, 13, WHITE)
+                rrect(g, lx - 1, bottom + 4, w - 5, h - 4, 15, BLUE)
+                rrect(g, lx + 1, bottom + 6, w - 7, h - 6, 13, WHITE)
             else:
-                rrect(g, 6, bottom + 5, w - 6, h - 5, 14, fc)
+                rrect(g, lx, bottom + 5, w - 6, h - 5, 14, fc)
             hint = app.draft_preview(key)
             colour = TEXT
             if not hint:
                 hint = u"Message"
                 colour = GREY_LIGHT
-            txt(g, 18, bottom + 25, fit(g, hint, "text", w - 64), colour, "text", "w")
+            txt(g, lx + 12, bottom + 25, fit(g, hint, "text", w - lx - 58), colour, "text", "w")
             plane(g, w - 24, bottom + self.INPUT_H / 2, 16, (focus and BLUE) or GREY_LIGHT)
+            if TOUCH[0]:
+                self.hit(lx, bottom, w, h, self.app.compose)
         else:
             t = u"Only admins can post here"
             g.text(((w - width(g, t, "small")) / 2, bottom + 24), t, fill=GREY,
@@ -1335,7 +1762,46 @@ class ChatView(CanvasView):
             special = "saved"
         self.header(g, w, cl.peer_name(key), cl.status_text(key), key, special,
                     cl.is_online(key))
+        self.hit(44, 0, w, self.HEADER_H, "right")      # name: chat info
+        if TOUCH[0] and self.up_px > view:
+            # a round "down" button back to the newest message
+            cx = w - 30
+            cy = bottom - 30
+            g.ellipse((cx - 20, cy - 20, cx + 20, cy + 20), fill=WHITE, outline=LINE)
+            for d in (0, 1, 2):
+                g.line((cx - 8, cy - 3 + d, cx, cy + 5 + d), outline=GREY)
+                g.line((cx, cy + 5 + d, cx + 8, cy - 3 + d), outline=GREY)
+            self.hit(cx - 24, cy - 24, cx + 24, cy + 24, self.to_newest)
         self.toast(g, w, h)
+
+    # ------------------------------------------------ touch
+
+    def to_newest(self):
+        self.up_px = 0.0
+        self.draw()
+
+    def scroll_by(self, d):
+        old = self.up_px
+        self.up_px = max(0.0, min(self.up_px - d, float(self.max_up)))
+        return self.up_px != old
+
+    def touch_act(self, a):
+        if a[0] == "msg":
+            msgs = self.messages()
+            if a[1] < len(msgs):
+                self.sel = a[1]
+                self.app.message_tap(msgs[a[1]])
+
+    def long_press(self, x, y, a):
+        if type(a) is type(()) and a[0] == "msg":
+            msgs = self.messages()
+            if a[1] < len(msgs):
+                self.sel = a[1]
+                self.app.message_menu(msgs[a[1]])
+
+    def swipe(self, to_left, x0, y0):
+        if not to_left and x0 < 60:
+            self.app.back_to_chats()        # from the left edge, like iOS
 
     FILE_W = 190          # suggested width of a file card
     FILE_H = 48           # its height, room included
@@ -1537,6 +2003,17 @@ class ReactView(CanvasView):
             return
         self.draw()
 
+    def touch_act(self, a):
+        if a[0] == "slot":
+            self.i = a[1]
+            self.choose()
+
+    def hscroll_by(self, x0, y0, d):
+        old = self.scroll
+        w = self.size()[0]
+        self.scroll = int(max(0, min(self.scroll + d, max(self.slots * self.STEP - w, 0))))
+        return self.scroll != old
+
     def choose(self):
         if self.i >= len(self.emojis):
             self.app.send_reaction(self.msg, "")
@@ -1547,17 +2024,22 @@ class ReactView(CanvasView):
         g.clear(WHITE)
         self.header(g, w, u"React", self.app.client.peer_name(self.key_))
         y = self.HEADER_H + 20
-        g.text((12, y), u"Left / right to scroll, Select to send", fill=GREY,
-               font=font("small"))
+        hint = u"Left / right to scroll, Select to send"
+        if TOUCH[0]:
+            hint = u"Tap a reaction to send it, slide to see more"
+        g.text((12, y), hint, fill=GREY, font=font("small"))
         top = y + 12
         g.rectangle((0, top, w, top + 72), fill=0xF1F3F5)
-        want = self.i * self.STEP + self.STEP / 2 - w / 2
-        self.scroll = max(0, min(want, max(self.slots * self.STEP - w, 0)))
+        self.strip = (top, w)
+        if not TOUCH[0]:
+            want = self.i * self.STEP + self.STEP / 2 - w / 2
+            self.scroll = max(0, min(want, max(self.slots * self.STEP - w, 0)))
         i = 0
         while i < self.slots:
             x = i * self.STEP - self.scroll + 5
             if x > -self.STEP and x < w:
-                if i == self.i:
+                self.hit(max(x - 5, 0), top, min(x + self.STEP - 5, w), top + 72, ("slot", i))
+                if (i == self.i and not TOUCH[0]) or self.pressed(("slot", i)):
                     rrect(g, x - 4, top + 8, x + self.BOX + 4, top + 64, 9, 0xCFE3FA)
                 if i < len(self.emojis):
                     k = emoji_k(self.emojis[i])
@@ -1758,6 +2240,7 @@ class PhotoView(CanvasView):
                     self.img = graphics.Image.open(p).resize((w, h), keepaspect=1)
             except:
                 self.img = None
+        self.hit(0, 0, w, h, "select")
         if self.img is not None:
             iw, ih = self.img.size
             g.blit(self.img, target=((w - iw) / 2, (h - ih) / 2))
@@ -1911,6 +2394,11 @@ class PlayerView(CanvasView):
         g.text((20, by + 22), t1, fill=0x8CA2B5, font=font("small"))
         g.text((w - 20 - width(g, t2, "small"), by + 22), t2, fill=0x8CA2B5, font=font("small"))
         hint = u"Centre: play/pause   4/6: -10s/+10s"
+        if TOUCH[0]:
+            hint = u"Tap: play/pause   left / right side: -10s / +10s"
+            self.hit(0, 0, w / 3, h, "left")
+            self.hit(w / 3, 0, w - w / 3, h, "select")
+            self.hit(w - w / 3, 0, w, h, "right")
         if self.error:
             hint = self.error
         g.text((max((w - width(g, hint, "small")) / 2, 4), h - 10), fit(g, hint, "small", w - 8),
@@ -2353,7 +2841,17 @@ class ProfileView(CanvasView):
             self.scroll = max(self.total - h + 20, 0)
         # fixed header bar
         g.rectangle((0, 0, w, H), fill=BLUE)
-        g.text((12, 30), u"Info", fill=WHITE, font=font("title"))
+        lx = 12
+        if TOUCH[0]:
+            back_arrow(g, 14, H / 2, WHITE)
+            self.hit(0, 0, 44, H, self.go_back)
+            lx = 44
+        g.text((lx, 30), u"Info", fill=WHITE, font=font("title"))
+
+    def scroll_by(self, d):
+        old = self.scroll
+        self.scroll = int(max(0, min(self.scroll + d, max(self.total - self.size()[1] + 20, 0))))
+        return self.scroll != old
 
 
 # ---------------------------------------------------------------- Telegram call
@@ -2434,6 +2932,21 @@ class CallView(CanvasView):
 
     def button(self, g, x1, y1, x2, y2, label, main, col, dim=0):
         """Two lines: small function label with its key, then the state in the middle font."""
+        if TOUCH[0] and label[:1] == u"[" and label.find(u"]") > 0:
+            k = label[1:label.find(u"]")]
+            label = label[label.find(u"]") + 1:].strip()
+            if k == u"OK" or k.find(u"OK") == 0:
+                a = "select"
+            elif k == u"Right key":
+                a = self.go_back
+            else:
+                a = str(k)
+            if not dim:
+                self.hit(x1, y1, x2, y2, a)
+                if self.pressed(a):
+                    col = 0x3A5B85
+            if not label:
+                label = u" "
         rrect(g, x1, y1, x2, y2, 10, col)
         bw = x2 - x1 - 6
         lab = fit(g, label, "small", bw)
@@ -2704,6 +3217,9 @@ class CallView(CanvasView):
             hint = u"Left: Options     Right: Decline"
         elif st == "ended":
             hint = u"OK: Close"
+            if TOUCH[0]:
+                hint = u"Tap to close"
+                self.hit(0, self.HEADER_H, w, h, "select")
         else:
             hint = u"Left: Options     Right: End call"
         hint = fit(g, hint, "small", w - 10)
@@ -2749,5 +3265,11 @@ class WelcomeView(CanvasView):
             g.text((cx - width(g, b, "small") / 2, h - 50), b, fill=BLUE, font=font("small"))
         lbl = u"Start messaging"
         bw = width(g, lbl, "name") + 40
-        rrect(g, cx - bw / 2, h - 40, cx + bw / 2, h - 8, 16, BLUE)
+        if TOUCH[0]:
+            bw = max(bw, w - 40)
+        self.hit(cx - bw / 2, h - 48, cx + bw / 2, h, "select")
+        bc = BLUE
+        if self.pressed("select"):
+            bc = BLUE_DARK
+        rrect(g, cx - bw / 2, h - 40, cx + bw / 2, h - 8, 16, bc)
         g.text((cx - width(g, lbl, "name") / 2, h - 19), lbl, fill=WHITE, font=font("name"))

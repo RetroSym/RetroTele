@@ -73,8 +73,12 @@ except:
 import os
 import time
 import types
-import socket
-import calendar
+try:
+    # Python for S60 2.0: the phone's own sockets (with callbacks and access
+    # points) are btsocket; "socket" there is the blocking Open C one
+    import btsocket as socket
+except ImportError:
+    import socket
 
 import tgcrypto
 import tl
@@ -134,6 +138,11 @@ def find_dir(name):
 
 def find_schema():
     cands = []
+    try:
+        # Python for S60 2.0 starts the app in its own private folder
+        cands.append(os.path.join(os.getcwd(), "schema.txt"))
+    except:
+        pass
     for drive in ["C", "E"]:
         cands.append(drive + ":\\private\\" + UID + "\\schema.txt")
     try:
@@ -338,6 +347,16 @@ class PhoneNet:
         self.timers = []
 
 
+def timegm(tt):
+    """calendar.timegm (on Python for S60 2.0 "calendar" is the phone's agenda)."""
+    y, m, d = tt[0], tt[1], tt[2]
+    if m <= 2:
+        y = y - 1
+        m = m + 12
+    days = 365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d - 719469
+    return ((days * 24 + tt[3]) * 60 + tt[4]) * 60 + tt[5]
+
+
 def local_offset(server_now):
     """Seconds to add to a UTC timestamp to get the phone's wall clock.
 
@@ -349,8 +368,8 @@ def local_offset(server_now):
     """
     try:
         t = time.time()
-        off = int(round((calendar.timegm(time.localtime(t)) -
-                         calendar.timegm(time.gmtime(t))) / 900.0)) * 900
+        off = int(round((timegm(time.localtime(t)) -
+                         timegm(time.gmtime(t))) / 900.0)) * 900
         if off:
             return off
     except:
@@ -364,7 +383,7 @@ def local_offset(server_now):
     except:
         pass
     try:
-        wall = calendar.timegm(time.localtime(time.time()))
+        wall = timegm(time.localtime(time.time()))
         return int(round((wall - server_now) / 900.0)) * 900
     except:
         return 0
@@ -698,6 +717,7 @@ class App:
         self.set_screen("large")
         self.view = tgui.WelcomeView(self, [
             u"Telegram for your Nokia.",
+            (tgui.TOUCH[0] and u"Tap the button below to log in.") or
             u"Press the centre key to log in."])
         self.view.show()
         appuifw.app.menu = [(u"Log in", self.login_phone),
@@ -1516,6 +1536,38 @@ class App:
             appuifw.note(u"Select a message with up/down first.", "info")
             return
         self.show_text(m)
+
+    def message_tap(self, m):
+        """Touch: a tap on a message opens what it holds (picture, voice, file),
+        otherwise the same menu as a long press."""
+        fi = m.get("file")
+        au = m.get("audio")
+        video = bool(fi and fi.get("mime", "")[:6] == "video/")
+        if m.get("photo") and not video:
+            self.view_photo(m)
+        elif au and tgclient.audio_playable(au):
+            self.play_audio(m)
+        elif au or video or fi:
+            self.open_media(m)
+        else:
+            self.message_menu(m)
+
+    def list_row_menu(self):
+        """Touch: long press on a chat shows the Options menu for it."""
+        if self.screen != "chats":
+            return
+        m = appuifw.app.menu
+        items = []
+        acts = []
+        for it in m:
+            if len(it) == 2 and callable(it[1]):
+                items.append(it[0])
+                acts.append(it[1])
+        if not items:
+            return
+        i = appuifw.popup_menu(items)
+        if i is not None:
+            acts[i]()
 
     def message_menu(self, m):
         items = []
@@ -3530,6 +3582,17 @@ class App:
     def run(self):
         appuifw.app.title = APP
         appuifw.app.exit_key_handler = self.exit
+        if tgui.init_touch():
+            # Nokia 808 and other touch phones: no on-screen arrow pad, portrait
+            boot_log("touch screen")
+            try:
+                appuifw.app.directional_pad = False
+            except:
+                pass
+            try:
+                appuifw.app.orientation = "portrait"
+            except:
+                pass
         try:
             appuifw.app.focus = self.app_focus
         except:

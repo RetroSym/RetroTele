@@ -4,6 +4,9 @@ import json, sys, os
 from PIL import Image, ImageDraw, ImageFont
 REG = "/usr/share/fonts/noto/NotoSans-Regular.ttf"
 BOLD = "/usr/share/fonts/noto/NotoSans-Bold.ttf"
+if not os.path.exists(REG):   # Debian/Ubuntu: no Noto Sans, use DejaVu Sans
+    REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 S = 2
 fonts = {}
 

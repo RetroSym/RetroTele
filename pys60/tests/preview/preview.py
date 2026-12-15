@@ -11,11 +11,13 @@ os.chdir(TMP)
 import appuifw, graphics
 screens = []
 current = {}
+# RT_SIZE=360x574 RT_TOUCH=1: the Nokia 808 (touch, Python for S60 2.0)
+SIZE = tuple([int(v) for v in os.environ.get("RT_SIZE", "240x292").split("x")])
 
 
 class Canvas:
     def __init__(self, redraw_callback=None, event_callback=None):
-        self.size = (240, 292)
+        self.size = SIZE
         self.keys = {}
 
     def bind(self, code, cb):
@@ -28,6 +30,8 @@ class Canvas:
 appuifw.Canvas = Canvas
 appuifw.note = lambda *a: None
 import retrotele, tgclient, tgui
+if os.environ.get("RT_TOUCH") == "1":
+    tgui.init_touch(1)
 from mtproto import RpcError
 
 NOW = int(time.time())
@@ -232,7 +236,7 @@ tgui.set_asset_dir(os.path.join(HERE, "..", "..", "assets") + os.sep)
 
 def snap(name):
     app.view.draw()
-    screens.append({"name": name, "size": [240, 292], "ops": current["ops"]})
+    screens.append({"name": name, "size": list(SIZE), "ops": current["ops"]})
 
 
 app.start(); app.net.run()
@@ -245,6 +249,14 @@ app.archived = [app.dialogs[1], app.dialogs[0]]
 app.rows_cache = {}
 app.list_view.cur = 1
 snap("2-chats")
+if tgui.TOUCH[0]:
+    lv = app.list_view
+    lv.press = ("row", 2)
+    snap("2t-chats-pressed")
+    lv.press = None
+    lv.scroll_by(30)
+    snap("2t-chats-scrolled")
+    lv.px = 0.0
 app.list_view.show_archived()
 snap("2b-archived")
 app.list_view.close_archived()
@@ -266,6 +278,10 @@ app.list_view.tab = 0
 app.open_chat("h700"); app.net.run()
 app.view.draw(); app.net.run()
 snap("6-group-chat")
+if tgui.TOUCH[0]:
+    app.view.scroll_by(-260)
+    snap("6t-group-chat-scrolled")
+    app.view.up_px = 0.0
 app.view.sel = 4
 snap("7-selected")
 for _i, _m in enumerate(app.msgs["h700"]):
