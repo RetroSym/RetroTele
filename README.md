@@ -82,7 +82,7 @@ There's no secret chats, no video or GIF **playback** (MP4/WebP/Lottie, which Py
 
 ## Install
 
-**Requirements: Python for S60 1.4.5. Install it first:** [PythonForS60_1_4_5_3rdEd.sis](https://github.com/manojanasuri16/RetroArchive-files/releases/download/pys60-1.4.5-runtime/PythonForS60_1_4_5_3rdEd.sis) (details: [RetroArchive](https://manojanasuri16.github.io/RetroArchive/sdks/pys60-runtime/)). From 0.19.4 `RetroTele.sis` no longer contains Python.
+**Requirements: Python for S60 1.4.5. Install it first:** [PythonForS60_1_4_5_3rdEd.sis](https://github.com/manojanasuri16/RetroArchive-files/releases/download/pys60-1.4.5-runtime/PythonForS60_1_4_5_3rdEd.sis) (details: [RetroArchive](https://retrosym.github.io/RetroArchive/sdks/pys60-runtime/)). From 0.19.4 `RetroTele.sis` no longer contains Python.
 
 **Upgrading from 0.19.3 or older:** those packages embedded Python. If the installer refuses the new `RetroTele.sis` (error -30478 / "Update error"), uninstall RetroTele first (your data in `E:\RetroTele\` is kept), install Python for S60 1.4.5 if it is gone, then install the new package.
 
@@ -154,7 +154,7 @@ The reusable parts of RetroTele live in their own open-source repos (all MIT unl
 - [symbian-s60v3-media-notes](https://github.com/RetroSym/symbian-s60v3-media-notes): N79 camera, H.264 and audio findings with the helper sources (needs a hacked phone).
 - [pys60-toolbox](https://github.com/RetroSym/pys60-toolbox): the memory-card fix (rscfix), packaging tools and Python 2.2 checkers.
 
-The full list is on the [RetroArchive Open source page](https://manojanasuri16.github.io/RetroArchive/opensource/).
+The full list is on the [RetroArchive Open source page](https://retrosym.github.io/RetroArchive/opensource/).
 
 ## License
 
