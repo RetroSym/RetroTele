@@ -33,7 +33,7 @@ Not supported yet / known issues:
 
 On the N79 this means the "Easy Hack Kit" (EasyHackKit 2.0, which installs **RomPatcher+**), with **Install Server RP+** and **Open4All RP+** applied:
 
-1. Hack the phone once with EasyHackKit (see the [unlock guide](https://github.com/manojanasuri16/symbian-unlock-guide) for the step-by-step).
+1. Hack the phone once with EasyHackKit (see the [unlock guide](https://github.com/RetroSym/symbian-unlock-guide) for the step-by-step).
 2. Before installing, open **RomPatcher+**, tick **Open4All rp+** and apply it (a green tick). Use *Options > Add to Auto* so it is applied on every boot.
 3. Then install `RetroTele.sis`.
 
