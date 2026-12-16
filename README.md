@@ -156,6 +156,10 @@ The reusable parts of RetroTele live in their own open-source repos (all MIT unl
 
 The full list is on the [RetroArchive Open source page](https://retrosym.github.io/RetroArchive/opensource/).
 
+## Credit
+
+If you build on this, a link back to this repository is appreciated.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Third-party components keep their own licences (for example Opus: BSD; Python for S60: Apache 2.0, not bundled; Nokia's VoIP Audio Services: Nokia's terms, bundled in RetroTele.sis for convenience and are removed on a rights holder's request). The H.264 decoder in `native/third_party/ffmpeg-0.6.7/` (FFmpeg's, used to show the other person's video) is LGPL 2.1; see its NOTICE for the source and how to rebuild with a changed copy.
