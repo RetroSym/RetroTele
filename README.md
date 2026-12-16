@@ -119,12 +119,12 @@ sh pys60/build_sis.sh          # -> pys60/dist/RetroTele.sis
 
 `schema/make_schema.py` regenerates `pys60/schema.txt` from Telegram Desktop's `api.tl` and `mtproto.tl` (currently layer 233).
 
-The PyS60 networking pitfalls (main-thread sockets, never `close()`) are the same as in [RetroSend](https://github.com/manojanasuri16/RetroSend/blob/main/docs/PYS60-NOTES.md). Crypto code follows the Python 2.2 integer rules described at the top of `pys60/tgcrypto.py`, which `tools/check_ints.py` enforces.
+The PyS60 networking pitfalls (main-thread sockets, never `close()`) are the same as in [RetroSend](https://github.com/RetroSym/RetroSend/blob/main/docs/PYS60-NOTES.md). Crypto code follows the Python 2.2 integer rules described at the top of `pys60/tgcrypto.py`, which `tools/check_ints.py` enforces.
 
 ## More apps for the Nokia N79
 
-- **[RetroTorch](https://github.com/manojanasuri16/RetroTorch)**: a torch app: the camera's LED flash as a steady light, plus the screen, keypad and extra lights.
-- **[RetroSend](https://github.com/manojanasuri16/RetroSend)**: send and receive files and text with the LocalSend app on phones and computers, over Wi-Fi.
+- **[RetroTorch](https://github.com/RetroSym/RetroTorch)**: a torch app: the camera's LED flash as a steady light, plus the screen, keypad and extra lights.
+- **[RetroSend](https://github.com/RetroSym/RetroSend)**: send and receive files and text with the LocalSend app on phones and computers, over Wi-Fi.
 
 Like this app, both are Python for S60 1.4.5 apps that install to phone memory or the memory card.
 
@@ -147,12 +147,12 @@ Emoji images: [Twemoji](https://github.com/twitter/twemoji) by Twitter, Inc and 
 
 The reusable parts of RetroTele live in their own open-source repos (all MIT unless noted):
 
-- [telegram-call-engine-c](https://github.com/manojanasuri16/telegram-call-engine-c): the Telegram call engine (library 2.7.7) in portable C, with tests and the protocol notes.
-- [telegram-call7-c](https://github.com/manojanasuri16/telegram-call7-c): the Telegram call library 7.0.0 media plane (DTLS 1.2, SRTP, JSON signalling, call session) in portable C, built on the 2.7.7 engine's session and ICE code.
-- [mtproto-py22](https://github.com/manojanasuri16/mtproto-py22): MTProto 2.0, TL, 2FA SRP and the native crypto module for Python 2.2 / PyS60.
-- [opus-symbian-s60](https://github.com/manojanasuri16/opus-symbian-s60): Opus built for Symbian S60 3rd Edition, with the porting notes.
-- [symbian-s60v3-media-notes](https://github.com/manojanasuri16/symbian-s60v3-media-notes): N79 camera, H.264 and audio findings with the helper sources (needs a hacked phone).
-- [pys60-toolbox](https://github.com/manojanasuri16/pys60-toolbox): the memory-card fix (rscfix), packaging tools and Python 2.2 checkers.
+- [telegram-call-engine-c](https://github.com/RetroSym/telegram-call-engine-c): the Telegram call engine (library 2.7.7) in portable C, with tests and the protocol notes.
+- [telegram-call7-c](https://github.com/RetroSym/telegram-call7-c): the Telegram call library 7.0.0 media plane (DTLS 1.2, SRTP, JSON signalling, call session) in portable C, built on the 2.7.7 engine's session and ICE code.
+- [mtproto-py22](https://github.com/RetroSym/mtproto-py22): MTProto 2.0, TL, 2FA SRP and the native crypto module for Python 2.2 / PyS60.
+- [opus-symbian-s60](https://github.com/RetroSym/opus-symbian-s60): Opus built for Symbian S60 3rd Edition, with the porting notes.
+- [symbian-s60v3-media-notes](https://github.com/RetroSym/symbian-s60v3-media-notes): N79 camera, H.264 and audio findings with the helper sources (needs a hacked phone).
+- [pys60-toolbox](https://github.com/RetroSym/pys60-toolbox): the memory-card fix (rscfix), packaging tools and Python 2.2 checkers.
 
 The full list is on the [RetroArchive Open source page](https://manojanasuri16.github.io/RetroArchive/opensource/).
 
