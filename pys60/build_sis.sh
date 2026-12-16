@@ -315,7 +315,7 @@ fi
 # THE package: dist/RetroTele.sis = RetroTele + Nokia's VoIP Audio Services, merged by ensymble
 # mergesis (the embedded package keeps its own UID, version and signatures; the installer skips it
 # if the same version is already installed). The Python for S60 1.4.5 runtime is NOT bundled any
-# more (from 0.19.4): install it first from https://manojanasuri16.github.io/RetroArchive/sdks/pys60-runtime/
+# more (from 0.19.4): install it first from https://retrosym.github.io/RetroArchive/sdks/pys60-runtime/
 # py2sis declares a dependency on it (0x2000b1a0, >= 1.4.0), so the installer warns if it is
 # missing. VoIP Audio Services belongs to Nokia (S60 3rd FP2 API Plug-In Pack) and is included for
 # convenience; it is removed if a rights holder asks. dist/ is git-ignored: release files are
