@@ -1,2 +1,1 @@
-f8ea54f0a0c446832fb026bdcae4ffb27b4c88b1  RetroTele-808-calls.sis
-d4f89bac6484ef11f7da70070bf3495125a4fe51  RetroTele-808.sis
+01f9e6872d5cd05a5c352018c369d35d3d739471  RetroTele-808.sis

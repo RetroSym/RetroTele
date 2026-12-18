@@ -38,13 +38,12 @@ Not supported yet / known issues:
 - from Symbigram: incoming voice messages play (Opus decoded in the app), and you can join or
   leave channels and groups, and open `t.me/name` or invite links (`t.me/+...`) from *New chat*
 
-Install order on the 808: `pips.sis`, then `Python_2.0.0.sis` (Python for S60 2.0.0), then one of
+Install order on the 808: `pips.sis`, then `Python_2.0.0.sis` (Python for S60 2.0.0), then
+`RetroTele-808.sis`: one package with everything, the app and the call helpers. **The phone must
+be hacked (Open4All on, see below)**, because the call helpers need capabilities a self-signed
+package can't get. Whether the N79 call helpers work on Belle is untested.
 
-- `RetroTele-808.sis`: the app with user-grantable capabilities only, installs on a stock 808
-- `RetroTele-808-calls.sis`: the same plus the call helpers, which need a hacked phone exactly
-  like the N79 build (below). Whether the N79 call helpers work on Belle is untested.
-
-Both use UID 0xE7A3D5B8, so they are a separate app from the N79 build.
+It uses UID 0xE7A3D5B8, so it is a separate app from the N79 build.
 
 ## Requirements: a hacked (unlocked) phone
 

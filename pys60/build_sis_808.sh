@@ -2,15 +2,14 @@
 # Builds RetroTele for the Nokia 808 PureView (Symbian Belle, 360x640 touch) on
 # Python for S60 2.0.0. The N79 build (build_sis.sh, Python for S60 1.4.5) is unchanged.
 #
-#   dist/RetroTele-808.sis        the app and its compiled crypto. Only user-grantable
-#                                 capabilities, so it installs on a stock 808.
-#   dist/RetroTele-808-calls.sis  the same plus the call helpers (tgcallaudio.exe,
-#                                 tgbtroute.exe, tgvideo.exe). Those need MultimediaDD,
-#                                 ReadDeviceData and WriteDeviceData, so like the N79 build
-#                                 they only install on a hacked phone (see README).
+#   dist/RetroTele-808.sis        ONE package with everything: the app, its compiled crypto
+#                                 and the call helpers (tgcallaudio.exe, tgbtroute.exe,
+#                                 tgvideo.exe). The helpers need MultimediaDD, ReadDeviceData
+#                                 and WriteDeviceData, so the package installs only on a
+#                                 hacked phone (Open4All on), like the N79 build (see README).
 #
 # Install on the phone first: pips.sis, then Python_2.0.0.sis (Python for S60 2.0.0).
-# Both packages use UID 0xE7A3D5B8, so they can sit next to an N79-style install.
+# The package uses UID 0xE7A3D5B8, so they can sit next to an N79-style install.
 #
 # Needs an Ensymble that packages for Python for S60 2.0 (made from the PyS60 2.0.0
 # source with symbiolink's scripts/ensymble20.py) in $ENS20, and Python 2.7 in $PY.
@@ -80,16 +79,12 @@ OPTS="--uid=$APPUID --appname=RetroTele --version=$VERSION \
   --platform-uid=0x101f7961,0x1028315F,0x20022E6D \
   --cert=$ABS/cert/retrotele_cert.pem --privkey=$ABS/cert/retrotele_key.pem --extrasdir=extras"
 
-for v in plain calls; do
-  if [ $v = calls ]; then
-    make_app "$ABS/build/app808calls" 1; SRC="$ABS/build/app808calls"; OUT="$ABS/dist/RetroTele-808-calls.sis"
-  else
-    make_app "$ABS/build/app808" 0; SRC="$ABS/build/app808"; OUT="$ABS/dist/RetroTele-808.sis"
-  fi
-  rm -f "$OUT"
-  # Ensymble for 2.0 reads its templates and module repository from its own folder
-  (cd "$ENS20" && "$PY" ensymble.py py2sis $OPTS "$SRC" "$OUT" </dev/null > "$ABS/build/py2sis808-$v.log" 2>&1) ||
-    { cat "$ABS/build/py2sis808-$v.log"; exit 1; }
-  echo "built $OUT"
-done
+# one package with everything: the app, its compiled crypto and the call helpers
+make_app "$ABS/build/app808" 1
+SRC="$ABS/build/app808"; OUT="$ABS/dist/RetroTele-808.sis"
+rm -f "$OUT" "$ABS/dist/RetroTele-808-calls.sis"
+# Ensymble for 2.0 reads its templates and module repository from its own folder
+(cd "$ENS20" && "$PY" ensymble.py py2sis $OPTS "$SRC" "$OUT" </dev/null > "$ABS/build/py2sis808.log" 2>&1) ||
+  { cat "$ABS/build/py2sis808.log"; exit 1; }
+echo "built $OUT"
 ls -la dist/RetroTele-808*.sis
