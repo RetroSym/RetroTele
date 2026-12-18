@@ -26,7 +26,9 @@ if [ ! -f cert/retrotele_key.pem ]; then
   openssl rsa -in cert/retrotele_key.pem -traditional -out cert/retrotele_key.pem
 fi
 
-MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py tgclient.py tgsrp.py tgui.py callaudio.py callvideo.py filepick.py v7probe.py oggopus.py"
+MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py tgclient.py tgsrp.py tgui.py tgqr.py callaudio.py callvideo.py filepick.py v7probe.py oggopus.py"
+# built-in api_id/api_hash: apikey.py is git-ignored; without it users enter their own key
+[ -f apikey.py ] && MODULES="$MODULES apikey.py"
 for f in retrotele.py launcher.py videomirror.py $MODULES; do python3 tools/check_py22.py "$f" >/dev/null; done
 python3 tools/check_ints.py retrotele.py launcher.py videomirror.py $MODULES
 
@@ -322,7 +324,7 @@ fi
 # THE package: dist/RetroTele.sis = RetroTele + Nokia's VoIP Audio Services, merged by ensymble
 # mergesis (the embedded package keeps its own UID, version and signatures; the installer skips it
 # if the same version is already installed). The Python for S60 1.4.5 runtime is NOT bundled any
-# more (from 0.19.4): install it first from https://manojanasuri16.github.io/RetroArchive/sdks/pys60-runtime/
+# more (from 0.19.4): install it first from https://retrosym.github.io/RetroArchive/sdks/pys60-runtime/
 # py2sis declares a dependency on it (0x2000b1a0, >= 1.4.0), so the installer warns if it is
 # missing. VoIP Audio Services belongs to Nokia (S60 3rd FP2 API Plug-In Pack) and is included for
 # convenience; it is removed if a rights holder asks. dist/ is git-ignored: release files are

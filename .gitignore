@@ -17,3 +17,4 @@ native/h264dec/bench/gen/
 native/h264dec/build.log
 docs/tg-android-explore/
 native/call7/build/
+pys60/apikey.py

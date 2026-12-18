@@ -3237,6 +3237,72 @@ class CallView(CanvasView):
 
 # ---------------------------------------------------------------- welcome
 
+class QrView(CanvasView):
+    """Login QR code (rows from tgqr.make) with a short how-to under it."""
+    def __init__(self, app):
+        CanvasView.__init__(self, app)
+        self.rows = None
+        self.msg = u"Getting the code..."
+
+    def set_code(self, rows, msg):
+        if rows is not None:
+            self.rows = rows
+        self.msg = msg
+        self.draw()
+
+    def key(self, k):
+        if k == "select" or k == "5":
+            self.app.login_phone()
+
+    def paint(self, g, w, h):
+        g.clear(WHITE)
+        cx = w / 2
+        t = u"Scan to log in"
+        g.text((cx - width(g, t, "big") / 2, 28), t, fill=TEXT, font=font("big"))
+        y = 40
+        if self.rows is not None:
+            n = len(self.rows)
+            cell = (min(w, h - 130) - 8) / (n + 2)
+            if cell < 1:
+                cell = 1
+            x0 = cx - (n * cell) / 2
+            g.rectangle((x0 - cell, y, x0 + (n + 1) * cell, y + (n + 2) * cell), fill=WHITE)
+            for r in range(n):
+                row = self.rows[r]
+                c = 0
+                while c < n:
+                    if row[c]:
+                        c2 = c
+                        while c2 < n and row[c2]:
+                            c2 = c2 + 1
+                        g.rectangle((x0 + c * cell, y + (r + 1) * cell,
+                                     x0 + c2 * cell, y + (r + 2) * cell), fill=0)
+                        c = c2
+                    else:
+                        c = c + 1
+            y = y + (n + 2) * cell + 8
+        else:
+            y = y + 60
+        if self.msg:
+            g.text((10, y + 12), self.msg, fill=0xCC0000, font=font("small"))
+            y = y + 20
+        for ll in wrap(g, u"On your other device: Telegram > Settings > Devices > "
+                       u"Link Desktop Device, then scan this code.", "small", w - 20, 4):
+            if y > h - 8:
+                break
+            g.text((10, y + 12), ll, fill=GREY, font=font("small"))
+            y = y + 16
+        if TOUCH[0]:
+            lbl = u"Use phone number instead"
+            bw = w - 40
+            self.hit(cx - bw / 2, h - 48, cx + bw / 2, h, "select")
+            bc = BLUE
+            if self.pressed("select"):
+                bc = BLUE_DARK
+            rrect(g, cx - bw / 2, h - 40, cx + bw / 2, h - 8, 16, bc)
+            g.text((cx - width(g, lbl, "name") / 2, h - 19), lbl, fill=WHITE, font=font("name"))
+
+
 class WelcomeView(CanvasView):
     def __init__(self, app, lines):
         CanvasView.__init__(self, app)
@@ -3244,7 +3310,7 @@ class WelcomeView(CanvasView):
 
     def key(self, k):
         if k == "select" or k == "5":
-            self.app.login_phone()
+            self.app.login_qr()
 
     def paint(self, g, w, h):
         g.clear(WHITE)

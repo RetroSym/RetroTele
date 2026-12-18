@@ -16,5 +16,5 @@ phone that isn't unlocked, install RetroTele on the same drive as Python, or
 copy `appuifwmodule.rsc` into `resource\apps\` on the app's drive by hand (USB
 Mass storage). A `.sis` can't install it there: the phone says "Update error".
 
-The fix comes from [RetroTorch](https://github.com/manojanasuri16/RetroTorch),
+The fix comes from [RetroTorch](https://github.com/RetroSym/RetroTorch),
 where it was found and tested on a Nokia N79.

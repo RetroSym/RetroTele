@@ -719,6 +719,23 @@ class Client:
         self.call({"_": "auth.signIn", "phone_number": phone, "phone_code_hash": code_hash,
                    "phone_code": code}, ok, on_err)
 
+    def export_login_token(self, on_ok, on_err):
+        """QR login: gives auth.loginToken (show it as a QR), loginTokenMigrateTo
+        (log in on that data centre: import_login_token) or loginTokenSuccess."""
+        self.call({"_": "auth.exportLoginToken", "api_id": self.api_id,
+                   "api_hash": self.api_hash, "except_ids": []},
+                  lambda r, self=self, on_ok=on_ok: self.token_result(r, on_ok), on_err)
+
+    def import_login_token(self, dc_id, token, on_ok, on_err):
+        self.set_main_dc(dc_id)
+        self.call({"_": "auth.importLoginToken", "token": token},
+                  lambda r, self=self, on_ok=on_ok: self.token_result(r, on_ok), on_err)
+
+    def token_result(self, res, on_ok):
+        if res["_"] == "auth.loginTokenSuccess":
+            self.authorized(res["authorization"])
+        on_ok(res)
+
     def get_password(self, on_ok, on_err):
         self.call({"_": "account.getPassword"}, on_ok, on_err)
 
@@ -1876,6 +1893,8 @@ class Client:
             m = self.norm_message(x["message"])
             if m["key"] is not None:
                 self.ui.new_message(m["key"], m)
+        elif n == "updateLoginToken":
+            self.ui.login_token_scanned()
         elif n == "updateEditMessage" or n == "updateEditChannelMessage":
             m = self.norm_message(x["message"])
             if m["key"] is not None:

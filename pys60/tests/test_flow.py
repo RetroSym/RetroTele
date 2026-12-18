@@ -51,7 +51,7 @@ appuifw.Canvas = Canvas
 appuifw.selection_list = lambda items, search_field=0: 0
 import graphics
 
-import retrotele, tgclient, tgsrp, tgcrypto, mtproto
+import retrotele, tgclient, tgsrp, tgcrypto, mtproto, tgqr
 from mtproto import RpcError
 
 class FakeNet:
@@ -123,6 +123,9 @@ def handle(f):
             state["migrated"] = 1
             return RpcError(303, "PHONE_MIGRATE_4")
         return {"_": "auth.sentCode", "phone_code_hash": "HASH", "type": {"_": "auth.sentCodeTypeApp"}}
+    if n == "auth.exportLoginToken":
+        assert f["api_id"] == 12345 and f["except_ids"] == []
+        return {"_": "auth.loginToken", "expires": 4000000000, "token": "T" * 32}
     if n == "auth.signIn":
         assert f["phone_code"] == "12345" and f["phone_code_hash"] == "HASH"
         return RpcError(401, "SESSION_PASSWORD_NEEDED")
@@ -292,6 +295,12 @@ app.start()
 app.net.run()
 assert app.screen == "welcome", app.screen
 print "welcome:", screen_text()
+app.login_qr()
+app.net.run()
+assert app.screen == "qr" and len(app.view.rows) == 33, app.screen
+assert app.view.rows == tgqr.make("tg://login?token=" + tgqr.b64url("T" * 32))
+assert "auth.exportLoginToken" in calls
+app.show_welcome()
 app.login_phone()
 app.net.run()
 assert app.client.main_dc == 4, app.client.main_dc

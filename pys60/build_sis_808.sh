@@ -21,7 +21,7 @@ ENS20=${ENS20:-$(pwd)/../tools/ensymble20}
 [ -f "$ENS20/ensymble.py" ] || { echo "set ENS20 to the Python for S60 2.0 Ensymble folder"; exit 1; }
 VERSION=$(sed -n 's/^VERSION = u"\([0-9.]*\)".*/\1/p' retrotele.py)
 [ -n "$VERSION" ] || { echo "VERSION not found in retrotele.py"; exit 1; }
-UID=0xE7A3D5B8
+APPUID=0xE7A3D5B8
 echo "building RetroTele $VERSION for the Nokia 808"
 mkdir -p build dist cert
 
@@ -36,7 +36,9 @@ if [ ! -f cert/retrotele_key.pem ]; then
   openssl rsa -in cert/retrotele_key.pem -traditional -out cert/retrotele_key.pem
 fi
 
-MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py tgclient.py tgsrp.py tgui.py callaudio.py callvideo.py filepick.py v7probe.py oggopus.py"
+MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py tgclient.py tgsrp.py tgui.py tgqr.py callaudio.py callvideo.py filepick.py v7probe.py oggopus.py"
+# built-in api_id/api_hash (git-ignored apikey.py; without it users enter their own key)
+[ -f apikey.py ] && MODULES="$MODULES apikey.py"
 for f in retrotele.py launcher.py $MODULES; do python3 tools/check_py22.py "$f" >/dev/null; done
 python3 tools/check_ints.py retrotele.py launcher.py $MODULES
 
@@ -71,7 +73,7 @@ sed -i 's/if filecapmask != capmask:/if filecapmask != capmask and srcfile.lower
   build/ens20/cmd_py2sis.py
 grep -q 'endswith(".pyd"):' build/ens20/cmd_py2sis.py || { echo "could not patch Ensymble"; exit 1; }
 ENS20="$ABS/build/ens20"
-OPTS="--uid=$UID --appname=RetroTele --version=$VERSION \
+OPTS="--uid=$APPUID --appname=RetroTele --version=$VERSION \
   --caption=RetroTele --shortcaption=RetroTele --vendor=RetroTele --icon=$ABS/icon.svg \
   --caps=NetworkServices+LocalServices+ReadUserData+WriteUserData+UserEnvironment \
   --heapsize=4k,32M --mode=pys60 --sourcecode --ignore-missing-deps \
