@@ -21,6 +21,7 @@ get_future_salts destroy_session
 invokeWithLayer initConnection invokeWithoutUpdates
 help.getConfig help.getNearestDc
 auth.sendCode auth.resendCode auth.signIn auth.signUp auth.checkPassword auth.logOut
+auth.exportLoginToken auth.importLoginToken
 auth.exportAuthorization auth.importAuthorization auth.cancelCode
 account.getPassword account.updateStatus
 users.getUsers users.getFullUser

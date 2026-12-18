@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.22.1"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.23.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -80,9 +80,14 @@ import tgcrypto
 import tl
 import tgclient
 import tgsrp
+import tgqr
 import tgui
 import fileinfo
 import filepick
+try:
+    import apikey       # built-in api_id/api_hash (not in git; see build_sis.sh)
+except ImportError:
+    apikey = None
 from mtproto import RpcError
 
 UID = "e7a3d5c2"
@@ -384,6 +389,7 @@ class App:
         self.store = tgclient.Store(self.dir + "session.txt")
         self.schema = None
         self.client = None
+        self.qr_gen = 0
         self.screen = None          # "welcome", "chats", "chat", "compose", "text"
         self.dialogs = []           # chat list rows (tgclient.dialog_row)
         self.more_dialogs = 0
@@ -618,6 +624,14 @@ class App:
             self.cfg.save()
             return 0
 
+    def api_key(self):
+        """(api_id, api_hash): your own key from Settings, else the built-in one."""
+        if self.cfg.get("api_id") and self.cfg.get("api_hash"):
+            return self.cfg.get("api_id"), self.cfg.get("api_hash")
+        if apikey is not None:
+            return apikey.API_ID, apikey.API_HASH
+        return None, None
+
     def ask_api(self):
         appuifw.note(u"RetroTele needs your own Telegram API key. On a computer, "
                      u"open my.telegram.org > API development tools and create an app. "
@@ -659,7 +673,7 @@ class App:
             boot_log("focus: handler installed")
         except:
             self.log("focus handler: " + str(sys.exc_info()[1]))
-        while not self.cfg.get("api_id") or not self.cfg.get("api_hash"):
+        while not self.api_key()[0]:
             if not self.ask_api():
                 if appuifw.query(u"RetroTele cannot work without api_id. Exit?", "query"):
                     self.exit()
@@ -669,8 +683,7 @@ class App:
             appuifw.note(u"No access point chosen. Options > Settings > Access point.",
                          "error")
         self.client = tgclient.Client(self.net, self.schema, self, self.store,
-                                      self.cfg.get("api_id"), self.cfg.get("api_hash"),
-                                      to_b(VERSION))
+                                      self.api_key()[0], self.api_key()[1], to_b(VERSION))
         # the integrity check is cheap with the compiled crypto module, so it
         # is on by default then; without it fast mode skips it
         default = "0"
@@ -696,17 +709,75 @@ class App:
     def show_welcome(self):
         self.screen = "welcome"
         self.set_screen("large")
+        self.qr_gen = self.qr_gen + 1       # stops any QR polling
         self.view = tgui.WelcomeView(self, [
             u"Telegram for your Nokia.",
             u"Press the centre key to log in."])
         self.view.show()
-        appuifw.app.menu = [(u"Log in", self.login_phone),
+        appuifw.app.menu = [(u"Log in with QR code", self.login_qr),
+                            (u"Log in with phone number", self.login_phone),
                             (u"Settings", self.settings),
                             (u"Exit", self.exit)]
         appuifw.app.exit_key_handler = self.exit
         self.done_wait()
 
+    def login_qr(self):
+        """Shows a QR code; scan it in the official app: Settings > Devices >
+        Link Desktop Device. No code to type, but the 2FA password is still asked."""
+        self.qr_gen = self.qr_gen + 1
+        self.screen = "qr"
+        self.set_screen("large")
+        self.view = tgui.QrView(self)
+        self.view.show()
+        appuifw.app.menu = [(u"Log in with phone number", self.login_phone),
+                            (u"Back", self.show_welcome)]
+        appuifw.app.exit_key_handler = self.show_welcome
+        self.qr_fetch()
+
+    def qr_fetch(self):
+        self.client.export_login_token(self.qr_got, self.qr_failed)
+
+    def qr_next(self, seconds):
+        gen = self.qr_gen
+        self.net.later(seconds, lambda self=self, gen=gen: self.qr_poll(gen))
+
+    def qr_poll(self, gen):
+        if self.screen == "qr" and gen == self.qr_gen:
+            self.qr_fetch()
+
+    def login_token_scanned(self):
+        # updateLoginToken: the scan happened, ask for the result now
+        if self.screen == "qr":
+            self.qr_fetch()
+
+    def qr_got(self, res):
+        if self.screen != "qr":
+            return
+        n = res["_"]
+        if n == "auth.loginToken":
+            url = "tg://login?token=" + tgqr.b64url(res["token"])
+            self.view.set_code(tgqr.make(url), u"")
+            self.qr_next(3)
+        elif n == "auth.loginTokenMigrateTo":
+            self.client.import_login_token(res["dc_id"], res["token"], self.qr_got,
+                                           self.qr_failed)
+        elif n == "auth.loginTokenSuccess":
+            self.qr_gen = self.qr_gen + 1
+            self.logged_in()
+
+    def qr_failed(self, e):
+        if self.screen != "qr":
+            return
+        if isinstance(e, RpcError) and e.message == "SESSION_PASSWORD_NEEDED":
+            self.qr_gen = self.qr_gen + 1
+            self.net.later(0.2, self.two_step)
+            return
+        self.view.set_code(None, err_msg(e))
+        self.qr_next(5)
+
     def login_phone(self):
+        self.qr_gen = self.qr_gen + 1
+        self.screen = "login"
         phone = appuifw.query(u"Phone number with country code", "text",
                               to_u(self.store.get("phone", "+")))
         if not phone:
@@ -725,12 +796,17 @@ class App:
             self.logged_in()
             return
         self.code_hash = sent["phone_code_hash"]
+        self.next_type = (sent.get("next_type") or {}).get("_", "")
         where = sent.get("type", {}).get("_", "")
         msg = u"Code sent"
         if where == "auth.sentCodeTypeApp":
-            msg = u"Code sent to your Telegram app"
+            msg = u"Code sent to your Telegram app on another device (chat 'Telegram')"
         elif where == "auth.sentCodeTypeSms":
             msg = u"Code sent by SMS"
+        elif where == "auth.sentCodeTypeCall":
+            msg = u"Telegram is calling you with the code"
+        elif where == "auth.sentCodeTypeFlashCall" or where == "auth.sentCodeTypeMissedCall":
+            msg = u"Telegram is calling you: the code is the end of the number"
         elif where == "auth.sentCodeTypeSetUpEmailRequired":
             appuifw.note(u"Telegram wants an e-mail set up for this account first. "
                          u"Log in once with an official app, then try again.", "error")
@@ -740,10 +816,25 @@ class App:
     def ask_code(self, msg):
         code = appuifw.query(msg + u". Enter it:", "text")
         if not code:
-            if appuifw.query(u"Send the code again?", "query"):
+            opts = [u"Enter the code"]
+            how = {"auth.codeTypeSms": u"Send the code by SMS",
+                   "auth.codeTypeCall": u"Get the code by phone call",
+                   "auth.codeTypeFlashCall": u"Get the code by flash call",
+                   "auth.codeTypeMissedCall": u"Get the code by missed call"}
+            if how.has_key(self.next_type):
+                opts.append(how[self.next_type])
+            else:
+                opts.append(u"Send the code again")
+            opts.append(u"Log in with QR code instead")
+            j = appuifw.popup_menu(opts, u"Code not arrived?")
+            if j == 0:
+                self.net.later(0.2, lambda self=self, msg=msg: self.ask_code(msg))
+            elif j == 1:
                 self.status(u"Sending code...")
                 self.client.resend_code(self.phone, self.code_hash, self.code_sent,
                                         self.login_failed)
+            elif j == 2:
+                self.login_qr()
             return
         self.status(u"Checking code...")
         self.client.sign_in(self.phone, self.code_hash, to_b(code).strip(),
@@ -3410,8 +3501,17 @@ class App:
             if self.setup_ap(1):
                 appuifw.note(u"Saved. Restart RetroTele to use the new access point.", "info")
         elif i == 1:
-            if self.ask_api():
+            j = 0
+            if apikey is not None:
+                j = appuifw.popup_menu([u"Enter my own key", u"Use the built-in key"],
+                                       u"Telegram API key")
+            if j == 0 and self.ask_api():
                 appuifw.note(u"Saved. Restart RetroTele to use the new key.", "info")
+            elif j == 1:
+                self.cfg.set("api_id", None)
+                self.cfg.set("api_hash", None)
+                self.cfg.save()
+                appuifw.note(u"Restart RetroTele to use the built-in key.", "info")
         elif i == 2:
             if self.client is not None and appuifw.query(u"Log out of Telegram?", "query"):
                 self.status(u"Logging out...")
