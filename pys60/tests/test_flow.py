@@ -1210,3 +1210,10 @@ for chosen, want in ((["2.7.7"], "2.7.7"), (["7.0.0"], "7.0.0")):
     assert c.call_version == want, (chosen, c.call_version)
     c.cs = None
 print "auto call version OK"
+
+# 0.23.1: Telegram's Devices list names the real phone
+assert tgclient.phone_names("112.020.0311 2012-06-26 RM-807 (c) Nokia") == ("Nokia 808 PureView", "Symbian Belle")
+assert tgclient.phone_names("V 31.0.004 RM-348 (c) Nokia") == ("Nokia N79", "S60 3rd Edition FP2")
+assert tgclient.phone_names("x", 1)[0] == "Nokia 808 PureView"
+assert c.device == ("Nokia N79", "S60 3rd Edition FP2")
+print "phone names OK"

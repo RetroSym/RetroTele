@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.23.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.23.1"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -703,6 +703,11 @@ class App:
                          "error")
         self.client = tgclient.Client(self.net, self.schema, self, self.store,
                                       self.api_key()[0], self.api_key()[1], to_b(VERSION))
+        try:
+            import sysinfo
+            self.client.device = tgclient.phone_names(str(sysinfo.sw_version()), tgui.TOUCH[0])
+        except:
+            pass
         # the integrity check is cheap with the compiled crypto module, so it
         # is on by default then; without it fast mode skips it
         default = "0"

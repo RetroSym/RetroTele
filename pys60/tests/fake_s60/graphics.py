@@ -26,7 +26,19 @@ class Image(object):
         assert data[:2] == "\xff\xd8" and data[-2:] == "\xff\xd9", "not a JPEG"
         return Image((8, 8))
 
+    @staticmethod
+    def inspect(path):
+        return {"size": Image.open(path).size}
+
+    def load(self, path, callback=None):
+        Image.open(path)
+        if callback is not None:
+            callback(0)
+
     def resize(self, size, callback=None, keepaspect=0):
+        if callback is not None:
+            callback(Image(size))
+            return None
         return Image(size)
 
     def _xy(self, coords):

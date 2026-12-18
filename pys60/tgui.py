@@ -158,14 +158,48 @@ def emoji_index():
     return idx
 
 
+def load_image(path, done, size=None, keepaspect=0):
+    """Decodes a picture in the background: done(Image) later, done(None) on
+    error. Never graphics.Image.open: it waits on the active scheduler, and
+    that wait inside a redraw, a socket callback or another wait kills the
+    app on Python for S60 2.0 (Nokia 808)."""
+    try:
+        img = graphics.Image.new(graphics.Image.inspect(path)["size"])
+    except:
+        done(None)
+        return
+
+    def loaded(err, img=img, done=done, size=size, keepaspect=keepaspect):
+        try:
+            if err:
+                done(None)
+            elif size is None or tuple(size) == img.size:
+                done(img)
+            else:
+                img.resize(size, callback=done, keepaspect=keepaspect)   # done(new or None)
+        except:
+            done(None)
+    try:
+        img.load(path, callback=loaded)
+    except:
+        done(None)
+
+
+REDRAW = [None]       # app.redraw_soon, set by CanvasView
+
+
 def emoji_sheet(name):
+    """The sheet, or None while it loads (paint again when it is there)."""
     sh = _emoji["sheets"].get(name, 0)
     if sh == 0:
-        try:
-            sh = graphics.Image.open(ASSET_DIR[0] + "emoji%s.png" % name)
-        except:
-            sh = None
-        _emoji["sheets"][name] = sh
+        _emoji["sheets"][name] = None
+
+        def done(img, name=name, sheets=_emoji["sheets"]):
+            sheets[name] = img
+            if img is not None and REDRAW[0] is not None:
+                REDRAW[0]()
+        load_image(ASSET_DIR[0] + "emoji%s.png" % name, done)
+        sh = _emoji["sheets"][name]
     return sh
 
 
@@ -603,17 +637,22 @@ class Avatars:
                 f = open(self.tmp, "wb")
                 f.write(jpg)
                 f.close()
-                img = graphics.Image.open(self.tmp)
-                img = img.resize((s, s))
-                self.images[(key, s)] = img
-                self.order.append((key, s))
-                if len(self.order) > self.LIMIT:
-                    old = self.order.pop(0)
-                    self.images[old] = None
-                self.app.avatar_ready()
+                load_image(self.tmp, lambda img, self=self, key=key, s=s: self.loaded(key, s, img),
+                           (s, s))
+                return
         except:
             pass
         self.app.net.later(0.05, self.work)
+
+    def loaded(self, key, s, img):
+        if img is not None:
+            self.images[(key, s)] = img
+            self.order.append((key, s))
+            if len(self.order) > self.LIMIT:
+                old = self.order.pop(0)
+                self.images[old] = None
+            self.app.avatar_ready()
+        self.app.net.later(0.05, self.work)     # the next one (avatar.jpg is free again)
 
 
 # ---------------------------------------------------------------- safe drawing
@@ -672,6 +711,7 @@ class CanvasView:
 
     def __init__(self, app):
         self.app = app
+        REDRAW[0] = getattr(app, "redraw_soon", None)
         self.canvas = None
         self.buf = None
         self.hits = []         # (x1, y1, x2, y2, action), filled by paint()
@@ -710,13 +750,16 @@ class CanvasView:
             return (240, 292)
 
     def on_redraw(self, rect):
+        # Never paint here: paint() may open images (emoji sheets, avatars) and
+        # Image.open waits on the active scheduler; a wait inside the redraw
+        # callback kills the app on Python for S60 2.0 (Nokia 808).
         if self.buf is not None:
             try:
                 self.canvas.blit(self.buf)
-                return
             except:
                 pass
-        self.draw()
+        if (self.buf is None or self.buf.size != self.size()) and self.dtimer is None:
+            self.later("dtimer", 0, self.draw)
 
     def draw(self):
         if self.canvas is None:
@@ -2182,12 +2225,14 @@ class Media:
                     f = open(tmp, "wb")
                     f.write(jpg)
                     f.close()
-                    self.store(k, graphics.Image.open(tmp).resize((w, h)), 1)
+                    self.load(k, tmp, 1)
+                    return
             else:
                 p = self.path(info)
                 import os
                 if os.path.exists(p):
-                    self.store(k, graphics.Image.open(p).resize((w, h)), 2)
+                    self.load(k, p, 2)
+                    return
                 elif self.app.auto_photos():
                     self.downloading = 1
                     self.app.client.download(
@@ -2202,14 +2247,22 @@ class Media:
             self.app.log("media: " + str(sys.exc_info()[1]))
         self.kick()
 
+    def load(self, k, path, q):
+        """Decodes in the background; no other job runs meanwhile (running stays 1)."""
+        self.running = 1
+
+        def done(img, self=self, k=k, q=q, path=path):
+            self.running = 0
+            self.downloading = 0
+            if img is None:
+                self.app.log("media open failed: " + path)
+            else:
+                self.store(k, img, q)
+            self.kick()
+        load_image(path, done, k[1:])
+
     def done(self, info, w, h):
-        self.downloading = 0
-        try:
-            self.store((info["id"], w, h), graphics.Image.open(self.path(info)).resize((w, h)), 2)
-        except:
-            import sys
-            self.app.log("media open: " + str(sys.exc_info()[1]))
-        self.kick()
+        self.load((info["id"], w, h), self.path(info), 2)
 
     def fail(self, info, e):
         self.downloading = 0
@@ -2238,13 +2291,16 @@ class PhotoView(CanvasView):
         if self.img is None:
             import os
             p = self.app.media.path(self.info)
-            try:
-                if os.path.exists(p):
-                    self.img = graphics.Image.open(p).resize((w, h), keepaspect=1)
-            except:
-                self.img = None
+            if os.path.exists(p):
+                self.img = 0        # loading
+
+                def done(img, self=self):
+                    self.img = img
+                    if img is not None:
+                        self.app.redraw_soon()
+                load_image(p, done, (w, h), 1)
         self.hit(0, 0, w, h, "select")
-        if self.img is not None:
+        if self.img:
             iw, ih = self.img.size
             g.blit(self.img, target=((w - iw) / 2, (h - ih) / 2))
         else:

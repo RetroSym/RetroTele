@@ -477,6 +477,7 @@ class Client:
         self.call_protocol = self.CALL_PROTOCOL
         self.call_version = "2.4.4"
         self.me = None
+        self.device = ("Nokia N79", "S60 3rd Edition FP2")   # see phone_names
         uid = store.get("user_id")
         if uid:
             self.me = long(uid)
@@ -489,7 +490,7 @@ class Client:
     def init_query(self, inner):
         w = self.w
         conn = w.obj({"_": "initConnection", "api_id": self.api_id,
-                      "device_model": "Nokia N79", "system_version": "S60 3rd Edition FP2",
+                      "device_model": self.device[0], "system_version": self.device[1],
                       "app_version": "RetroTele " + self.version, "system_lang_code": "en",
                       "lang_pack": "", "lang_code": "en", "query": tl.Raw(inner)})
         return w.obj({"_": "invokeWithLayer", "layer": self.schema.layer,
@@ -2194,6 +2195,21 @@ class Upload:
             self.send_media(1)       # not a usable photo: send it as a file
             return
         self.fail(e)
+
+
+# part of sysinfo.sw_version() -> (device_model, system_version) for Telegram's Devices list
+PHONES = [("RM-807", "Nokia 808 PureView", "Symbian Belle"),
+          ("RM-313", "Nokia N82", "S60 3rd Edition FP1"),
+          ("RM-314", "Nokia N82", "S60 3rd Edition FP1")]
+
+
+def phone_names(sw, belle=0):
+    for code, model, system in PHONES:
+        if sw.find(code) >= 0:
+            return model, system
+    if belle:
+        return "Nokia 808 PureView", "Symbian Belle"
+    return "Nokia N79", "S60 3rd Edition FP2"
 
 
 def stripped_to_jpeg(s):

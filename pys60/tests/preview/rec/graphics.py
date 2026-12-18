@@ -51,7 +51,19 @@ class Image(object):
             pass
         return Image((40, 40), path=p)
 
+    @staticmethod
+    def inspect(path):
+        return {"size": Image.open(path).size}
+
+    def load(self, path, callback=None):
+        self.path = Image.open(path).path
+        if callback is not None:
+            callback(0)
+
     def resize(self, size, callback=None, keepaspect=0):
+        if callback is not None:
+            callback(Image(size, path=self.path))
+            return None
         return Image(size, path=self.path)
 
     def clear(self, colour=0xffffff):
