@@ -1195,6 +1195,20 @@ app.exit()
 import tgcall
 assert not tgcall._state["on"]
 assert open(TMP + "/cache.bin").read()
+# 0.25.0: touch Settings screen (rows, switch toggles, scrolling, back)
+import tgui
+tgui.init_touch(1)
+app.show_settings()
+sv = app.view
+assert isinstance(sv, tgui.SettingsView) and app.screen == "settings"
+sv.draw()
+before = app.cfg.get("keep_awake", "0")
+app.settings_tap(9)                       # keep screen on: toggles and redraws
+assert app.cfg.get("keep_awake", "0") != before and app.screen == "settings"
+assert sv.scroll_by(200) in (0, 1)
+app.close_settings()
+assert app.screen in ("chats", "welcome")
+tgui.init_touch(0)
 print "flow OK"
 shutil.rmtree(TMP)
 

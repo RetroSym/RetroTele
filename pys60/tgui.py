@@ -29,12 +29,20 @@ def init_touch(force=None):
     """1 when the phone has a touch screen (call once at start)."""
     if force is not None:
         TOUCH[0] = force
-        return force
-    try:
-        if appuifw.touch_enabled():
-            TOUCH[0] = 1
-    except:
-        TOUCH[0] = 0
+    else:
+        try:
+            if appuifw.touch_enabled():
+                TOUCH[0] = 1
+        except:
+            TOUCH[0] = 0
+    if TOUCH[0]:
+        # a finger needs bigger targets than a keypad: taller bars, rows and input line
+        CanvasView.HEADER_H = 54
+        ChatListView.ROW_H = 66
+        ChatListView.TABS_H = 34
+        ChatView.INPUT_H = 50
+        ChatView.PAD = 9
+        ChatView.RADIUS = 13
     return TOUCH[0]
 
 
@@ -998,6 +1006,7 @@ class CanvasView:
     def header(self, g, w, title, sub, key=None, special=None, online=0):
         H = self.HEADER_H
         g.rectangle((0, 0, w, H), fill=BLUE)
+        g.line((0, H - 1, w, H - 1), outline=BLUE_DARK)
         x = 10
         ax = 0                     # left edge of the avatar
         if TOUCH[0] and self.BACK:
@@ -1008,20 +1017,28 @@ class CanvasView:
             ax = 34
             x = 44
         if key is not None:
+            AV = 32
+            if TOUCH[0]:
+                AV = 38
+            ay = (H - AV) / 2
             self.app.avatars.draw(g, key, title, self.app.client.peer(key).get("photo"),
-                                  ax + 8, 7, 32, special)
+                                  ax + 8, ay, AV, special)
             if online:
-                g.ellipse((ax + 31, 30, ax + 41, 40), fill=BLUE)
-                g.ellipse((ax + 33, 32, ax + 39, 38), fill=GREEN)
-            x = ax + 48
+                g.ellipse((ax + AV - 1, ay + AV - 10, ax + AV + 9, ay + AV), fill=BLUE)
+                g.ellipse((ax + AV + 1, ay + AV - 8, ax + AV + 7, ay + AV - 2), fill=GREEN)
+            x = ax + AV + 16
         busy = self.app.busy
+        subc = HEADER_SUB
+        if online:
+            subc = 0xB9F2B9        # "online" in light green
         if busy:
             sub = busy
+            subc = HEADER_SUB
         if sub:
-            txt(g, x, 21, fit(g, title, "name", w - x - 8), WHITE, "name", "b")
-            txt(g, x, 38, fit(g, sub, "small", w - x - 8), HEADER_SUB, "small", "b")
+            txt(g, x, H / 2 - 2, fit(g, title, "name", w - x - 8), WHITE, "name", "b")
+            txt(g, x, H / 2 + 15, fit(g, sub, "small", w - x - 8), subc, "small", "b")
         else:
-            txt(g, x, 30, fit(g, title, "title", w - x - 8), WHITE, "title", "b")
+            txt(g, x, H / 2 + 7, fit(g, title, "title", w - x - 8), WHITE, "title", "b")
 
     def toast(self, g, w, h):
         t = self.app.toast_text
@@ -1357,24 +1374,35 @@ class ChatListView(CanvasView):
         cl = app.client
         key = r["key"]
         RH = self.ROW_H
+        oy = y                       # top of the row; y moves down to centre the text
+        y = y + (RH - 54) / 2
+        AV = 40
+        if TOUCH[0]:
+            AV = 48
+        X0 = 18 + AV                 # left edge of the text
         if r.get("archived_row"):
             # the Archived entry at the top of All chats, like the Telegram app
             if sel:
-                g.rectangle((0, y, w, y + RH), fill=BLUE)
+                g.rectangle((0, oy, w, oy + RH), fill=BLUE)
                 c_name = WHITE
                 c_sub = WHITE
             else:
                 c_name = TEXT
                 c_sub = GREY
-            rrect(g, 8, y + 7, 48, y + 47, 10, (sel and 0x8CBCF0) or 0xDDE3E8)
+            ay = oy + (RH - AV) / 2
+            rrect(g, 8, ay, 8 + AV, ay + AV, 10, (sel and 0x8CBCF0) or 0xDDE3E8)
+            gy = ay - 7 + (AV - 40) / 2
             ic = (sel and WHITE) or GREY
-            g.rectangle((20, y + 22, 36, y + 35), outline=ic)
-            g.line((18, y + 19, 38, y + 19), outline=ic)
-            g.line((26, y + 27, 30, y + 27), outline=ic)
-            g.text((58, y + 22), tr(u"Archived"), fill=c_name, font=font("name"))
+            gx = (AV - 40) / 2
+            g.rectangle((20 + gx, gy + 22, 36 + gx, gy + 35), outline=ic)
+            g.line((18 + gx, gy + 19, 38 + gx, gy + 19), outline=ic)
+            g.line((26 + gx, gy + 27, 30 + gx, gy + 27), outline=ic)
+            g.text((X0, y + 22), tr(u"Archived"), fill=c_name, font=font("name"))
             badge = u""
             if r.get("unread"):
                 badge = unicode(str(r["unread"]))
+            if r["unread"] > 999:
+                badge = u"999+"
             bw = 0
             if badge:
                 bw = max(width(g, badge, "smallb") + 12, 22)
@@ -1387,14 +1415,14 @@ class ChatListView(CanvasView):
                 g.text((w - 8 - bw + (bw - width(g, badge, "smallb")) / 2, y + 45),
                        badge, fill=fc, font=font("smallb"))
                 bw = bw + 6
-            g.text((58, y + 44),
-                   fit(g, r.get("preview", u""), "text", w - 66 - bw), fill=c_sub,
+            g.text((X0, y + 44),
+                   fit(g, r.get("preview", u""), "text", w - X0 - 8 - bw), fill=c_sub,
                    font=font("text"))
             if not sel:
-                g.line((58, y + RH - 1, w, y + RH - 1), outline=LINE)
+                g.line((X0, oy + RH - 1, w, oy + RH - 1), outline=LINE)
             return
         if sel:
-            g.rectangle((0, y, w, y + RH), fill=BLUE)
+            g.rectangle((0, oy, w, oy + RH), fill=BLUE)
             c_name = WHITE
             c_sub = WHITE
             c_time = WHITE
@@ -1409,11 +1437,12 @@ class ChatListView(CanvasView):
         name = cl.peer_name(key)
         if p["kind"] == "self":
             special = "saved"
-        app.avatars.draw(g, key, name, p.get("photo"), 8, y + 7, 40, special)
+        ay = oy + (RH - AV) / 2
+        app.avatars.draw(g, key, name, p.get("photo"), 8, ay, AV, special)
         if r.get("online"):
-            g.ellipse((37, y + 36, 49, y + 48), fill=(sel and BLUE) or WHITE)
-            g.ellipse((39, y + 38, 47, y + 46), fill=GREEN)
-        x = 58
+            g.ellipse((AV - 3, ay + AV - 12, AV + 9, ay + AV), fill=(sel and BLUE) or WHITE)
+            g.ellipse((AV - 1, ay + AV - 10, AV + 7, ay + AV - 2), fill=GREEN)
+        x = X0
         # right column: time and ticks
         rt = r.get("time", u"")
         tw = width(g, rt, "small")
@@ -1449,6 +1478,8 @@ class ChatListView(CanvasView):
         badge = u""
         if r.get("unread"):
             badge = unicode(str(r["unread"]))
+            if r["unread"] > 999:
+                badge = u"999+"
         elif r.get("mark"):
             badge = u" "
         bw = 0
@@ -1477,7 +1508,7 @@ class ChatListView(CanvasView):
                 maxw = maxw - sw
         txt(g, px, y + 44, fit(g, r.get("preview", u""), "text", maxw), c_sub, "text", bg)
         if not sel:
-            g.line((x, y + RH - 1, w, y + RH - 1), outline=LINE)
+            g.line((x, oy + RH - 1, w, oy + RH - 1), outline=LINE)
 
 
 # ---------------------------------------------------------------- chat view
@@ -1485,6 +1516,7 @@ class ChatListView(CanvasView):
 class ChatView(CanvasView):
     INPUT_H = 38
     PAD = 7
+    RADIUS = 10
 
     def __init__(self, app, key):
         CanvasView.__init__(self, app)
@@ -1701,6 +1733,8 @@ class ChatView(CanvasView):
         app = self.app
         msgs = self.messages()
         maxw = w * 4 / 5
+        if TOUCH[0]:
+            maxw = w * 82 / 100
         group = app.client.is_group(self.key_)
         out = []
         last_day = None
@@ -1795,20 +1829,46 @@ class ChatView(CanvasView):
                     g.rectangle((0, bottom + 1, 40, h), fill=0xE9EEF3)
                 plus(g, 21, bottom + self.INPUT_H / 2, GREY)
                 self.hit(0, bottom, 40, h, "attach")
+            rx = w - 6                 # right edge of the text box
+            if TOUCH[0]:
+                rx = w - 52
             if focus:
-                rrect(g, lx - 1, bottom + 4, w - 5, h - 4, 15, BLUE)
-                rrect(g, lx + 1, bottom + 6, w - 7, h - 6, 13, WHITE)
+                rrect(g, lx - 1, bottom + 4, rx + 1, h - 4, 15, BLUE)
+                rrect(g, lx + 1, bottom + 6, rx - 1, h - 6, 13, WHITE)
             else:
-                rrect(g, lx, bottom + 5, w - 6, h - 5, 14, fc)
+                rrect(g, lx, bottom + 5, rx, h - 5, 14, fc)
             hint = app.draft_preview(key)
             colour = TEXT
+            has_draft = hint
             if not hint:
                 hint = tr(u"Message")
                 colour = GREY_LIGHT
-            txt(g, lx + 12, bottom + 25, fit(g, hint, "text", w - lx - 58), colour, "text", "w")
-            plane(g, w - 24, bottom + self.INPUT_H / 2, 16, (focus and BLUE) or GREY_LIGHT)
+            txt(g, lx + 12, bottom + self.INPUT_H / 2 + 6, fit(g, hint, "text", rx - lx - 24),
+                colour, "text", "w")
             if TOUCH[0]:
-                self.hit(lx, bottom, w, h, self.app.compose)
+                # round button: paper plane when there is a draft, else a microphone
+                cx = w - 26
+                cy = bottom + self.INPUT_H / 2
+                bc = BLUE
+                if self.pressed(("mic",)):
+                    bc = BLUE_DARK
+                g.ellipse((cx - 19, cy - 19, cx + 19, cy + 19), fill=bc)
+                if has_draft:
+                    plane(g, cx, cy, 18, WHITE)
+                else:
+                    rrect(g, cx - 4, cy - 10, cx + 4, cy + 3, 4, WHITE)
+                    g.line((cx - 8, cy - 2, cx - 8, cy + 3), outline=WHITE, width=2)
+                    g.line((cx + 8, cy - 2, cx + 8, cy + 3), outline=WHITE, width=2)
+                    g.line((cx - 8, cy + 4, cx + 8, cy + 4), outline=WHITE, width=2)
+                    g.line((cx, cy + 5, cx, cy + 10), outline=WHITE, width=2)
+                    g.line((cx - 5, cy + 10, cx + 5, cy + 10), outline=WHITE, width=2)
+                self.hit(lx, bottom, rx, h, self.app.compose)
+                if has_draft:
+                    self.hit(rx, bottom, w, h, self.app.compose)
+                else:
+                    self.hit(rx, bottom, w, h, ("mic",))
+            else:
+                plane(g, w - 24, bottom + self.INPUT_H / 2, 16, (focus and BLUE) or GREY_LIGHT)
         else:
             t = tr(u"Only admins can post here")
             g.text(((w - width(g, t, "small")) / 2, bottom + 24), t, fill=GREY,
@@ -1844,7 +1904,9 @@ class ChatView(CanvasView):
         return self.up_px != old
 
     def touch_act(self, a):
-        if a[0] == "msg":
+        if a[0] == "mic":
+            self.app.attach_file("voice")
+        elif a[0] == "msg":
             msgs = self.messages()
             if a[1] < len(msgs):
                 self.sel = a[1]
@@ -1915,7 +1977,9 @@ class ChatView(CanvasView):
             g.polygon([(x2 - 6, y2 - 10), (x2 + 5, y2), (x2 - 8, y2)], fill=fill)
         else:
             g.polygon([(x1 + 6, y2 - 10), (x1 - 5, y2), (x1 + 8, y2)], fill=fill)
-        rrect(g, x1, y1, x2, y2, 10, fill)
+        if TOUCH[0]:
+            rrect(g, x1, y1 + 1, x2, y2 + 1, self.RADIUS, 0xA9BFCF)     # soft shadow line
+        rrect(g, x1, y1, x2, y2, self.RADIUS, fill)
         P = self.PAD
         ty = y1 + P
         for kind, l in lay["head"]:
@@ -2917,12 +2981,93 @@ class ProfileView(CanvasView):
             back_arrow(g, 14, H / 2, WHITE)
             self.hit(0, 0, 44, H, self.go_back)
             lx = 44
-        g.text((lx, 30), tr(u"Info"), fill=WHITE, font=font("title"))
+        g.text((lx, H / 2 + 7), tr(u"Info"), fill=WHITE, font=font("title"))
 
     def scroll_by(self, d):
         old = self.scroll
         self.scroll = int(max(0, min(self.scroll + d, max(self.total - self.size()[1] + 20, 0))))
         return self.scroll != old
+
+
+# ---------------------------------------------------------------- settings (touch)
+
+
+class SettingsView(CanvasView):
+    """Touch phones: Settings as grouped rows with the current value under each
+    title, a switch where it is on/off, and a short grey note under a group.
+    items: ("h", heading) | ("r", title, value, index) | ("s", title, on, index) | ("n", note)."""
+    ROW = 58
+
+    def __init__(self, app, items):
+        CanvasView.__init__(self, app)
+        self.items = items
+        self.scroll = 0
+        self.total = 0
+
+    def key(self, k):
+        if k in ("up", "2"):
+            self.scroll = max(self.scroll - 40, 0)
+        elif k in ("down", "8"):
+            self.scroll = self.scroll + 40
+        elif k in ("left", "select", "5"):
+            self.app.close_settings()
+            return
+        self.draw()
+
+    def paint(self, g, w, h):
+        g.clear(WHITE)
+        H = self.HEADER_H
+        y = H - self.scroll
+        for it in self.items:
+            kind = it[0]
+            if kind == "h":
+                y = y + 8
+                txt(g, 16, y + 20, it[1], BLUE, "smallb", "w")
+                y = y + 26
+            elif kind == "n":
+                lines = wrap(g, it[1], "small", w - 32, 4)
+                y = y + 4
+                for l in lines:
+                    g.text((16, y + 14), l, fill=GREY, font=font("small"))
+                    y = y + 16
+                y = y + 8
+            else:
+                RH = self.ROW
+                if y + RH > H and y < h:
+                    if self.pressed(("set", it[3])):
+                        g.rectangle((0, y, w, y + RH), fill=0xE9EEF3)
+                    if kind == "s" or not it[2]:
+                        ty = y + RH / 2 + 6
+                    else:
+                        ty = y + 24
+                    right = 16
+                    if kind == "s":
+                        tx = w - 16 - 44
+                        col = 0xC8CDD2
+                        kx = tx + 3
+                        if it[2]:
+                            col = BLUE
+                            kx = tx + 23
+                        rrect(g, tx, y + RH / 2 - 12, tx + 44, y + RH / 2 + 12, 12, col)
+                        g.ellipse((kx, y + RH / 2 - 9, kx + 18, y + RH / 2 + 9), fill=WHITE)
+                        right = 70
+                    txt(g, 16, ty, fit(g, it[1], "name", w - 16 - right), TEXT, "name", "w")
+                    if kind == "r" and it[2]:
+                        txt(g, 16, y + 43, fit(g, it[2], "small", w - 32), GREY, "small", "w")
+                    g.line((16, y + RH - 1, w, y + RH - 1), outline=LINE)
+                    self.hit(0, max(y, H), w, min(y + RH, h), ("set", it[3]))
+                y = y + RH
+        self.total = y + self.scroll + 10
+        self.header(g, w, tr(u"Settings"), None)
+
+    def scroll_by(self, d):
+        old = self.scroll
+        self.scroll = int(max(0, min(self.scroll + d, max(self.total - self.size()[1], 0))))
+        return self.scroll != old
+
+    def touch_act(self, a):
+        if a[0] == "set":
+            self.app.settings_tap(a[1])
 
 
 # ---------------------------------------------------------------- Telegram call

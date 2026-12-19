@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.25.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.26.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -3680,7 +3680,8 @@ class App:
             m = 1
         return m
 
-    def settings(self):
+    def settings_items(self):
+        """The Settings lines, in the order settings_do() expects (index = line)."""
         ap = tr(u"Auto-download pictures: on")
         if not self.auto_photos():
             ap = tr(u"Auto-download pictures: off")
@@ -3698,7 +3699,22 @@ class App:
             ka = tr(u"Keep screen on while transferring: on")
         items = [tr(u"Access point"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
                  nm, tr(u"Language"), ka]
+        return items
+
+    def settings(self):
+        if tgui.TOUCH[0]:
+            self.show_settings()
+            return
+        items = self.settings_items()
         i = appuifw.popup_menu(items, tr(u"Settings"))
+        self.settings_do(i)
+        if i == 9:
+            self.settings()
+
+    def settings_do(self, i):
+        default = "0"
+        if tgcrypto.NATIVE:
+            default = "1"
         if i == 0:
             if self.setup_ap(1):
                 appuifw.note(u"Saved. Restart RetroTele to use the new access point.", "info")
@@ -3765,7 +3781,6 @@ class App:
             else:
                 self.cfg.set("keep_awake", "1")
             self.cfg.save()
-            self.settings()
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")
@@ -3786,10 +3801,62 @@ class App:
         lang.load(codes[j])
         self.cfg.set("lang", codes[j])
         self.cfg.save()
+        if tgui.TOUCH[0]:
+            self.show_settings()
+        elif self.client is not None and self.client.me is not None:
+            self.show_chats()
+        else:
+            self.show_welcome()
+
+    def show_settings(self):
+        """Touch phones: Settings as a scrolling list (see tgui.SettingsView)."""
+        it = self.settings_items()
+        default = "0"
+        if tgcrypto.NATIVE:
+            default = "1"
+        modes = [u"Off", u"Normal", u"High"]
+        nmodes = [tr(u"Off"), tr(u"In-app banner"), tr(u"Popup for every message")]
+        lname = lang.NAMES.get(lang.current, u"English")
+        items = [
+            ("h", u"TELEGRAM"),
+            ("r", it[0], u"Where RetroTele connects to the network", 0),
+            ("r", it[1], u"Built-in key or your own", 1),
+            ("n", u"The access point and the API key apply after you restart RetroTele."),
+            ("h", u"CHATS"),
+            ("s", tr(u"Auto-download pictures"), self.auto_photos(), 4),
+            ("r", tr(u"Notifications"), nmodes[self.notify_mode()], 7),
+            ("r", tr(u"Language"), lname, 8),
+            ("n", u"Only languages your phone's font can draw are listed."),
+            ("h", u"FILES"),
+            ("s", u"Keep screen on while transferring",
+             self.cfg.get("keep_awake", "0") == "1", 9),
+            ("n", u"Stops the screen saver during a download or upload."),
+            ("h", u"CALLS AND SPEED"),
+            ("s", u"Fast mode", self.cfg.get("verify", default) != "1", 5),
+            ("n", u"Skips the SHA-256 check of received data: 2-3x faster loading."),
+            ("r", u"Mic boost in calls", modes[self.mic_boost()], 6),
+            ("h", u"ACCOUNT"),
+            ("r", it[3], to_u(self.dir), 3),
+            ("r", it[2], None, 2),
+        ]
+        self.screen = "settings"
+        self.set_screen("large")
+        self.view = tgui.SettingsView(self, items)
+        self.view.show()
+        appuifw.app.menu = [(tr(u"Back"), self.close_settings)]
+        appuifw.app.exit_key_handler = self.close_settings
+
+    def settings_tap(self, i):
+        self.settings_do(i)
+        if self.screen == "settings":
+            self.show_settings()
+
+    def close_settings(self):
         if self.client is not None and self.client.me is not None:
             self.show_chats()
         else:
             self.show_welcome()
+            appuifw.app.exit_key_handler = self.exit
 
     def call_test(self):
         self.screen = "calltest"

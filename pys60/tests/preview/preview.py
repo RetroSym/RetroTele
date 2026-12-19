@@ -308,6 +308,8 @@ snap("10-player")
 app.close_player()
 app.view_profile(); app.net.run(); app.view.draw(); app.net.run()
 snap("9-profile")
+app.show_settings(); app.view.draw()
+snap("9b-settings")
 import filepick
 ft = os.path.join(TMP, "ft") + "/"
 os.makedirs(ft + "Images"); os.makedirs(ft + "Sounds"); os.makedirs(ft + "A very long folder name for the test")
