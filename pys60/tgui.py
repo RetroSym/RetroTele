@@ -1233,6 +1233,17 @@ class ChatListView(CanvasView):
             y0 = ty + self.TABS_H
             rows = self.rows()
         if TOUCH[0]:
+            # round "new chat" button over the list, bottom right (looks up a @username)
+            cx = w - 38
+            cy = h - 38
+            c = BLUE
+            if self.pressed(self.app.new_chat):
+                c = BLUE_DARK
+            g.ellipse((cx - 27, cy - 25, cx + 29, cy + 31), fill=0xC4CBD2)
+            g.ellipse((cx - 28, cy - 28, cx + 28, cy + 28), fill=c)
+            g.rectangle((cx - 11, cy - 1, cx + 12, cy + 1), fill=WHITE)
+            g.rectangle((cx - 1, cy - 11, cx + 1, cy + 12), fill=WHITE)
+            self.hit(cx - 32, cy - 32, cx + 32, cy + 32, self.app.new_chat)
             self.toast(g, w, h)
             return
         visible = max((h - y0) / self.ROW_H, 1)
