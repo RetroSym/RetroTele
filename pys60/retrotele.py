@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.24.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.24.1"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -2081,9 +2081,9 @@ class App:
             self.client.download(info, self.media.path(info), ok, self.load_failed)
 
     def keep_awake(self):
-        """Settings > Keep screen on: while a file transfers, reset the phone's
-        inactivity timer every 10 s so the backlight and screen saver stay off."""
-        if self.cfg.get("keep_awake", "0") != "1" or getattr(self, "awake_on", 0):
+        """While a file transfers, reset the phone's inactivity timer every
+        10 s so the backlight and screen saver stay off. Always on."""
+        if getattr(self, "awake_on", 0):
             return
         self.awake_on = 1
         self.awake_tick()
@@ -3517,11 +3517,8 @@ class App:
         mb = [u"Mic boost in calls: off", u"Mic boost in calls: normal", u"Mic boost in calls: high"][self.mic_boost()]
         nm = [tr(u"Notifications: off"), tr(u"Notifications: banner"),
               tr(u"Notifications: system popup")][self.notify_mode()]
-        ka = tr(u"Keep screen on while transferring: off")
-        if self.cfg.get("keep_awake", "0") == "1":
-            ka = tr(u"Keep screen on while transferring: on")
         items = [tr(u"Access point"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
-                 nm, tr(u"Language"), ka]
+                 nm, tr(u"Language")]
         i = appuifw.popup_menu(items, tr(u"Settings"))
         if i == 0:
             if self.setup_ap(1):
@@ -3583,13 +3580,6 @@ class App:
                               u"background."][j], "info")
         elif i == 8:
             self.pick_language()
-        elif i == 9:
-            if self.cfg.get("keep_awake", "0") == "1":
-                self.cfg.set("keep_awake", "0")
-            else:
-                self.cfg.set("keep_awake", "1")
-            self.cfg.save()
-            self.settings()
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")

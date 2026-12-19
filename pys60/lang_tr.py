@@ -20,8 +20,6 @@ T = {
     u"Telegram API key": u"Telegram API anahtar\u0131",
     u"Show data folder": u"Veri klas\u00f6r\u00fcn\u00fc g\u00f6ster",
     u"Language": u"Dil",
-    u"Keep screen on while transferring: on": u"Aktar\u0131mda ekran a\u00e7\u0131k: evet",
-    u"Keep screen on while transferring: off": u"Aktar\u0131mda ekran a\u00e7\u0131k: hay\u0131r",
     u"Log in with QR code": u"QR kodla giri\u015f yap",
     u"Log in with phone number": u"Telefon numaras\u0131yla giri\u015f yap",
     u"Telegram for your Nokia.": u"Nokia'n\u0131z i\u00e7in Telegram.",
