@@ -1202,9 +1202,9 @@ app.show_settings()
 sv = app.view
 assert isinstance(sv, tgui.SettingsView) and app.screen == "settings"
 sv.draw()
-before = app.cfg.get("keep_awake", "0")
-app.settings_tap(9)                       # keep screen on: toggles and redraws
-assert app.cfg.get("keep_awake", "0") != before and app.screen == "settings"
+before = app.cfg.get("auto_photos", "1")
+app.settings_tap(4)                       # auto-download: toggles and redraws
+assert app.cfg.get("auto_photos", "1") != before and app.screen == "settings"
 assert sv.scroll_by(200) in (0, 1)
 app.close_settings()
 assert app.screen in ("chats", "welcome")

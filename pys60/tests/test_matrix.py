@@ -54,9 +54,14 @@ class StubCfg:
     def get(self, k, d=None):
         return d
 
+class StubNet:
+    def later(self, secs, fn):
+        pass
+
 class StubApp(retrotele.App):
     def __init__(self):
         self.cfg = StubCfg()
+        self.net = StubNet()
 
 def client():
     c = StubClient()

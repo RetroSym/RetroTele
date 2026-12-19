@@ -20,8 +20,6 @@ T = {
     u"Telegram API key": u"Cl\u00e9 API Telegram",
     u"Show data folder": u"Afficher le dossier de donn\u00e9es",
     u"Language": u"Langue",
-    u"Keep screen on while transferring: on": u"\u00c9cran allum\u00e9 pendant les transferts : oui",
-    u"Keep screen on while transferring: off": u"\u00c9cran allum\u00e9 pendant les transferts : non",
     u"Log in with QR code": u"Se connecter par code QR",
     u"Log in with phone number": u"Se connecter par num\u00e9ro de t\u00e9l\u00e9phone",
     u"Telegram for your Nokia.": u"Telegram pour votre Nokia.",

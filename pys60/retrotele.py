@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.26.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.26.1"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -2257,9 +2257,9 @@ class App:
             self.client.download(info, self.media.path(info), ok, self.load_failed)
 
     def keep_awake(self):
-        """Settings > Keep screen on: while a file transfers, reset the phone's
-        inactivity timer every 10 s so the backlight and screen saver stay off."""
-        if self.cfg.get("keep_awake", "0") != "1" or getattr(self, "awake_on", 0):
+        """While a file transfers, reset the phone's inactivity timer every
+        10 s so the backlight and screen saver stay off. Always on."""
+        if getattr(self, "awake_on", 0):
             return
         self.awake_on = 1
         self.awake_tick()
@@ -3694,11 +3694,8 @@ class App:
         mb = [u"Mic boost in calls: off", u"Mic boost in calls: normal", u"Mic boost in calls: high"][self.mic_boost()]
         nm = [tr(u"Notifications: off"), tr(u"Notifications: banner"),
               tr(u"Notifications: system popup")][self.notify_mode()]
-        ka = tr(u"Keep screen on while transferring: off")
-        if self.cfg.get("keep_awake", "0") == "1":
-            ka = tr(u"Keep screen on while transferring: on")
         items = [tr(u"Access point"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
-                 nm, tr(u"Language"), ka]
+                 nm, tr(u"Language")]
         return items
 
     def settings(self):
@@ -3708,8 +3705,6 @@ class App:
         items = self.settings_items()
         i = appuifw.popup_menu(items, tr(u"Settings"))
         self.settings_do(i)
-        if i == 9:
-            self.settings()
 
     def settings_do(self, i):
         default = "0"
@@ -3775,12 +3770,6 @@ class App:
                               u"background."][j], "info")
         elif i == 8:
             self.pick_language()
-        elif i == 9:
-            if self.cfg.get("keep_awake", "0") == "1":
-                self.cfg.set("keep_awake", "0")
-            else:
-                self.cfg.set("keep_awake", "1")
-            self.cfg.save()
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")
@@ -3827,10 +3816,6 @@ class App:
             ("r", tr(u"Notifications"), nmodes[self.notify_mode()], 7),
             ("r", tr(u"Language"), lname, 8),
             ("n", u"Only languages your phone's font can draw are listed."),
-            ("h", u"FILES"),
-            ("s", u"Keep screen on while transferring",
-             self.cfg.get("keep_awake", "0") == "1", 9),
-            ("n", u"Stops the screen saver during a download or upload."),
             ("h", u"CALLS AND SPEED"),
             ("s", u"Fast mode", self.cfg.get("verify", default) != "1", 5),
             ("n", u"Skips the SHA-256 check of received data: 2-3x faster loading."),
