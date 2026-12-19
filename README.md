@@ -152,6 +152,10 @@ The reusable parts of RetroTele live in their own open-source repos (all MIT unl
 
 The full list is on the [RetroArchive Open source page](https://retrosym.github.io/RetroArchive/opensource/).
 
+## Support
+
+RetroTele is free. If it is useful to you, you can support its development on [Patreon](https://www.patreon.com/c/manojanasuri).
+
 ## Credit
 
 If you build on this, a link back to this repository is appreciated.
