@@ -6,6 +6,7 @@ import time
 import e32
 
 import fileinfo
+from lang import tr
 
 SEP = "\\"
 HIDDEN = ["sys", "private", "resource"]
@@ -331,12 +332,12 @@ def make_view(*a):
                 (u"Go to Images", lambda self=self: self.goto([
                     u"E:" + SEP + u"Images" + SEP, u"C:" + SEP + u"Data" + SEP + u"Images" + SEP])),
                 (u"Go to Videos", lambda self=self: self.goto([
-                    u"E:" + SEP + u"Videos" + SEP, u"C:" + SEP + u"Data" + SEP + u"Videos" + SEP])),
+                    u"E:" + SEP + tr(u"Videos") + SEP, u"C:" + SEP + u"Data" + SEP + tr(u"Videos") + SEP])),
                 (u"Go to Music/Sounds", lambda self=self: self.goto([
-                    u"E:" + SEP + u"Music" + SEP, u"E:" + SEP + u"Sounds" + SEP,
-                    u"C:" + SEP + u"Data" + SEP + u"Sounds" + SEP])),
+                    u"E:" + SEP + u"Music" + SEP, u"E:" + SEP + tr(u"Sounds") + SEP,
+                    u"C:" + SEP + u"Data" + SEP + tr(u"Sounds") + SEP])),
                 (u"Sort by name/size/date", self.cycle_sort),
-                (u"Cancel", self.cancel)]
+                (tr(u"Cancel"), self.cancel)]
 
         def mark_all(self):
             for kind, n, full in self.entries:
@@ -451,7 +452,7 @@ def make_view(*a):
         # ------------------------------------------------ drawing
         def title(self):
             if self.path == u"":
-                return u"Attach file"
+                return tr(u"Attach file")
             p = tgui.to_u(strip(self.path))
             if is_root(self.path):
                 return drive_label(self.path[:2])
@@ -510,7 +511,7 @@ def make_view(*a):
             bw = w / 3
             for n, label, a in ((0, u"Up", self.up),
                                 (1, u"Send %d" % len(self.marks), self.send),
-                                (2, u"Cancel", self.cancel)):
+                                (2, tr(u"Cancel"), self.cancel)):
                 x1 = n * bw
                 if self.pressed(a):
                     g.rectangle((x1, bottom, x1 + bw, h), fill=0xC2D9F2)
@@ -578,7 +579,7 @@ def make_view(*a):
             # footer
             g.rectangle((0, bottom, w, h), fill=T.BLUE_SOFT)
             hints = [(u"Open", 6), (u"Up", 58), (u"0: Send %d" % len(self.marks), None),
-                     (u"Back", -6)]
+                     (tr(u"Back"), -6)]
             for label, x in hints:
                 tw = T.width(g, label, "small")
                 if x is None:
