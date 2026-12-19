@@ -154,7 +154,9 @@ The full list is on the [RetroArchive Open source page](https://retrosym.github.
 
 ## Support
 
-RetroTele is free. If it is useful to you, you can support its development on [Patreon](https://www.patreon.com/c/manojanasuri).
+RetroTele is free. If it is useful to you, you can support its development.
+
+[![Support on Patreon](https://img.shields.io/badge/Support%20on-Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/manojanasuri)
 
 ## Credit
 
