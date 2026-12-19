@@ -108,7 +108,7 @@ def _fail(where):
 
 _ok = 1
 # load the helper modules one by one, so the log shows which one fails
-for _m in ["tgcrypto", "tl", "mtproto", "fileinfo", "tgclient", "tgsrp", "tgui", "callaudio", "filepick", "oggopus"]:
+for _m in ["tgcrypto", "tl", "mtproto", "fileinfo", "tgclient", "tgsrp", "lang", "tgui", "callaudio", "filepick", "oggopus"]:
     if _ok:
         _log("starter: loading " + _m)
         try:
