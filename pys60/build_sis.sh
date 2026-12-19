@@ -26,7 +26,7 @@ if [ ! -f cert/retrotele_key.pem ]; then
   openssl rsa -in cert/retrotele_key.pem -traditional -out cert/retrotele_key.pem
 fi
 
-MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py tgclient.py tgsrp.py tgui.py tgqr.py callaudio.py callvideo.py filepick.py v7probe.py"
+MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py tgclient.py tgsrp.py tgui.py tgqr.py lang.py lang_ru.py lang_uk.py lang_de.py lang_es.py lang_fr.py lang_pt.py lang_tr.py callaudio.py callvideo.py filepick.py v7probe.py"
 # built-in api_id/api_hash: apikey.py is git-ignored; without it users enter their own key
 [ -f apikey.py ] && MODULES="$MODULES apikey.py"
 for f in retrotele.py launcher.py videomirror.py $MODULES; do python3 tools/check_py22.py "$f" >/dev/null; done

@@ -50,9 +50,13 @@ class StubClient(tgclient.Client):
     def __init__(self):
         pass
 
+class StubCfg:
+    def get(self, k, d=None):
+        return d
+
 class StubApp(retrotele.App):
     def __init__(self):
-        pass
+        self.cfg = StubCfg()
 
 def client():
     c = StubClient()

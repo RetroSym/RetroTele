@@ -9,6 +9,7 @@ import appuifw
 import e32
 import graphics
 import key_codes
+from lang import tr
 
 # ---------------------------------------------------------------- look
 
@@ -475,10 +476,10 @@ def day_label(ts, now, tz):
     t = time.gmtime(ts + tz)
     n = time.gmtime(now + tz)
     if t[:3] == n[:3]:
-        return u"Today"
+        return tr(u"Today")
     y = time.gmtime(now - 86400 + tz)
     if t[:3] == y[:3]:
-        return u"Yesterday"
+        return tr(u"Yesterday")
     if t[0] == n[0]:
         return unicode(time.strftime("%d %B", t)).lstrip(u"0")
     return unicode(time.strftime("%d %B %Y", t)).lstrip(u"0")
@@ -820,13 +821,13 @@ class ChatListView(CanvasView):
         g.clear(WHITE)
         sub = None
         if not app.is_online:
-            sub = u"Waiting for network..."
+            sub = tr(u"Waiting for network...")
         # the tab names come from your folders and can carry emoji: swap them for
         # the phone's own pictures, otherwise S60 draws boxes ("[][]")
         tabs = app.tabs()
         if self.archived:
             rows = self.rows()
-            self.header(g, w, u"Archived", u"%d chats" % len(rows))
+            self.header(g, w, tr(u"Archived"), u"%d chats" % len(rows))
             y0 = self.HEADER_H
         else:
             self.header(g, w, u"RetroTele", sub)
@@ -880,7 +881,7 @@ class ChatListView(CanvasView):
             self.top = self.cur - visible + 1
         if not rows:
             if self.archived:
-                msg = u"No archived chats"
+                msg = tr(u"No archived chats")
             else:
                 msg = app.empty_text(self.tab)
             g.text(((w - width(g, msg, "text")) / 2, y0 + 60), msg, fill=GREY,
@@ -913,7 +914,7 @@ class ChatListView(CanvasView):
             g.rectangle((20, y + 22, 36, y + 35), outline=ic)
             g.line((18, y + 19, 38, y + 19), outline=ic)
             g.line((26, y + 27, 30, y + 27), outline=ic)
-            g.text((58, y + 22), u"Archived", fill=c_name, font=font("name"))
+            g.text((58, y + 22), tr(u"Archived"), fill=c_name, font=font("name"))
             badge = u""
             if r.get("unread"):
                 badge = unicode(str(r["unread"]))
@@ -1320,12 +1321,12 @@ class ChatView(CanvasView):
             hint = app.draft_preview(key)
             colour = TEXT
             if not hint:
-                hint = u"Message"
+                hint = tr(u"Message")
                 colour = GREY_LIGHT
             txt(g, 18, bottom + 25, fit(g, hint, "text", w - 64), colour, "text", "w")
             plane(g, w - 24, bottom + self.INPUT_H / 2, 16, (focus and BLUE) or GREY_LIGHT)
         else:
-            t = u"Only admins can post here"
+            t = tr(u"Only admins can post here")
             g.text(((w - width(g, t, "small")) / 2, bottom + 24), t, fill=GREY,
                    font=font("small"))
         # header last so it covers scrolled bubbles
@@ -1545,7 +1546,7 @@ class ReactView(CanvasView):
 
     def paint(self, g, w, h):
         g.clear(WHITE)
-        self.header(g, w, u"React", self.app.client.peer_name(self.key_))
+        self.header(g, w, tr(u"React"), self.app.client.peer_name(self.key_))
         y = self.HEADER_H + 20
         g.text((12, y), u"Left / right to scroll, Select to send", fill=GREY,
                font=font("small"))
@@ -1596,7 +1597,7 @@ def _photo_methods():
             g.blit(img, target=(x, y))
         else:
             g.rectangle((x, y, x + pw, y + ph), fill=0xB8C7D3)
-            t = u"Photo"
+            t = tr(u"Photo")
             if info.get("badge"):
                 t = u""
             g.text((x + (pw - width(g, t, "small")) / 2, y + ph / 2 + 4), t, fill=WHITE,
@@ -1616,7 +1617,7 @@ def _photo_methods():
         if sel:
             rrect(g, x - 4, y, x + 48, y + 48, 10, BLUE_SOFT)
         if not big_emoji(g, x + 2, y + 4, lay["sticker"]):
-            g.text((x, y + 30), u"Sticker", fill=GREY, font=font("small"))
+            g.text((x, y + 30), tr(u"Sticker"), fill=GREY, font=font("small"))
         meta = lay["meta"]
         mw = lay["mw"]
         rrect(g, x + 46 - mw, y + 48, x + 46, y + 63, 7, 0x8FA9BE)
@@ -1762,7 +1763,7 @@ class PhotoView(CanvasView):
             iw, ih = self.img.size
             g.blit(self.img, target=((w - iw) / 2, (h - ih) / 2))
         else:
-            t = u"Downloading picture..."
+            t = tr(u"Downloading picture...")
             g.text(((w - width(g, t, "text")) / 2, h / 2), t, fill=WHITE, font=font("text"))
 
 
@@ -2279,7 +2280,7 @@ class ProfileView(CanvasView):
             if key[0] == "u":
                 out.append((u"Username", u"@" + to_u(p["username"])))
             else:
-                out.append((u"Link", u"t.me/" + to_u(p["username"])))
+                out.append((tr(u"Link"), u"t.me/" + to_u(p["username"])))
         about = u""
         if self.full is not None:
             about = to_u(self.full.get("about", u""))
@@ -2287,23 +2288,23 @@ class ProfileView(CanvasView):
             if key[0] == "u":
                 out.append((u"Bio", about))
             else:
-                out.append((u"Description", about))
+                out.append((tr(u"Description"), about))
         if key[0] != "u" and p.get("members"):
-            label = u"Members"
+            label = tr(u"Members")
             if p["kind"] == "channel":
-                label = u"Subscribers"
+                label = tr(u"Subscribers")
             out.append((label, unicode(str(p["members"]))))
-        kinds = {"user": u"Personal chat", "bot": u"Bot", "self": u"Your cloud storage",
-                 "group": u"Group", "supergroup": u"Group", "channel": u"Channel"}
-        out.append((u"Type", kinds.get(p["kind"], u"Chat")))
+        kinds = {"user": u"Personal chat", "bot": tr(u"Bot"), "self": u"Your cloud storage",
+                 "group": tr(u"Group"), "supergroup": tr(u"Group"), "channel": tr(u"Channel")}
+        out.append((tr(u"Type"), kinds.get(p["kind"], u"Chat")))
         d = self.app.dialog_for(key)
         if d is not None:
             if d.get("muted"):
-                out.append((u"Notifications", u"Muted"))
+                out.append((tr(u"Notifications"), u"Muted"))
             else:
-                out.append((u"Notifications", u"On"))
+                out.append((tr(u"Notifications"), u"On"))
         if self.full is None:
-            out.append((u"", u"Loading details..."))
+            out.append((u"", tr(u"Loading details...")))
         return out
 
     def paint(self, g, w, h):
@@ -2353,7 +2354,7 @@ class ProfileView(CanvasView):
             self.scroll = max(self.total - h + 20, 0)
         # fixed header bar
         g.rectangle((0, 0, w, H), fill=BLUE)
-        g.text((12, 30), u"Info", fill=WHITE, font=font("title"))
+        g.text((12, 30), tr(u"Info"), fill=WHITE, font=font("title"))
 
 
 # ---------------------------------------------------------------- Telegram call
@@ -2416,11 +2417,11 @@ class CallView(CanvasView):
     def state_text(self, cs):
         st = cs["state"]
         if st == "incoming":
-            return u"Incoming Telegram call"
+            return tr(u"Incoming Telegram call")
         if st == "ringing":
-            return u"Ringing..."
+            return tr(u"Ringing...")
         if st == "calling" or st == "keys":
-            return u"Connecting..."
+            return tr(u"Connecting...")
         if st == "connected":
             a = self.app.audio_state
             if a == "connected":
@@ -2531,7 +2532,7 @@ class CallView(CanvasView):
                     cam = u"Rear"
                 self.button(g, w - 10 - hw, y2, w - 10, y2 + 40, u"[6] Camera", cam, self.BTN)
             else:
-                self.button(g, 10, y2, 10 + hw, y2 + 40, u"[4] Video", u"Off", self.BTN)
+                self.button(g, 10, y2, 10 + hw, y2 + 40, u"[4] Video", tr(u"Off"), self.BTN)
                 self.button(g, w - 10 - hw, y2, w - 10, y2 + 40, u"[6] Camera", u"-",
                             self.BTN_DIM, 1)
 
@@ -2693,10 +2694,10 @@ class CallView(CanvasView):
             self.paint_buttons(g, w, bt, vid, row2)
         elif st == "incoming":
             hw = (w - 26) / 2
-            self.button(g, 10, bt, 10 + hw, bt + 46, u"[OK] ", u"Accept", self.BTN_ON)
-            self.button(g, w - 10 - hw, bt, w - 10, bt + 46, u"[Right key]", u"Decline", self.RED)
+            self.button(g, 10, bt, 10 + hw, bt + 46, u"[OK] ", tr(u"Accept"), self.BTN_ON)
+            self.button(g, w - 10 - hw, bt, w - 10, bt + 46, u"[Right key]", tr(u"Decline"), self.RED)
         elif st != "ended":
-            self.button(g, 10, bt, w - 10, bt + 46, u"[OK] or right key", u"Hang up", self.RED)
+            self.button(g, 10, bt, w - 10, bt + 46, u"[OK] or right key", tr(u"Hang up"), self.RED)
         # ---- bottom line: what the softkeys do
         if app.busy:
             hint = app.busy
@@ -2738,7 +2739,7 @@ class QrView(CanvasView):
     def paint(self, g, w, h):
         g.clear(WHITE)
         cx = w / 2
-        t = u"Scan to log in"
+        t = tr(u"Scan to log in")
         g.text((cx - width(g, t, "big") / 2, 28), t, fill=TEXT, font=font("big"))
         y = 40
         if self.rows is not None:
@@ -2804,7 +2805,7 @@ class WelcomeView(CanvasView):
         if self.app.busy:
             b = self.app.busy
             g.text((cx - width(g, b, "small") / 2, h - 50), b, fill=BLUE, font=font("small"))
-        lbl = u"Start messaging"
+        lbl = tr(u"Start messaging")
         bw = width(g, lbl, "name") + 40
         rrect(g, cx - bw / 2, h - 40, cx + bw / 2, h - 8, 16, BLUE)
         g.text((cx - width(g, lbl, "name") / 2, h - 19), lbl, fill=WHITE, font=font("name"))

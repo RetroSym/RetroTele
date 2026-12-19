@@ -619,7 +619,8 @@ class Client:
             state["offset"] = state["offset"] + len(data)
             if progress is not None:
                 progress(state["offset"])
-            if len(data) == CH and state["offset"] < 1600 * CH:
+            # a short piece is the end; no size cap (offset is a 64-bit long)
+            if len(data) == CH:
                 fetch(state["offset"])
                 return
             try:

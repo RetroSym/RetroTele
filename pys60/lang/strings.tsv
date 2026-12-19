@@ -1,0 +1,158 @@
+All	Все	Усі	Alle	Todos	Tous	Todos	Tümü
+Unread	Непрочитанные	Непрочитані	Ungelesen	No leídos	Non lus	Não lidos	Okunmamış
+Personal	Личные	Особисті	Privat	Personales	Personnels	Pessoais	Kişisel
+Groups	Группы	Групи	Gruppen	Grupos	Groupes	Grupos	Gruplar
+Channels	Каналы	Канали	Kanäle	Canales	Canaux	Canais	Kanallar
+Settings	Настройки	Налаштування	Einstellungen	Ajustes	Réglages	Definições	Ayarlar
+Exit	Выход	Вихід	Beenden	Salir	Quitter	Sair	Çıkış
+Back	Назад	Назад	Zurück	Atrás	Retour	Voltar	Geri
+About	О программе	Про програму	Info	Acerca de	À propos	Acerca	Hakkında
+Refresh	Обновить	Оновити	Aktualisieren	Actualizar	Actualiser	Atualizar	Yenile
+Mark all read	Прочитать все	Прочитати всі	Alle als gelesen markieren	Marcar todo como leído	Tout marquer comme lu	Marcar tudo como lido	Tümünü okundu yap
+Search chats	Поиск чатов	Пошук чатів	Chats suchen	Buscar chats	Rechercher des chats	Procurar conversas	Sohbet ara
+Open chat	Открыть чат	Відкрити чат	Chat öffnen	Abrir chat	Ouvrir le chat	Abrir conversa	Sohbeti aç
+New chat (@username)	Новый чат (@имя)	Новий чат (@ім'я)	Neuer Chat (@Name)	Nuevo chat (@usuario)	Nouveau chat (@pseudo)	Nova conversa (@utilizador)	Yeni sohbet (@kullanıcı)
+Cancel upload	Отменить отправку	Скасувати відправку	Upload abbrechen	Cancelar subida	Annuler l'envoi	Cancelar envio	Göndermeyi iptal et
+Log out	Выйти	Вийти	Abmelden	Cerrar sesión	Se déconnecter	Terminar sessão	Oturumu kapat
+Access point	Точка доступа	Точка доступу	Zugangspunkt	Punto de acceso	Point d'accès	Ponto de acesso	Erişim noktası
+Telegram API key	Ключ Telegram API	Ключ Telegram API	Telegram-API-Schlüssel	Clave API de Telegram	Clé API Telegram	Chave API do Telegram	Telegram API anahtarı
+Show data folder	Показать папку данных	Показати теку даних	Datenordner zeigen	Mostrar carpeta de datos	Afficher le dossier de données	Mostrar pasta de dados	Veri klasörünü göster
+Language	Язык	Мова	Sprache	Idioma	Langue	Idioma	Dil
+Keep screen on while transferring: on	Не гасить экран при передаче: да	Не гасити екран під час передачі: так	Display bei Übertragung an: ja	Pantalla activa al transferir: sí	Écran allumé pendant les transferts : oui	Ecrã ligado durante transferências: sim	Aktarımda ekran açık: evet
+Keep screen on while transferring: off	Не гасить экран при передаче: нет	Не гасити екран під час передачі: ні	Display bei Übertragung an: nein	Pantalla activa al transferir: no	Écran allumé pendant les transferts : non	Ecrã ligado durante transferências: não	Aktarımda ekran açık: hayır
+Log in with QR code	Войти по QR-коду	Увійти за QR-кодом	Mit QR-Code anmelden	Entrar con código QR	Se connecter par code QR	Entrar com código QR	QR kodla giriş yap
+Log in with phone number	Войти по номеру телефона	Увійти за номером телефону	Mit Telefonnummer anmelden	Entrar con número de teléfono	Se connecter par numéro de téléphone	Entrar com número de telefone	Telefon numarasıyla giriş yap
+Telegram for your Nokia.	Telegram для вашего Nokia.	Telegram для вашого Nokia.	Telegram für dein Nokia.	Telegram para tu Nokia.	Telegram pour votre Nokia.	Telegram para o teu Nokia.	Nokia'nız için Telegram.
+Press the centre key to log in.	Нажмите центральную клавишу для входа.	Натисніть центральну клавішу для входу.	Mittlere Taste zum Anmelden drücken.	Pulsa la tecla central para entrar.	Appuyez sur la touche centrale pour vous connecter.	Prime a tecla central para entrar.	Giriş için orta tuşa basın.
+Connecting...	Подключение...	З'єднання...	Verbinde...	Conectando...	Connexion...	A ligar...	Bağlanıyor...
+Connecting to the network...	Подключение к сети...	Підключення до мережі...	Verbinde mit dem Netzwerk...	Conectando a la red...	Connexion au réseau...	A ligar à rede...	Ağa bağlanıyor...
+Loading chats...	Загрузка чатов...	Завантаження чатів...	Lade Chats...	Cargando chats...	Chargement des chats...	A carregar conversas...	Sohbetler yükleniyor...
+Loading contacts...	Загрузка контактов...	Завантаження контактів...	Lade Kontakte...	Cargando contactos...	Chargement des contacts...	A carregar contactos...	Kişiler yükleniyor...
+Loading messages...	Загрузка сообщений...	Завантаження повідомлень...	Lade Nachrichten...	Cargando mensajes...	Chargement des messages...	A carregar mensagens...	Mesajlar yükleniyor...
+Loading more chats...	Загрузка других чатов...	Завантаження інших чатів...	Lade weitere Chats...	Cargando más chats...	Chargement d'autres chats...	A carregar mais conversas...	Daha fazla sohbet yükleniyor...
+Loading older...	Загрузка старых...	Завантаження старих...	Lade ältere...	Cargando anteriores...	Chargement des anciens...	A carregar anteriores...	Eskiler yükleniyor...
+Updating...	Обновление...	Оновлення...	Aktualisiere...	Actualizando...	Mise à jour...	A atualizar...	Güncelleniyor...
+All caught up!	Всё прочитано!	Усе прочитано!	Alles gelesen!	¡Todo al día!	Tout est lu !	Tudo em dia!	Hepsi okundu!
+No chats here	Здесь нет чатов	Тут немає чатів	Keine Chats hier	No hay chats	Aucun chat ici	Sem conversas aqui	Burada sohbet yok
+No messages here yet	Сообщений пока нет	Повідомлень поки немає	Noch keine Nachrichten	Aún no hay mensajes	Pas encore de messages	Ainda sem mensagens	Henüz mesaj yok
+Contacts	Контакты	Контакти	Kontakte	Contactos	Contacts	Contactos	Kişiler
+Archived	Архив	Архів	Archiviert	Archivados	Archivés	Arquivadas	Arşivlenmiş
+No archived chats	Нет архивных чатов	Немає архівних чатів	Keine archivierten Chats	No hay chats archivados	Aucun chat archivé	Sem conversas arquivadas	Arşivlenmiş sohbet yok
+Today	Сегодня	Сьогодні	Heute	Hoy	Aujourd'hui	Hoje	Bugün
+Yesterday	Вчера	Вчора	Gestern	Ayer	Hier	Ontem	Dün
+Photo	Фото	Фото	Foto	Foto	Photo	Foto	Fotoğraf
+Sticker	Стикер	Стікер	Sticker	Sticker	Sticker	Autocolante	Çıkartma
+Message	Сообщение	Повідомлення	Nachricht	Mensaje	Message	Mensagem	Mesaj
+Write message	Написать сообщение	Написати повідомлення	Nachricht schreiben	Escribir mensaje	Écrire un message	Escrever mensagem	Mesaj yaz
+Reply to selected	Ответить на выбранное	Відповісти на вибране	Auf Auswahl antworten	Responder al seleccionado	Répondre à la sélection	Responder ao selecionado	Seçilene yanıtla
+Read selected message	Прочитать выбранное	Прочитати вибране	Auswahl lesen	Leer el seleccionado	Lire le message choisi	Ler a mensagem selecionada	Seçili mesajı oku
+Search in chat	Поиск в чате	Пошук у чаті	Im Chat suchen	Buscar en el chat	Rechercher dans le chat	Procurar na conversa	Sohbette ara
+Attach file	Прикрепить файл	Прикріпити файл	Datei anhängen	Adjuntar archivo	Joindre un fichier	Anexar ficheiro	Dosya ekle
+Send voice note	Отправить голосовое	Надіслати голосове	Sprachnachricht senden	Enviar nota de voz	Envoyer un vocal	Enviar nota de voz	Sesli mesaj gönder
+Send video note	Отправить кружок	Надіслати кружок	Videonachricht senden	Enviar videomensaje	Envoyer un message vidéo	Enviar mensagem de vídeo	Video mesaj gönder
+Load older messages	Загрузить старые	Завантажити старі	Ältere laden	Cargar anteriores	Charger les anciens	Carregar anteriores	Eski mesajları yükle
+Jump to latest	К последнему	До останнього	Zum Neuesten	Ir al último	Aller au dernier	Ir para o último	En yeniye git
+View profile	Профиль	Профіль	Profil ansehen	Ver perfil	Voir le profil	Ver perfil	Profili göster
+Back to chats	К чатам	До чатів	Zurück zu den Chats	Volver a los chats	Retour aux chats	Voltar às conversas	Sohbetlere dön
+Forward	Переслать	Переслати	Weiterleiten	Reenviar	Transférer	Reencaminhar	İlet
+Edit	Изменить	Змінити	Bearbeiten	Editar	Modifier	Editar	Düzenle
+Delete	Удалить	Видалити	Löschen	Eliminar	Supprimer	Eliminar	Sil
+Copy text	Копировать текст	Копіювати текст	Text kopieren	Copiar texto	Copier le texte	Copiar texto	Metni kopyala
+React	Реакция	Реакція	Reagieren	Reaccionar	Réagir	Reagir	Tepki ver
+Reply	Ответить	Відповісти	Antworten	Responder	Répondre	Responder	Yanıtla
+Send	Отправить	Надіслати	Senden	Enviar	Envoyer	Enviar	Gönder
+Cancel	Отмена	Скасувати	Abbrechen	Cancelar	Annuler	Cancelar	İptal
+Paste	Вставить	Вставити	Einfügen	Pegar	Coller	Colar	Yapıştır
+Save picture (original)	Сохранить фото (оригинал)	Зберегти фото (оригінал)	Bild speichern (Original)	Guardar imagen (original)	Enregistrer l'image (originale)	Guardar imagem (original)	Resmi kaydet (orijinal)
+Save audio	Сохранить аудио	Зберегти аудіо	Audio speichern	Guardar audio	Enregistrer l'audio	Guardar áudio	Sesi kaydet
+Save file	Сохранить файл	Зберегти файл	Datei speichern	Guardar archivo	Enregistrer le fichier	Guardar ficheiro	Dosyayı kaydet
+Save video	Сохранить видео	Зберегти відео	Video speichern	Guardar vídeo	Enregistrer la vidéo	Guardar vídeo	Videoyu kaydet
+Save voice message	Сохранить голосовое	Зберегти голосове	Sprachnachricht speichern	Guardar nota de voz	Enregistrer le vocal	Guardar nota de voz	Sesli mesajı kaydet
+Play audio	Воспроизвести аудио	Відтворити аудіо	Audio abspielen	Reproducir audio	Lire l'audio	Reproduzir áudio	Sesi oynat
+Play voice message	Воспроизвести голосовое	Відтворити голосове	Sprachnachricht abspielen	Reproducir nota de voz	Lire le vocal	Reproduzir nota de voz	Sesli mesajı oynat
+Play video	Воспроизвести видео	Відтворити відео	Video abspielen	Reproducir vídeo	Lire la vidéo	Reproduzir vídeo	Videoyu oynat
+Open file	Открыть файл	Відкрити файл	Datei öffnen	Abrir archivo	Ouvrir le fichier	Abrir ficheiro	Dosyayı aç
+Vote in poll	Голосовать в опросе	Голосувати в опитуванні	An Umfrage teilnehmen	Votar en la encuesta	Voter au sondage	Votar na sondagem	Ankette oy ver
+Poll results	Результаты опроса	Результати опитування	Umfrageergebnisse	Resultados de la encuesta	Résultats du sondage	Resultados da sondagem	Anket sonuçları
+Delete for me	Удалить у меня	Видалити в мене	Für mich löschen	Eliminar para mí	Supprimer pour moi	Eliminar para mim	Benim için sil
+Delete for everyone	Удалить у всех	Видалити в усіх	Für alle löschen	Eliminar para todos	Supprimer pour tous	Eliminar para todos	Herkes için sil
+Delete message?	Удалить сообщение?	Видалити повідомлення?	Nachricht löschen?	¿Eliminar mensaje?	Supprimer le message ?	Eliminar mensagem?	Mesaj silinsin mi?
+Sent	Отправлено	Надіслано	Gesendet	Enviado	Envoyé	Enviado	Gönderildi
+Forwarded	Переслано	Переслано	Weitergeleitet	Reenviado	Transféré	Reencaminhado	İletildi
+Copied	Скопировано	Скопійовано	Kopiert	Copiado	Copié	Copiado	Kopyalandı
+Mute	Выключить звук	Вимкнути звук	Stummschalten	Silenciar	Muet	Silenciar	Sessize al
+Unmute	Включить звук	Увімкнути звук	Ton an	Activar sonido	Réactiver le son	Ativar som	Sesi aç
+Saved Messages	Избранное	Збережене	Gespeicherte Nachrichten	Mensajes guardados	Messages enregistrés	Mensagens guardadas	Kayıtlı Mesajlar
+Search messages in this chat	Поиск сообщений в чате	Пошук повідомлень у чаті	Nachrichten in diesem Chat suchen	Buscar mensajes en este chat	Rechercher dans ce chat	Procurar mensagens nesta conversa	Bu sohbette mesaj ara
+Searching...	Поиск...	Пошук...	Suche...	Buscando...	Recherche...	A procurar...	Aranıyor...
+No message found.	Сообщение не найдено.	Повідомлення не знайдено.	Keine Nachricht gefunden.	No se encontró el mensaje.	Aucun message trouvé.	Nenhuma mensagem encontrada.	Mesaj bulunamadı.
+Incoming Telegram call	Входящий звонок Telegram	Вхідний дзвінок Telegram	Eingehender Telegram-Anruf	Llamada de Telegram entrante	Appel Telegram entrant	Chamada Telegram a receber	Gelen Telegram araması
+Ringing...	Вызов...	Виклик...	Es klingelt...	Llamando...	Sonnerie...	A chamar...	Çalıyor...
+Accept	Принять	Прийняти	Annehmen	Aceptar	Accepter	Aceitar	Kabul et
+Decline	Отклонить	Відхилити	Ablehnen	Rechazar	Refuser	Recusar	Reddet
+Hang up	Завершить	Завершити	Auflegen	Colgar	Raccrocher	Desligar	Kapat
+Close	Закрыть	Закрити	Schließen	Cerrar	Fermer	Fechar	Kapat
+Auto-download pictures: on	Автозагрузка фото: вкл	Автозавантаження фото: увімк	Bilder automatisch laden: an	Descarga automática de fotos: sí	Téléchargement auto des photos : oui	Transferir fotos automaticamente: sim	Fotoğrafları otomatik indir: açık
+Auto-download pictures: off	Автозагрузка фото: выкл	Автозавантаження фото: вимк	Bilder automatisch laden: aus	Descarga automática de fotos: no	Téléchargement auto des photos : non	Transferir fotos automaticamente: não	Fotoğrafları otomatik indir: kapalı
+Notifications: off	Уведомления: выкл	Сповіщення: вимк	Benachrichtigungen: aus	Notificaciones: no	Notifications : non	Notificações: não	Bildirimler: kapalı
+Notifications: banner	Уведомления: баннер	Сповіщення: банер	Benachrichtigungen: Banner	Notificaciones: banner	Notifications : bannière	Notificações: faixa	Bildirimler: bant
+Notifications: system popup	Уведомления: окно системы	Сповіщення: вікно системи	Benachrichtigungen: System-Popup	Notificaciones: aviso del sistema	Notifications : fenêtre système	Notificações: aviso do sistema	Bildirimler: sistem penceresi
+Off	Выкл	Вимк	Aus	No	Non	Não	Kapalı
+In-app banner	Баннер в приложении	Банер у застосунку	Banner in der App	Banner en la app	Bannière dans l'appli	Faixa na aplicação	Uygulama içi bant
+Popup for every message	Окно для каждого сообщения	Вікно для кожного повідомлення	Popup für jede Nachricht	Aviso por cada mensaje	Fenêtre pour chaque message	Aviso por cada mensagem	Her mesaj için pencere
+Notifications	Уведомления	Сповіщення	Benachrichtigungen	Notificaciones	Notifications	Notificações	Bildirimler
+Phone number with country code	Номер телефона с кодом страны	Номер телефону з кодом країни	Telefonnummer mit Landesvorwahl	Teléfono con prefijo de país	Numéro de téléphone avec indicatif	Telefone com indicativo do país	Ülke kodlu telefon numarası
+Sending code...	Отправка кода...	Надсилання коду...	Code wird gesendet...	Enviando código...	Envoi du code...	A enviar código...	Kod gönderiliyor...
+Code sent	Код отправлен	Код надіслано	Code gesendet	Código enviado	Code envoyé	Código enviado	Kod gönderildi
+Enter the code	Введите код	Введіть код	Code eingeben	Introduce el código	Saisissez le code	Introduza o código	Kodu girin
+Code not arrived?	Код не пришёл?	Код не прийшов?	Code nicht angekommen?	¿No llegó el código?	Code non reçu ?	O código não chegou?	Kod gelmedi mi?
+Send the code again	Отправить код снова	Надіслати код знову	Code erneut senden	Enviar el código otra vez	Renvoyer le code	Enviar o código outra vez	Kodu tekrar gönder
+Checking code...	Проверка кода...	Перевірка коду...	Prüfe Code...	Comprobando código...	Vérification du code...	A verificar o código...	Kod denetleniyor...
+Code	Код	Код	Code	Código	Code	Código	Kod
+Two-step verification	Двухэтапная проверка	Двоетапна перевірка	Zwei-Faktor-Bestätigung	Verificación en dos pasos	Validation en deux étapes	Verificação em dois passos	İki adımlı doğrulama
+Password	Пароль	Пароль	Passwort	Contraseña	Mot de passe	Palavra-passe	Parola
+Checking password...	Проверка пароля...	Перевірка пароля...	Prüfe Passwort...	Comprobando contraseña...	Vérification du mot de passe...	A verificar a palavra-passe...	Parola denetleniyor...
+Log in	Войти	Увійти	Anmelden	Entrar	Se connecter	Entrar	Giriş yap
+Wrong code. Try again.	Неверный код. Попробуйте снова.	Невірний код. Спробуйте знову.	Falscher Code. Versuche es erneut.	Código incorrecto. Inténtalo de nuevo.	Code incorrect. Réessayez.	Código errado. Tente de novo.	Yanlış kod. Tekrar deneyin.
+The code has expired. Ask for a new one.	Код устарел. Запросите новый.	Код застарів. Запросіть новий.	Der Code ist abgelaufen. Fordere einen neuen an.	El código caducó. Pide uno nuevo.	Le code a expiré. Demandez-en un nouveau.	O código expirou. Peça um novo.	Kodun süresi doldu. Yenisini isteyin.
+Wrong two-step verification password.	Неверный пароль двухэтапной проверки.	Невірний пароль двоетапної перевірки.	Falsches Passwort für die Zwei-Faktor-Bestätigung.	Contraseña de verificación en dos pasos incorrecta.	Mot de passe de validation en deux étapes incorrect.	Palavra-passe de verificação em dois passos errada.	İki adımlı doğrulama parolası yanlış.
+You were logged out of Telegram.	Вы вышли из Telegram.	Ви вийшли з Telegram.	Du wurdest von Telegram abgemeldet.	Se cerró tu sesión de Telegram.	Vous avez été déconnecté de Telegram.	Terminou a sessão no Telegram.	Telegram oturumunuz kapatıldı.
+Log out of Telegram?	Выйти из Telegram?	Вийти з Telegram?	Von Telegram abmelden?	¿Cerrar sesión en Telegram?	Se déconnecter de Telegram ?	Terminar sessão no Telegram?	Telegram oturumu kapatılsın mı?
+Logging out...	Выход...	Вихід...	Melde ab...	Cerrando sesión...	Déconnexion...	A terminar sessão...	Çıkış yapılıyor...
+Saving...	Сохранение...	Збереження...	Speichere...	Guardando...	Enregistrement...	A guardar...	Kaydediliyor...
+Downloading...	Загрузка...	Завантаження...	Lade herunter...	Descargando...	Téléchargement...	A transferir...	İndiriliyor...
+Downloading picture...	Загрузка фото...	Завантаження фото...	Lade Bild herunter...	Descargando imagen...	Téléchargement de l'image...	A transferir imagem...	Resim indiriliyor...
+Sending...	Отправка...	Надсилання...	Sende...	Enviando...	Envoi...	A enviar...	Gönderiliyor...
+Deleting...	Удаление...	Видалення...	Lösche...	Eliminando...	Suppression...	A eliminar...	Siliniyor...
+Forwarding...	Пересылка...	Пересилання...	Leite weiter...	Reenviando...	Transfert...	A reencaminhar...	İletiliyor...
+Looking up...	Поиск...	Пошук...	Suche...	Buscando...	Recherche...	A procurar...	Aranıyor...
+Done	Готово	Готово	Fertig	Hecho	Terminé	Concluído	Tamam
+Cannot read the file.	Не удалось прочитать файл.	Не вдалося прочитати файл.	Datei kann nicht gelesen werden.	No se puede leer el archivo.	Impossible de lire le fichier.	Não foi possível ler o ficheiro.	Dosya okunamıyor.
+The file is empty.	Файл пуст.	Файл порожній.	Die Datei ist leer.	El archivo está vacío.	Le fichier est vide.	O ficheiro está vazio.	Dosya boş.
+You cannot write in this chat.	Вы не можете писать в этот чат.	Ви не можете писати в цей чат.	Du kannst in diesem Chat nicht schreiben.	No puedes escribir en este chat.	Vous ne pouvez pas écrire dans ce chat.	Não pode escrever nesta conversa.	Bu sohbete yazamazsınız.
+You cannot send files in this chat.	Вы не можете отправлять файлы в этот чат.	Ви не можете надсилати файли в цей чат.	Du kannst in diesem Chat keine Dateien senden.	No puedes enviar archivos en este chat.	Vous ne pouvez pas envoyer de fichiers dans ce chat.	Não pode enviar ficheiros nesta conversa.	Bu sohbete dosya gönderemezsiniz.
+Only admins can post here	Писать могут только админы	Писати можуть лише адміни	Nur Admins können hier schreiben	Solo los admins pueden escribir aquí	Seuls les admins peuvent écrire ici	Só os admins podem escrever aqui	Burada yalnızca yöneticiler yazabilir
+Scan to log in	Сканируйте для входа	Скануйте для входу	Zum Anmelden scannen	Escanea para entrar	Scannez pour vous connecter	Leia para entrar	Giriş için tarayın
+Start messaging	Начать общение	Почати спілкування	Chatten starten	Empezar a chatear	Commencer à discuter	Começar a conversar	Mesajlaşmaya başla
+Members	Участники	Учасники	Mitglieder	Miembros	Membres	Membros	Üyeler
+Subscribers	Подписчики	Підписники	Abonnenten	Suscriptores	Abonnés	Subscritores	Aboneler
+Bot	Бот	Бот	Bot	Bot	Bot	Bot	Bot
+Group	Группа	Група	Gruppe	Grupo	Groupe	Grupo	Grup
+Channel	Канал	Канал	Kanal	Canal	Canal	Canal	Kanal
+Info	Инфо	Інфо	Info	Info	Infos	Info	Bilgi
+Description	Описание	Опис	Beschreibung	Descripción	Description	Descrição	Açıklama
+Link	Ссылка	Посилання	Link	Enlace	Lien	Ligação	Bağlantı
+Type	Тип	Тип	Typ	Tipo	Type	Tipo	Tür
+Loading details...	Загрузка данных...	Завантаження даних...	Lade Details...	Cargando detalles...	Chargement des détails...	A carregar detalhes...	Ayrıntılar yükleniyor...
+Pictures	Фото	Фото	Bilder	Imágenes	Images	Imagens	Resimler
+Videos	Видео	Відео	Videos	Vídeos	Vidéos	Vídeos	Videolar
+Sounds	Звуки	Звуки	Töne	Sonidos	Sons	Sons	Sesler
+Files	Файлы	Файли	Dateien	Archivos	Fichiers	Ficheiros	Dosyalar
+Upload cancelled	Отправка отменена	Відправку скасовано	Upload abgebrochen	Subida cancelada	Envoi annulé	Envio cancelado	Gönderme iptal edildi
+Cancel the upload and exit?	Отменить отправку и выйти?	Скасувати відправку і вийти?	Upload abbrechen und beenden?	¿Cancelar la subida y salir?	Annuler l'envoi et quitter ?	Cancelar o envio e sair?	Gönderme iptal edilip çıkılsın mı?
+An upload is already running.	Отправка уже идёт.	Відправка вже триває.	Ein Upload läuft bereits.	Ya hay una subida en curso.	Un envoi est déjà en cours.	Já há um envio em curso.	Zaten bir gönderme sürüyor.
+Nothing to copy.	Нечего копировать.	Нічого копіювати.	Nichts zu kopieren.	Nada que copiar.	Rien à copier.	Nada para copiar.	Kopyalanacak bir şey yok.
+Type a message first.	Сначала введите сообщение.	Спочатку введіть повідомлення.	Gib zuerst eine Nachricht ein.	Escribe primero un mensaje.	Écrivez d'abord un message.	Escreva primeiro uma mensagem.	Önce bir mesaj yazın.
+Picture saved	Фото сохранено	Фото збережено	Bild gespeichert	Imagen guardada	Image enregistrée	Imagem guardada	Resim kaydedildi
+Audio saved	Аудио сохранено	Аудіо збережено	Audio gespeichert	Audio guardado	Audio enregistré	Áudio guardado	Ses kaydedildi
+Waiting for network...	Ожидание сети...	Очікування мережі...	Warte auf Netzwerk...	Esperando red...	En attente du réseau...	A aguardar pela rede...	Ağ bekleniyor...

@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.23.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.24.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -81,6 +81,8 @@ import tl
 import tgclient
 import tgsrp
 import tgqr
+import lang
+from lang import tr
 import tgui
 import fileinfo
 import filepick
@@ -195,11 +197,11 @@ def err_msg(e):
         if m[:11] == "FLOOD_WAIT_":
             return u"Telegram asks to wait %s seconds before trying again." % m[11:]
         if ERRORS.has_key(m):
-            return ERRORS[m]
+            return tr(ERRORS[m])
         if m[:10] == "FILE_PART_" and m[-8:] == "_MISSING":
             return u"Telegram lost part of the file. Try again."
         if m == "cannot read file":
-            return u"Cannot read the file."
+            return tr(u"Cannot read the file.")
         return to_u("%s (%d)" % (m, e.code))
     return to_u(str(e))
 
@@ -386,6 +388,7 @@ class App:
         self.dir = find_dir("RetroTele")
         tgcrypto.load_seed(self.dir + "seed.bin")
         self.cfg = tgclient.Store(self.dir + "settings.txt")
+        lang.load(self.cfg.get("lang", "en"))
         self.store = tgclient.Store(self.dir + "session.txt")
         self.schema = None
         self.client = None
@@ -678,7 +681,7 @@ class App:
                 if appuifw.query(u"RetroTele cannot work without api_id. Exit?", "query"):
                     self.exit()
                     return
-        self.status(u"Connecting to the network...")
+        self.status(tr(u"Connecting to the network..."))
         if not self.setup_ap():
             appuifw.note(u"No access point chosen. Options > Settings > Access point.",
                          "error")
@@ -695,7 +698,7 @@ class App:
             self.client.set_call_version("7.0.0")  # test: offer 7.0.0 only
         boot_log("call version %s" % self.client.call_mode)
         boot_log("native crypto: %d, full check: %d" % (tgcrypto.NATIVE, self.client.verify))
-        self.status(u"Connecting...")
+        self.status(tr(u"Connecting..."))
         self.client.start()
         if self.client.logged_in():
             self.load_cache()
@@ -711,13 +714,13 @@ class App:
         self.set_screen("large")
         self.qr_gen = self.qr_gen + 1       # stops any QR polling
         self.view = tgui.WelcomeView(self, [
-            u"Telegram for your Nokia.",
-            u"Press the centre key to log in."])
+            tr(u"Telegram for your Nokia."),
+            tr(u"Press the centre key to log in.")])
         self.view.show()
-        appuifw.app.menu = [(u"Log in with QR code", self.login_qr),
-                            (u"Log in with phone number", self.login_phone),
-                            (u"Settings", self.settings),
-                            (u"Exit", self.exit)]
+        appuifw.app.menu = [(tr(u"Log in with QR code"), self.login_qr),
+                            (tr(u"Log in with phone number"), self.login_phone),
+                            (tr(u"Settings"), self.settings),
+                            (tr(u"Exit"), self.exit)]
         appuifw.app.exit_key_handler = self.exit
         self.done_wait()
 
@@ -729,8 +732,8 @@ class App:
         self.set_screen("large")
         self.view = tgui.QrView(self)
         self.view.show()
-        appuifw.app.menu = [(u"Log in with phone number", self.login_phone),
-                            (u"Back", self.show_welcome)]
+        appuifw.app.menu = [(tr(u"Log in with phone number"), self.login_phone),
+                            (tr(u"Back"), self.show_welcome)]
         appuifw.app.exit_key_handler = self.show_welcome
         self.qr_fetch()
 
@@ -778,7 +781,7 @@ class App:
     def login_phone(self):
         self.qr_gen = self.qr_gen + 1
         self.screen = "login"
-        phone = appuifw.query(u"Phone number with country code", "text",
+        phone = appuifw.query(tr(u"Phone number with country code"), "text",
                               to_u(self.store.get("phone", "+")))
         if not phone:
             return
@@ -786,7 +789,7 @@ class App:
         self.store.set("phone", phone)
         self.store.save()
         self.phone = phone
-        self.status(u"Sending code...")
+        self.status(tr(u"Sending code..."))
         self.client.send_code(phone, self.code_sent, self.login_failed)
 
     def code_sent(self, sent):
@@ -798,7 +801,7 @@ class App:
         self.code_hash = sent["phone_code_hash"]
         self.next_type = (sent.get("next_type") or {}).get("_", "")
         where = sent.get("type", {}).get("_", "")
-        msg = u"Code sent"
+        msg = tr(u"Code sent")
         if where == "auth.sentCodeTypeApp":
             msg = u"Code sent to your Telegram app on another device (chat 'Telegram')"
         elif where == "auth.sentCodeTypeSms":
@@ -816,7 +819,7 @@ class App:
     def ask_code(self, msg):
         code = appuifw.query(msg + u". Enter it:", "text")
         if not code:
-            opts = [u"Enter the code"]
+            opts = [tr(u"Enter the code")]
             how = {"auth.codeTypeSms": u"Send the code by SMS",
                    "auth.codeTypeCall": u"Get the code by phone call",
                    "auth.codeTypeFlashCall": u"Get the code by flash call",
@@ -824,19 +827,19 @@ class App:
             if how.has_key(self.next_type):
                 opts.append(how[self.next_type])
             else:
-                opts.append(u"Send the code again")
+                opts.append(tr(u"Send the code again"))
             opts.append(u"Log in with QR code instead")
-            j = appuifw.popup_menu(opts, u"Code not arrived?")
+            j = appuifw.popup_menu(opts, tr(u"Code not arrived?"))
             if j == 0:
                 self.net.later(0.2, lambda self=self, msg=msg: self.ask_code(msg))
             elif j == 1:
-                self.status(u"Sending code...")
+                self.status(tr(u"Sending code..."))
                 self.client.resend_code(self.phone, self.code_hash, self.code_sent,
                                         self.login_failed)
             elif j == 2:
                 self.login_qr()
             return
-        self.status(u"Checking code...")
+        self.status(tr(u"Checking code..."))
         self.client.sign_in(self.phone, self.code_hash, to_b(code).strip(),
                             lambda r, self=self: self.logged_in(), self.code_failed)
 
@@ -847,7 +850,7 @@ class App:
             return
         appuifw.note(err_msg(e), "error")
         if isinstance(e, RpcError) and e.message == "PHONE_CODE_INVALID":
-            self.net.later(0.2, lambda self=self: self.ask_code(u"Code"))
+            self.net.later(0.2, lambda self=self: self.ask_code(tr(u"Code")))
 
     def login_failed(self, e):
         self.done_wait()
@@ -869,13 +872,13 @@ class App:
             slow = u"Enter password"
         choice = appuifw.popup_menu([slow,
                                      u"Use hash from PC helper"],
-                                    u"Two-step verification")
+                                    tr(u"Two-step verification"))
         if choice is None:
             return
         if choice == 1:
             self.pc_helper(algo)
             return
-        label = u"Password"
+        label = tr(u"Password")
         if hint:
             label = u"Password (hint: " + hint + u")"
         pw_text = appuifw.query(label, "code")
@@ -894,7 +897,7 @@ class App:
             return
         if job.step(40):
             self.hash_job = None
-            self.status(u"Checking password...")
+            self.status(tr(u"Checking password..."))
             self.finish_srp(job.result)
             return
         pct = job.done_n * 100 / job.total
@@ -920,7 +923,7 @@ class App:
                      u"run: python3 tg2fa.py <card>/RetroTele, then come back and "
                      u"select Continue.", "info")
         appuifw.app.menu = [(u"Continue (read hash from PC)", self.pc_helper_done),
-                            (u"Log in", self.login_phone), (u"Exit", self.exit)]
+                            (tr(u"Log in"), self.login_phone), (tr(u"Exit"), self.exit)]
 
     def pc_helper_done(self):
         path = self.dir + "2fa_hash.txt"
@@ -935,7 +938,7 @@ class App:
             os.remove(path)
         except:
             pass
-        self.status(u"Checking password...")
+        self.status(tr(u"Checking password..."))
         self.finish_srp(x)
 
     def finish_srp(self, x):
@@ -971,7 +974,7 @@ class App:
             os.remove(self.dir + "cache.bin")
         except:
             pass
-        appuifw.note(u"You were logged out of Telegram.", "error")
+        appuifw.note(tr(u"You were logged out of Telegram."), "error")
         self.show_welcome()
 
     # ---------------------------------------------------------- chat list data
@@ -980,7 +983,7 @@ class App:
         """The tab bar, in the order the Telegram app on the phone shows them:
         All first, then your folders in the server's order, then our own tabs.
         Archived is not a tab: it is the first row of All chats."""
-        tabs = [(u"All", "all")]
+        tabs = [(tr(u"All"), "all")]
         have = {"all": 1}
         for f in self.filters:
             title = to_u(f["title"]).strip()
@@ -992,8 +995,8 @@ class App:
             tabs.append((title, ("folder", f)))
         for t in BUILTIN_TABS:
             if not have.has_key(t[0].lower()):
-                tabs.append(t)
-        tabs.append((u"Contacts", "contacts"))
+                tabs.append((tr(t[0]), t[1]))
+        tabs.append((tr(u"Contacts"), "contacts"))
         return tabs
 
     def decorate(self, r):
@@ -1157,12 +1160,12 @@ class App:
     def empty_text(self, tab):
         spec = self.tabs()[tab][1]
         if spec == "contacts" and self.contacts is None:
-            return u"Loading contacts..."
+            return tr(u"Loading contacts...")
         if not self.dialogs and self.busy:
-            return u"Loading chats..."
+            return tr(u"Loading chats...")
         if spec == "unread":
-            return u"All caught up!"
-        return u"No chats here"
+            return tr(u"All caught up!")
+        return tr(u"No chats here")
 
     def tab_changed(self, tab):
         spec = self.tabs()[tab][1]
@@ -1189,7 +1192,7 @@ class App:
             self.load_more_dialogs()
 
     def load_dialogs(self):
-        self.status(u"Updating...")
+        self.status(tr(u"Updating..."))
         self.loading_dialogs = 1
         self.client.get_dialogs(self.got_dialogs, self.load_failed, 20)
         self.client.get_filters(self.got_filters, lambda e: None)
@@ -1216,7 +1219,7 @@ class App:
         if self.loading_dialogs or not self.more_dialogs or not self.dialogs:
             return
         self.loading_dialogs = 1
-        self.status(u"Loading more chats...")
+        self.status(tr(u"Loading more chats..."))
         self.client.get_dialogs(self.got_more_dialogs, self.load_failed, 25, self.dialogs[-1])
 
     def got_more_dialogs(self, rows, more):
@@ -1265,21 +1268,21 @@ class App:
     def update_list_menu(self):
         if self.screen != "chats":
             return
-        m = [(u"Open chat", self.open_selected),
-             (u"Search chats", self.search),
-             (u"New chat (@username)", self.new_chat)]
+        m = [(tr(u"Open chat"), self.open_selected),
+             (tr(u"Search chats"), self.search),
+             (tr(u"New chat (@username)"), self.new_chat)]
         r = self.list_view.current()
         if r is not None and not r.get("archived_row") and r["key"][0] == "u" and \
                 self.client.peer(r["key"]).get("phone"):
             m.append((u"Call " + one_line(self.client.short_name(r["key"]), 20),
                       lambda self=self, k=r["key"]: self.call_peer(k)))
         if self.upload is not None:
-            m.append((u"Cancel upload", self.cancel_upload))
-        m = m + [(u"Mark all read", self.mark_tab_read),
-                 (u"Refresh", self.refresh_all),
-                 (u"Settings", self.settings),
-                 (u"About", self.about),
-                 (u"Exit", self.exit)]
+            m.append((tr(u"Cancel upload"), self.cancel_upload))
+        m = m + [(tr(u"Mark all read"), self.mark_tab_read),
+                 (tr(u"Refresh"), self.refresh_all),
+                 (tr(u"Settings"), self.settings),
+                 (tr(u"About"), self.about),
+                 (tr(u"Exit"), self.exit)]
         appuifw.app.menu = m
 
     def open_selected(self):
@@ -1329,7 +1332,7 @@ class App:
             self.lookup(to_b(name).strip())
 
     def lookup(self, name):
-        self.status(u"Looking up...")
+        self.status(tr(u"Looking up..."))
         self.client.resolve_username(name, lambda key, self=self: (self.done_wait(),
                                                                    self.open_chat(key)),
                                      self.load_failed)
@@ -1347,7 +1350,7 @@ class App:
                 n = n + 1
         self.dialogs_changed()
         self.redraw()
-        self.show_toast(u"Done", u"%d chats marked as read" % n)
+        self.show_toast(tr(u"Done"), u"%d chats marked as read" % n)
 
     def call_peer(self, key):
         p = self.client.peer(key)
@@ -1384,7 +1387,7 @@ class App:
                 if m["media"]:
                     t = m["media"]
                 return (to_u(m["from"]), to_u(t))
-        return (u"Reply", u"to an earlier message")
+        return (tr(u"Reply"), u"to an earlier message")
 
     def draft_preview(self, key):
         d = self.drafts.get(key)
@@ -1394,8 +1397,8 @@ class App:
 
     def chat_empty_text(self):
         if self.busy:
-            return u"Loading messages..."
-        return u"No messages here yet"
+            return tr(u"Loading messages...")
+        return tr(u"No messages here yet")
 
     def open_chat(self, key):
         if key is None:
@@ -1414,32 +1417,32 @@ class App:
         key = self.chat_key
         m = []
         if self.client.can_write(key):
-            m.append((u"Write message", self.compose))
-        m.append((u"Reply to selected", self.reply_selected))
-        m.append((u"Read selected message", self.read_selected))
-        m.append((u"Search in chat", self.search_chat))
+            m.append((tr(u"Write message"), self.compose))
+        m.append((tr(u"Reply to selected"), self.reply_selected))
+        m.append((tr(u"Read selected message"), self.read_selected))
+        m.append((tr(u"Search in chat"), self.search_chat))
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
             m.append((u"Telegram call", lambda self=self, k=key: self.telegram_call(k)))
         if key[0] == "u" and self.client.peer(key).get("phone"):
             m.append((u"Call " + one_line(self.client.short_name(key), 20),
                       lambda self=self, k=key: self.call_peer(k)))
         if self.upload is not None:
-            m.append((u"Cancel upload", self.cancel_upload))
+            m.append((tr(u"Cancel upload"), self.cancel_upload))
         elif self.client.can_write(key):
-            m.append((u"Attach file", self.attach_file))
-            m.append((u"Send voice note", lambda self=self: self.attach_file("voice")))
-            m.append((u"Send video note", lambda self=self: self.attach_file("video")))
-        m = m + [(u"Load older messages", self.load_older),
-                 (u"Jump to latest", self.jump_latest),
-                 (u"View profile", self.view_profile),
-                 (u"Refresh", self.reload_chat),
-                 (u"Back to chats", self.back_to_chats)]
+            m.append((tr(u"Attach file"), self.attach_file))
+            m.append((tr(u"Send voice note"), lambda self=self: self.attach_file("voice")))
+            m.append((tr(u"Send video note"), lambda self=self: self.attach_file("video")))
+        m = m + [(tr(u"Load older messages"), self.load_older),
+                 (tr(u"Jump to latest"), self.jump_latest),
+                 (tr(u"View profile"), self.view_profile),
+                 (tr(u"Refresh"), self.reload_chat),
+                 (tr(u"Back to chats"), self.back_to_chats)]
         appuifw.app.menu = m
 
     def reload_chat(self):
         key = self.chat_key
         if not self.msgs.get(key):
-            self.status(u"Loading messages...")
+            self.status(tr(u"Loading messages..."))
         self.client.get_history(key, lambda msgs, self=self, key=key:
                                 self.got_history(key, msgs, 0), self.load_failed)
 
@@ -1449,7 +1452,7 @@ class App:
         if self.loading_older or not msgs or not self.older.get(key, 1):
             return
         self.loading_older = 1
-        self.status(u"Loading older...")
+        self.status(tr(u"Loading older..."))
         self.client.get_history(key, lambda m, self=self, key=key:
                                 self.got_history(key, m, 1), self.load_failed,
                                 offset_id=msgs[0]["id"])
@@ -1505,13 +1508,13 @@ class App:
         key = self.chat_key
         if key is None:
             return
-        q = appuifw.query(u"Search messages in this chat", "text")
+        q = appuifw.query(tr(u"Search messages in this chat"), "text")
         if not q:
             return
         q = to_u(q).strip()
         if not q:
             return
-        self.status(u"Searching...")
+        self.status(tr(u"Searching..."))
         self.client.search_messages(key, q, lambda msgs, self=self, key=key:
                                     self.got_search(key, msgs), self.load_failed)
 
@@ -1520,7 +1523,7 @@ class App:
         if key != self.chat_key:
             return
         if not msgs:
-            appuifw.note(u"No message found.", "info")
+            appuifw.note(tr(u"No message found."), "info")
             return
         names = []
         for m in msgs:
@@ -1612,70 +1615,70 @@ class App:
         items = []
         acts = []
         if self.client.can_write(self.chat_key) and not m["service"]:
-            items.append(u"Reply")
+            items.append(tr(u"Reply"))
             acts.append(lambda self=self, m=m: self.compose(m["id"]))
         # media first: play or open in the phone's own player / reader
         au = m.get("audio")
         fi = m.get("file")
         video = bool(fi and fi.get("mime", "")[:6] == "video/")
         if au and tgclient.audio_playable(au):
-            items.insert(0, u"Play audio")
+            items.insert(0, tr(u"Play audio"))
             acts.insert(0, lambda self=self, m=m: self.play_audio(m))
         elif au or video:
-            label = u"Play voice message"
+            label = tr(u"Play voice message")
             if video:
-                label = u"Play video"
+                label = tr(u"Play video")
             items.insert(0, label)
             acts.insert(0, lambda self=self, m=m: self.open_media(m))
         elif fi:
-            items.insert(0, u"Open file")
+            items.insert(0, tr(u"Open file"))
             acts.insert(0, lambda self=self, m=m: self.open_media(m))
         if m.get("poll"):
-            items.append(u"Poll results")
+            items.append(tr(u"Poll results"))
             acts.append(lambda self=self, m=m: self.show_poll(m))
             if not m["poll"].get("closed") and self.client.can_write(self.chat_key):
-                items.append(u"Vote in poll")
+                items.append(tr(u"Vote in poll"))
                 acts.append(lambda self=self, m=m: self.vote_poll(m))
         if m.get("buttons"):
             items.append(u"Bot buttons")
             acts.append(lambda self=self, m=m: self.bot_buttons(m))
         if not m["service"]:
-            items.append(u"Forward")
+            items.append(tr(u"Forward"))
             acts.append(lambda self=self, m=m: self.forward_message(m))
         if m.get("photo") and not video:
             items.append(u"View picture")
             acts.append(lambda self=self, m=m: self.view_photo(m))
         if m.get("photo_file"):
-            items.append(u"Save picture (original)")
+            items.append(tr(u"Save picture (original)"))
             acts.append(lambda self=self, m=m: self.save_photo(m))
         if au and tgclient.audio_playable(au):
-            items.append(u"Save audio")
+            items.append(tr(u"Save audio"))
             acts.append(lambda self=self, m=m: self.save_audio(m))
         elif fi:
-            label = u"Save file"
+            label = tr(u"Save file")
             if au:
-                label = u"Save voice message"
+                label = tr(u"Save voice message")
             elif video:
-                label = u"Save video"
+                label = tr(u"Save video")
             items.append(label)
             acts.append(lambda self=self, m=m: self.save_file(m))
         items.append(u"Read full message")
         acts.append(lambda self=self, m=m: self.show_text(m))
         if m["out"] and not m["service"] and not m["media"] and m["text"]:
-            items.append(u"Edit")
+            items.append(tr(u"Edit"))
             acts.append(lambda self=self, m=m: self.compose(0, m))
         if not m["service"] or m["out"]:
-            items.append(u"Delete")
+            items.append(tr(u"Delete"))
             acts.append(lambda self=self, m=m: self.delete_message(m))
         if m.get("from_key") and m["from_key"] != self.chat_key and not m["out"] and \
                 m["from_key"][0] == "u":
             items.append(u"Message " + to_u(self.client.short_name(m["from_key"])))
             acts.append(lambda self=self, k=m["from_key"]: self.open_chat(k))
         if m["text"] and not m["service"]:
-            items.append(u"Copy text")
+            items.append(tr(u"Copy text"))
             acts.append(lambda self=self, m=m: self.copy_text(m))
         if m["id"] and not m["service"]:
-            items.append(u"React")
+            items.append(tr(u"React"))
             acts.append(lambda self=self, m=m: self.react(m))
         i = appuifw.popup_menu(items)
         if i is not None:
@@ -1686,14 +1689,14 @@ class App:
         Copy here and Paste in the message box."""
         text = m.get("text") or u""
         if not text:
-            appuifw.note(u"Nothing to copy.", "info")
+            appuifw.note(tr(u"Nothing to copy."), "info")
             return
         self.clipboard = to_u(text)
         try:
             appuifw.app.set_clipboard(self.clipboard)
         except:
             pass                   # no system clipboard on this build
-        self.show_toast(u"Copied", u"Paste it with Options > Paste while writing")
+        self.show_toast(tr(u"Copied"), u"Paste it with Options > Paste while writing")
 
     # Telegram's default reactions as UTF-8 bytes: the phone's unicode type is
     # UCS-2, so an astral emoji decoded here would be two bogus code points
@@ -1718,13 +1721,13 @@ class App:
             v = tgui.ReactView(self, self.chat_key, m)
             self.view = v
             v.show()
-            appuifw.app.menu = [(u"Send reaction", v.choose), (u"Back", self.close_react)]
+            appuifw.app.menu = [(u"Send reaction", v.choose), (tr(u"Back"), self.close_react)]
             appuifw.app.exit_key_handler = self.close_react
             self.log("react: strip shown, %d emoji" % len(v.emojis))
         except:
             self.log("react: " + err_text())
             self.back_to_chat()
-            self.show_toast(u"React", u"Could not open the reaction bar")
+            self.show_toast(tr(u"React"), u"Could not open the reaction bar")
 
     def close_react(self):
         self.log("react: closed without sending")
@@ -1803,7 +1806,7 @@ class App:
 
     def save_folder(self, kind):
         """Pictures / Videos / Sounds / Files inside the media folder, made on demand."""
-        name = self.SAVE_FOLDERS.get(kind, u"Files")
+        name = tr(self.SAVE_FOLDERS.get(kind, u"Files"))
         base = self.media.folder + name.encode("utf-8")
         try:
             if not os.path.isdir(base):
@@ -1890,7 +1893,7 @@ class App:
         if saved:
             appuifw.note(u"Already saved:\n" + to_u(path), "info")
             return
-        self.download_to(info, path, u"Picture saved")
+        self.download_to(info, path, tr(u"Picture saved"))
 
     def save_audio(self, m):
         """Save a music file to Media/Sounds with its own name."""
@@ -1903,7 +1906,7 @@ class App:
         if saved:
             appuifw.note(u"Already saved:\n" + to_u(path), "info")
             return
-        self.download_to(info, path, u"Audio saved")
+        self.download_to(info, path, tr(u"Audio saved"))
 
     def open_media(self, m):
         """Open a video, voice note or document with the phone's own application:
@@ -1956,6 +1959,7 @@ class App:
         except:
             pass
         self.downloads[info["id"]] = 1
+        self.keep_awake()
         t0 = time.time()
 
         def progress(done, self=self, size=size, t0=t0, have=have):
@@ -1982,7 +1986,7 @@ class App:
             if self.downloads.has_key(info["id"]):
                 del self.downloads[info["id"]]
             self.load_failed(e)
-        self.status(u"Saving...")
+        self.status(tr(u"Saving..."))
         self.client.download(info, path, ok, fail, progress)
 
     def play_audio(self, m):
@@ -2041,7 +2045,7 @@ class App:
             if self.downloads.has_key(info["id"]):
                 del self.downloads[info["id"]]
             self.load_failed(e)
-        self.status(u"Downloading...")
+        self.status(tr(u"Downloading..."))
         self.client.download(info, path, ok, fail, progress)
 
     def open_player(self, info, path):
@@ -2050,7 +2054,7 @@ class App:
         v = tgui.PlayerView(self, info, path)
         self.view = v
         v.show()
-        appuifw.app.menu = [(u"Play / pause", v.toggle), (u"Back", self.close_player)]
+        appuifw.app.menu = [(u"Play / pause", v.toggle), (tr(u"Back"), self.close_player)]
         appuifw.app.exit_key_handler = self.close_player
         v.start()
 
@@ -2066,7 +2070,7 @@ class App:
         self.set_screen("full")
         self.view = tgui.PhotoView(self, info)
         self.view.show()
-        appuifw.app.menu = [(u"Back", self.back_to_chat)]
+        appuifw.app.menu = [(tr(u"Back"), self.back_to_chat)]
         appuifw.app.exit_key_handler = self.back_to_chat
         if not os.path.exists(self.media.path(info)):
             def ok(path, self=self, info=info):
@@ -2075,6 +2079,24 @@ class App:
                     v.img = None
                     v.draw()
             self.client.download(info, self.media.path(info), ok, self.load_failed)
+
+    def keep_awake(self):
+        """Settings > Keep screen on: while a file transfers, reset the phone's
+        inactivity timer every 10 s so the backlight and screen saver stay off."""
+        if self.cfg.get("keep_awake", "0") != "1" or getattr(self, "awake_on", 0):
+            return
+        self.awake_on = 1
+        self.awake_tick()
+
+    def awake_tick(self):
+        if getattr(self, "downloads", None) or self.upload is not None:
+            try:
+                e32.reset_inactivity()
+            except:
+                pass
+            self.net.later(10, self.awake_tick)
+        else:
+            self.awake_on = 0
 
     def auto_photos(self):
         return self.cfg.get("auto_photos", "1") == "1"
@@ -2095,8 +2117,8 @@ class App:
         appuifw.app.title = to_u(self.client.peer_name(self.chat_key))
         menu = []
         if self.client.can_write(self.chat_key):
-            menu.append((u"Reply", lambda self=self, m=m: self.compose(m["id"])))
-        menu.append((u"Back", self.back_to_chat))
+            menu.append((tr(u"Reply"), lambda self=self, m=m: self.compose(m["id"])))
+        menu.append((tr(u"Back"), self.back_to_chat))
         appuifw.app.menu = menu
         appuifw.app.exit_key_handler = self.back_to_chat
 
@@ -2144,7 +2166,7 @@ class App:
         menu = []
         if not m["poll"].get("closed") and self.client.can_write(self.chat_key):
             menu.append((u"Vote", lambda self=self, m=m: self.vote_poll(m)))
-        menu.append((u"Back", self.back_to_chat))
+        menu.append((tr(u"Back"), self.back_to_chat))
         appuifw.app.menu = menu
         appuifw.app.exit_key_handler = self.back_to_chat
 
@@ -2227,7 +2249,7 @@ class App:
         b = btns[i]
         key = self.chat_key
         if b.get("kind") == "callback":
-            self.status(u"Sending...")
+            self.status(tr(u"Sending..."))
 
             def reload(self=self, key=key):
                 if self.screen == "chat" and self.chat_key == key:
@@ -2265,10 +2287,10 @@ class App:
         d = self.dialog_for(key)
         if d is not None and self.client.peer(key)["kind"] != "self":
             if d.get("muted"):
-                menu.append((u"Unmute", lambda self=self, k=key: self.mute(k, 0)))
+                menu.append((tr(u"Unmute"), lambda self=self, k=key: self.mute(k, 0)))
             else:
-                menu.append((u"Mute", lambda self=self, k=key: self.mute(k, 1)))
-        menu.append((u"Back", self.back_to_chat))
+                menu.append((tr(u"Mute"), lambda self=self, k=key: self.mute(k, 1)))
+        menu.append((tr(u"Back"), self.back_to_chat))
         appuifw.app.menu = menu
         appuifw.app.exit_key_handler = self.back_to_chat
 
@@ -2351,9 +2373,9 @@ class App:
         if not editing:
             self.client.set_typing(key)
             self.net.later(4, self.keep_typing)
-        menu = [(u"Send", self.send_now), (u"Cancel", self.cancel_compose)]
+        menu = [(tr(u"Send"), self.send_now), (tr(u"Cancel"), self.cancel_compose)]
         if self.clipboard:
-            menu.insert(0, (u"Paste", self.paste))
+            menu.insert(0, (tr(u"Paste"), self.paste))
         appuifw.app.menu = menu
         appuifw.app.exit_key_handler = self.cancel_compose
 
@@ -2399,7 +2421,7 @@ class App:
         if self.chat_key is not None:
             self.client.set_typing(self.chat_key, 1)
         if not text:
-            appuifw.note(u"Type a message first.", "info")
+            appuifw.note(tr(u"Type a message first."), "info")
             return
         key = self.chat_key
         reply_to = self.reply_to
@@ -2409,7 +2431,7 @@ class App:
             self.back_to_chat()
             if text == to_u(editing["text"]).strip():
                 return
-            self.status(u"Saving...")
+            self.status(tr(u"Saving..."))
             self.client.edit_text(key, editing["id"], text,
                                   lambda r, self=self: self.done_wait(), self.send_failed)
             return
@@ -2417,7 +2439,7 @@ class App:
             del self.drafts[key]
         self.back_to_chat()
         self.jump_latest()
-        self.status(u"Sending...")
+        self.status(tr(u"Sending..."))
         self.client.send_text(key, text, lambda m, self=self, key=key, text=text:
                               self.sent(key, m, text), self.send_failed, reply_to)
 
@@ -2447,7 +2469,7 @@ class App:
         if key is None or not self.client.can_write(key):
             return
         if self.upload is not None:
-            appuifw.note(u"An upload is already running.", "info")
+            appuifw.note(tr(u"An upload is already running."), "info")
             return
         self.note_mode = mode
         start = self.cfg.get("last_dir") or ""
@@ -2489,11 +2511,11 @@ class App:
             try:
                 size = int(os.path.getsize(path))
             except:
-                appuifw.note(u"Cannot read the file.", "error")
+                appuifw.note(tr(u"Cannot read the file."), "error")
                 continue
             name = fileinfo.base_name(path)
             if size <= 0:
-                appuifw.note(u"The file is empty.", "error")
+                appuifw.note(tr(u"The file is empty."), "error")
                 continue
             if size > 2000 * 1024 * 1024:
                 appuifw.note(u"Telegram accepts files up to 2000 MB.", "error")
@@ -2516,7 +2538,7 @@ class App:
         title = one_line(items[0][1], 30)
         if len(items) > 1:
             title = u"%d files" % len(items)
-        c = appuifw.popup_menu([u"Send", u"Add caption and send", u"Cancel"], title)
+        c = appuifw.popup_menu([tr(u"Send"), u"Add caption and send", tr(u"Cancel")], title)
         if c is None or c == 2:
             return
         caption = u""
@@ -2552,6 +2574,7 @@ class App:
 
     def start_upload(self, key, path, name, size, caption, note=None):
         self.upload = {"name": name, "size": size, "pct": -1, "key": key, "h": None}
+        self.keep_awake()
         self.upload_progress(0, size)
         reply_to = 0
         h = self.client.send_file(
@@ -2599,7 +2622,7 @@ class App:
         if q is not None and q["sent"] > 1:
             self.show_toast(u"Sent %d files" % q["sent"], u"")
         else:
-            self.show_toast(u"Sent", one_line(name, 40))
+            self.show_toast(tr(u"Sent"), one_line(name, 40))
         self.update_menu_for_upload()
 
     def upload_failed(self, e):
@@ -2626,7 +2649,7 @@ class App:
         self.upload = None
         self.queue = None
         self.done_wait()
-        self.show_toast(u"Upload cancelled", one_line(u["name"], 40))
+        self.show_toast(tr(u"Upload cancelled"), one_line(u["name"], 40))
         self.update_menu_for_upload()
 
 
@@ -2665,7 +2688,7 @@ class App:
         names = []
         me = "u%d" % (self.client.me or 0)
         keys.append(me)
-        names.append(u"Saved Messages")
+        names.append(tr(u"Saved Messages"))
         for r in self.dialogs:
             if r["key"] != me and self.client.can_write(r["key"]):
                 keys.append(r["key"])
@@ -2674,35 +2697,35 @@ class App:
         if i is None:
             return
         to = keys[i]
-        self.status(u"Forwarding...")
+        self.status(tr(u"Forwarding..."))
 
         def ok(res, self=self, to=to):
             self.done_wait()
-            self.show_toast(u"Forwarded", u"to " + to_u(self.client.peer_name(to)))
+            self.show_toast(tr(u"Forwarded"), u"to " + to_u(self.client.peer_name(to)))
         self.client.forward(self.chat_key, [m["id"]], to, ok, self.send_failed)
 
     def delete_message(self, m):
         key = self.chat_key
-        choices = [u"Delete for me"]
+        choices = [tr(u"Delete for me")]
         revokes = [0]
         name = self.client.short_name(key)
         if key[0] == "h":
-            choices = [u"Delete for everyone"]
+            choices = [tr(u"Delete for everyone")]
             revokes = [1]
         elif m["out"] or key[0] == "c":
             if key[0] == "u" and key != "u%d" % (self.client.me or 0):
                 choices.append(u"Delete for me and " + to_u(name))
                 revokes.append(1)
             elif key[0] == "c":
-                choices.append(u"Delete for everyone")
+                choices.append(tr(u"Delete for everyone"))
                 revokes.append(1)
         elif key[0] == "u" and key != "u%d" % (self.client.me or 0):
             choices.append(u"Delete for me and " + to_u(name))
             revokes.append(1)
-        i = appuifw.popup_menu(choices, u"Delete message?")
+        i = appuifw.popup_menu(choices, tr(u"Delete message?"))
         if i is None:
             return
-        self.status(u"Deleting...")
+        self.status(tr(u"Deleting..."))
         mid = m["id"]
 
         def ok(res, self=self, key=key, mid=mid):
@@ -3195,10 +3218,10 @@ class App:
         cs = self.client.cs
         st = cs["state"]
         if st == "incoming":
-            appuifw.app.menu = [(u"Accept", self.call_primary), (u"Decline", self.call_hangup)]
+            appuifw.app.menu = [(tr(u"Accept"), self.call_primary), (tr(u"Decline"), self.call_hangup)]
             appuifw.app.exit_key_handler = self.call_hangup
         elif st == "ended":
-            appuifw.app.menu = [(u"Close", self.close_call)]
+            appuifw.app.menu = [(tr(u"Close"), self.close_call)]
             appuifw.app.exit_key_handler = self.close_call
         else:
             m = []
@@ -3229,7 +3252,7 @@ class App:
                             m.append((u"Show my picture", self.call_toggle_self))
                     else:
                         m.append((u"Turn video on", self.call_toggle_video))
-            m.append((u"Hang up", self.call_hangup))
+            m.append((tr(u"Hang up"), self.call_hangup))
             appuifw.app.menu = m
             appuifw.app.exit_key_handler = self.call_exit_key
 
@@ -3482,9 +3505,9 @@ class App:
         return m
 
     def settings(self):
-        ap = u"Auto-download pictures: on"
+        ap = tr(u"Auto-download pictures: on")
         if not self.auto_photos():
-            ap = u"Auto-download pictures: off"
+            ap = tr(u"Auto-download pictures: off")
         default = "0"
         if tgcrypto.NATIVE:
             default = "1"
@@ -3492,11 +3515,14 @@ class App:
         if self.cfg.get("verify", default) == "1":
             fm = u"Fast mode: off (full check)"
         mb = [u"Mic boost in calls: off", u"Mic boost in calls: normal", u"Mic boost in calls: high"][self.mic_boost()]
-        nm = [u"Notifications: off", u"Notifications: banner",
-              u"Notifications: system popup"][self.notify_mode()]
-        items = [u"Access point", u"Telegram API key", u"Log out", u"Show data folder", ap, fm, mb,
-                 nm]
-        i = appuifw.popup_menu(items, u"Settings")
+        nm = [tr(u"Notifications: off"), tr(u"Notifications: banner"),
+              tr(u"Notifications: system popup")][self.notify_mode()]
+        ka = tr(u"Keep screen on while transferring: off")
+        if self.cfg.get("keep_awake", "0") == "1":
+            ka = tr(u"Keep screen on while transferring: on")
+        items = [tr(u"Access point"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
+                 nm, tr(u"Language"), ka]
+        i = appuifw.popup_menu(items, tr(u"Settings"))
         if i == 0:
             if self.setup_ap(1):
                 appuifw.note(u"Saved. Restart RetroTele to use the new access point.", "info")
@@ -3504,7 +3530,7 @@ class App:
             j = 0
             if apikey is not None:
                 j = appuifw.popup_menu([u"Enter my own key", u"Use the built-in key"],
-                                       u"Telegram API key")
+                                       tr(u"Telegram API key"))
             if j == 0 and self.ask_api():
                 appuifw.note(u"Saved. Restart RetroTele to use the new key.", "info")
             elif j == 1:
@@ -3513,8 +3539,8 @@ class App:
                 self.cfg.save()
                 appuifw.note(u"Restart RetroTele to use the built-in key.", "info")
         elif i == 2:
-            if self.client is not None and appuifw.query(u"Log out of Telegram?", "query"):
-                self.status(u"Logging out...")
+            if self.client is not None and appuifw.query(tr(u"Log out of Telegram?"), "query"):
+                self.status(tr(u"Logging out..."))
                 self.client.logout(lambda self=self: (self.done_wait(), self.logged_out()))
         elif i == 3:
             appuifw.note(u"Log: E:\\retrotele_log.txt, data: " + to_u(self.dir), "info")
@@ -3533,7 +3559,7 @@ class App:
             for sess in self.client.sessions.values():
                 sess.verify = v
         elif i == 6:
-            j = appuifw.popup_menu([u"Off", u"Normal (automatic level)", u"High (quiet microphone)"],
+            j = appuifw.popup_menu([tr(u"Off"), u"Normal (automatic level)", u"High (quiet microphone)"],
                                    u"Mic boost in calls")
             if j is not None and j >= 0:
                 self.cfg.set("mic_boost", str(j))
@@ -3545,8 +3571,8 @@ class App:
                     except:
                         pass
         elif i == 7:
-            j = appuifw.popup_menu([u"Off", u"In-app banner",
-                                    u"Popup for every message"], u"Notifications")
+            j = appuifw.popup_menu([tr(u"Off"), tr(u"In-app banner"),
+                                    tr(u"Popup for every message")], tr(u"Notifications"))
             if j is not None and j >= 0:
                 self.cfg.set("notify", str(j))
                 self.cfg.save()
@@ -3555,6 +3581,15 @@ class App:
                               u"in the background.",
                               u"A small note for every new message, in front or in the "
                               u"background."][j], "info")
+        elif i == 8:
+            self.pick_language()
+        elif i == 9:
+            if self.cfg.get("keep_awake", "0") == "1":
+                self.cfg.set("keep_awake", "0")
+            else:
+                self.cfg.set("keep_awake", "1")
+            self.cfg.save()
+            self.settings()
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")
@@ -3562,6 +3597,23 @@ class App:
                 self.cfg.set("auto_photos", "1")
             self.cfg.save()
             self.redraw()
+
+    def pick_language(self):
+        """Settings > Language: only languages whose letters the phone can draw."""
+        codes = lang.offered()
+        names = []
+        for c in codes:
+            names.append(lang.NAMES[c])
+        j = appuifw.popup_menu(names, tr(u"Language"))
+        if j is None or j < 0:
+            return
+        lang.load(codes[j])
+        self.cfg.set("lang", codes[j])
+        self.cfg.save()
+        if self.client is not None and self.client.me is not None:
+            self.show_chats()
+        else:
+            self.show_welcome()
 
     def call_test(self):
         self.screen = "calltest"
@@ -3574,7 +3626,7 @@ class App:
                             (u"Echo test via helper (unlocked phones)", v.helper_test),
                             (u"Echo test via VoIP (unlocked phones)", v.voip_test),
                             (u"Echo via call audio", v.echo_call_audio),
-                            (u"Back", self.close_call_test)]
+                            (tr(u"Back"), self.close_call_test)]
         appuifw.app.exit_key_handler = self.close_call_test
 
     def close_call_test(self):
@@ -3594,7 +3646,7 @@ class App:
     def exit(self):
         boot_log("exit requested")
         if self.upload is not None:
-            if not appuifw.query(u"Cancel the upload and exit?", "query"):
+            if not appuifw.query(tr(u"Cancel the upload and exit?"), "query"):
                 return
             self.cancel_upload()
         self.hash_job = None
@@ -3637,7 +3689,7 @@ class App:
         self.set_screen("large")
         self.view = tgui.WelcomeView(self, [u"Starting..."])
         self.view.show()
-        appuifw.app.menu = [(u"Exit", self.exit)]
+        appuifw.app.menu = [(tr(u"Exit"), self.exit)]
         self.net.later(0.3, self.start)
         self.lock.wait()
         self.net.cancel_all()
