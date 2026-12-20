@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.24.2"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.24.3"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -2370,6 +2370,11 @@ class App:
         else:
             self.editor.set(self.drafts.get(key, u""))
         appuifw.app.body = self.editor
+        try:
+            import tgedit  # native: gives the Text the pencil-key edit menu (Python for S60 gives it none)
+            self.log("edit menu %d" % tgedit.enable())
+        except:
+            pass
         if not editing:
             self.client.set_typing(key)
             self.net.later(4, self.keep_typing)
@@ -2404,9 +2409,15 @@ class App:
         self.editor.set(cur + self.clipboard)
 
     def typing_language(self):
-        """The message box has no pencil-key menu (Python for S60 gives it no edit menu),
-        but the system text dialog does. The writing language is a phone-wide setting,
-        so a language picked there also applies to the message box afterwards."""
+        """Opens the pencil-key edit menu of the message box (tgedit.pyd). Without it the
+        system text dialog, which has that menu; the writing language is a phone-wide
+        setting, so a language picked there also applies to the message box afterwards."""
+        try:
+            import tgedit
+            if tgedit.show() > 0:
+                return
+        except:
+            pass
         try:
             appuifw.query(tr(u"Press the pencil key, choose Input language, then OK"), "text", u"")
         except:

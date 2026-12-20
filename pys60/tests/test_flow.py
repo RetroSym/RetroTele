@@ -370,6 +370,18 @@ press("up"); press("up")
 assert app.view.selected()["id"] == 9
 
 app.compose()
+import tgedit, appuifw
+assert tgedit._state["enable"] == 1
+_q = []
+_oq = appuifw.query
+appuifw.query = lambda *a: _q.append(a)
+app.typing_language()                      # native edit menu shown: no text dialog
+assert tgedit._state["show"] == 1 and not _q
+tgedit._state["shown"] = 0
+app.typing_language()                      # not shown: falls back to the system text dialog
+assert tgedit._state["show"] == 2 and len(_q) == 1
+tgedit._state["shown"] = 1
+appuifw.query = _oq
 app.editor.set(u"Hello\u2029world")
 app.send_now()
 app.net.run()

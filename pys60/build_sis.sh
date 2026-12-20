@@ -55,6 +55,13 @@ if [ -f native/tgcall.pyd ]; then
   EXTRAS="--extrasdir=extras"
   echo "including native/tgcall.pyd (call test)"
 fi
+# tgedit.pyd: the pencil-key edit menu (Input language etc.) in the message box; optional
+if [ -f native/tgedit.pyd ]; then
+  mkdir -p build/app/extras/sys/bin
+  cp native/tgedit.pyd build/app/extras/sys/bin/
+  EXTRAS="--extrasdir=extras"
+  echo "including native/tgedit.pyd (edit menu)"
+fi
 # the call audio helper: runs the call itself (Opus, VoIP audio, relay protocol)
 if [ -f native/tgcallaudio.exe ]; then
   mkdir -p build/app/extras/sys/bin
