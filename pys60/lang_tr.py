@@ -156,4 +156,6 @@ T = {
     u"Picture saved": u"Resim kaydedildi",
     u"Audio saved": u"Ses kaydedildi",
     u"Waiting for network...": u"A\u011f bekleniyor...",
+    u"Typing language": u"Yaz\u0131 dili",
+    u"Press the pencil key, choose Input language, then OK": u"Kalem tu\u015funa bas\u0131n, Yaz\u0131 dili se\u00e7in, sonra OK",
 }

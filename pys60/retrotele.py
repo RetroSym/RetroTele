@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.24.1"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.24.2"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -2373,7 +2373,8 @@ class App:
         if not editing:
             self.client.set_typing(key)
             self.net.later(4, self.keep_typing)
-        menu = [(tr(u"Send"), self.send_now), (tr(u"Cancel"), self.cancel_compose)]
+        menu = [(tr(u"Send"), self.send_now), (tr(u"Typing language"), self.typing_language),
+                (tr(u"Cancel"), self.cancel_compose)]
         if self.clipboard:
             menu.insert(0, (tr(u"Paste"), self.paste))
         appuifw.app.menu = menu
@@ -2401,6 +2402,15 @@ class App:
         except:
             cur = u""
         self.editor.set(cur + self.clipboard)
+
+    def typing_language(self):
+        """The message box has no pencil-key menu (Python for S60 gives it no edit menu),
+        but the system text dialog does. The writing language is a phone-wide setting,
+        so a language picked there also applies to the message box afterwards."""
+        try:
+            appuifw.query(tr(u"Press the pencil key, choose Input language, then OK"), "text", u"")
+        except:
+            pass
 
     def cancel_compose(self):
         if self.chat_key is not None:
