@@ -25,7 +25,11 @@ def popup_menu(items, title=None):
     return None
 appuifw.popup_menu = popup_menu
 sel = []
-appuifw.selection_list = lambda items, search_field=0: (sel and sel.pop(0)) or None
+def selection_list(items, search_field=0):
+    if sel:
+        return sel.pop(0)
+    return None
+appuifw.selection_list = selection_list
 class Listbox:
     def __init__(self, rows, cb):
         self.rows = rows; self.cb = cb; self.cur = 0
@@ -34,6 +38,12 @@ class Listbox:
     def current(self):
         return self.cur
 appuifw.Listbox = Listbox
+class Canvas:
+    def __init__(self, redraw_callback=None, event_callback=None):
+        self.size = (240, 292); self.keys = {}
+    def bind(self, code, cb): self.keys[code] = cb
+    def blit(self, img, **k): pass
+appuifw.Canvas = Canvas
 
 import tgclient, retrotele, tgui
 
@@ -226,6 +236,58 @@ assert sorted(os.listdir(md)) == ["Pictures"] and os.listdir(md + "Pictures") ==
 app.clear_cache()
 assert notes[-1] == u"The cache is empty."
 print "link + cache OK"
+
+# ================================================================ 3. stickers
+replies["messages.getAllStickers"] = {"_": "messages.allStickers", "hash": 0, "sets": [
+    {"_": "stickerSet", "id": 100, "access_hash": 8, "title": "Cats", "short_name": "cats",
+     "count": 2, "hash": 0},
+    {"_": "stickerSet", "id": 101, "access_hash": 9, "title": "Old", "short_name": "o",
+     "count": 1, "hash": 0, "archived": 1}]}
+replies["messages.getStickerSet"] = {"_": "messages.stickerSet", "packs": [], "keywords": [],
+    "set": {}, "documents": [
+    {"_": "document", "id": 501, "access_hash": 5, "file_reference": "fr", "date": 0,
+     "mime_type": "image/webp", "size": 1, "dc_id": 2, "attributes": [
+        {"_": "documentAttributeSticker", "alt": "\xf0\x9f\x98\xba",
+         "stickerset": {"_": "inputStickerSetID", "id": 100, "access_hash": 8}}]},
+    {"_": "document", "id": 502, "access_hash": 6, "file_reference": "fr2", "date": 0,
+     "mime_type": "application/x-tgsticker", "size": 1, "dc_id": 2, "attributes": []}]}
+replies["messages.sendMedia"] = {"_": "updates", "users": [], "chats": [], "date": 0, "seq": 0,
+                                 "updates": []}
+app = StubApp()
+app.sticker_sets = None
+app.chat_key = "u42"; app.screen = "chat"
+app.set_screen = lambda mode: None
+later = []
+app.net.later = lambda secs, fn: later.append(fn)
+sel[:] = [0]
+app.pick_sticker_pack()
+assert len(app.sticker_sets) == 1 and app.sticker_sets[0]["title"] == "Cats"
+gs = calls[-1]
+assert gs["_"] == "messages.getStickerSet" and gs["stickerset"]["id"] == 100, gs
+later.pop(0)()
+assert app.screen == "stickers" and isinstance(app.view, tgui.StickerView)
+v = app.view
+assert v.emojis == ["\xf0\x9f\x98\xba", ""] and v.slots == 2
+v.key("right"); v.key("right")
+assert v.i == 1
+assert v.label() == u"Sticker 2 / 2"
+import graphics
+del graphics.drawn[:]
+v.draw()
+drawn = u" | ".join([t[2] for t in graphics.drawn])
+assert drawn.find(u"Cats") >= 0 and drawn.find(u"Sticker 2 / 2") >= 0, drawn
+app.back_to_chat = lambda: app.shown.append("back")
+app.jump_latest = lambda: None
+v.choose()
+sm = calls[-1]
+assert sm["_"] == "messages.sendMedia" and sm["media"]["id"]["id"] == 502, sm
+assert sm["media"]["id"]["file_reference"] == "fr2" and sm["peer"]["_"] == "inputPeerUser"
+assert app.shown[-1] == "back"
+# packs are fetched once per run
+n = len(calls); app.screen = "chat"; sel[:] = []
+app.pick_sticker_pack()
+assert len(calls) == n
+print "stickers OK"
 
 # ================================================================ every call serializes
 import tl

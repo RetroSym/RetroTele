@@ -168,4 +168,7 @@ T = {
     u"The cache is empty.": u"Le cache est vide.",
     u"Delete cached pictures and audio (%s)? Saved files stay.": u"Supprimer les images et sons en cache (%s) ? Les fichiers enregistr\u00e9s restent.",
     u"Cache cleared: %s freed.": u"Cache vid\u00e9 : %s lib\u00e9r\u00e9s.",
+    u"Send sticker": u"Envoyer un autocollant",
+    u"Loading stickers...": u"Chargement des autocollants...",
+    u"No sticker packs installed. Add some in another Telegram app.": u"Aucun pack d'autocollants. Ajoutez-en dans une autre app Telegram.",
 }

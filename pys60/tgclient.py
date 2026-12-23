@@ -1738,6 +1738,50 @@ class Client:
         self.send_discard(cs, "phoneCallDiscardReasonDisconnect", 0)
         self.call_state(cs, "ended", "Call failed: " + why)
 
+    def get_sticker_sets(self, on_ok, on_err):
+        """Installed sticker packs: on_ok([{"id", "hash", "title", "count"}])."""
+        def ok(res, on_ok=on_ok):
+            out = []
+            for st in res.get("sets", []):
+                if st.get("archived") or st.get("masks") or st.get("emojis"):
+                    continue
+                out.append({"id": st["id"], "hash": st["access_hash"],
+                            "title": st.get("title") or "?", "count": st.get("count", 0)})
+            on_ok(out)
+        self.call({"_": "messages.getAllStickers", "hash": 0}, ok, on_err)
+
+    def get_sticker_set(self, pack, on_ok, on_err):
+        """Stickers of one pack: on_ok([{"doc": inputDocument, "emoji": alt}])."""
+        def ok(res, on_ok=on_ok):
+            out = []
+            for d in res.get("documents", []):
+                if d.get("_") != "document":
+                    continue
+                alt = ""
+                for a in d.get("attributes", []):
+                    if a.get("_") == "documentAttributeSticker":
+                        alt = a.get("alt") or ""
+                out.append({"doc": {"_": "inputDocument", "id": d["id"],
+                                    "access_hash": d["access_hash"],
+                                    "file_reference": d.get("file_reference") or ""},
+                            "emoji": alt})
+            on_ok(out)
+        self.call({"_": "messages.getStickerSet", "hash": 0,
+                   "stickerset": {"_": "inputStickerSetID", "id": pack["id"],
+                                  "access_hash": pack["hash"]}}, ok, on_err)
+
+    def send_sticker(self, key, sticker, reply_to, on_ok, on_err):
+        def ok(res, self=self, on_ok=on_ok):
+            self.handle_updates(res)
+            on_ok(res)
+        f = {"_": "messages.sendMedia", "peer": self.input_peer(key), "message": "",
+             "media": {"_": "inputMediaDocument", "id": sticker["doc"]},
+             "random_id": tgcrypto.random_long()}
+        r = self.reply_obj(key, reply_to)
+        if r is not None:
+            f["reply_to"] = r
+        self.call(f, ok, on_err)
+
     def message_link(self, key, mid, on_ok, on_err):
         """on_ok(link): t.me link of message mid in channel / supergroup key."""
         def ok(res, on_ok=on_ok):

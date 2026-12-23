@@ -437,6 +437,7 @@ class App:
         self.poll_msg = None       # message whose poll the "poll" screen shows
         self.topic = None          # forum topic open in the chat view (row of get_topics)
         self.topic_rows = []
+        self.sticker_sets = None   # installed sticker packs, loaded once per run
         self.avatars = tgui.Avatars(self, self.dir + "avatar.jpg")
         mdir = self.dir + "media\\"
         try:
@@ -1513,6 +1514,7 @@ class App:
             m.append((tr(u"Attach file"), self.attach_file))
             m.append((tr(u"Send voice note"), lambda self=self: self.attach_file("voice")))
             m.append((tr(u"Send video note"), lambda self=self: self.attach_file("video")))
+            m.append((tr(u"Send sticker"), self.pick_sticker_pack))
         m = m + [(tr(u"Load older messages"), self.load_older),
                  (tr(u"Jump to latest"), self.jump_latest),
                  (tr(u"View profile"), self.view_profile),
@@ -1879,6 +1881,55 @@ class App:
             self.log("react: " + err_text())
             self.back_to_chat()
             self.show_toast(tr(u"React"), u"Could not open the reaction bar")
+
+    def pick_sticker_pack(self):
+        """Your installed sticker packs, then one pack as a strip to send from."""
+        if self.sticker_sets is not None:
+            self.got_sticker_sets(self.sticker_sets)
+            return
+        self.status(tr(u"Loading stickers..."))
+        self.client.get_sticker_sets(self.got_sticker_sets, self.load_failed)
+
+    def got_sticker_sets(self, sets):
+        self.done_wait()
+        self.sticker_sets = sets
+        if self.screen != "chat":
+            return
+        if not sets:
+            appuifw.note(tr(u"No sticker packs installed. Add some in another Telegram app."), "info")
+            return
+        names = []
+        for st in sets:
+            names.append(one_line(to_u(st["title"]), 30) + u" (%d)" % st["count"])
+        i = appuifw.selection_list(names, 1)
+        if i is None:
+            return
+        pack = sets[i]
+        self.status(tr(u"Loading stickers..."))
+        self.client.get_sticker_set(pack, lambda stickers, self=self, pack=pack:
+                                    self.net.later(0.25, lambda self=self, p=pack, s=stickers:
+                                                   self.show_stickers(p, s)),
+                                    self.load_failed)
+
+    def show_stickers(self, pack, stickers):
+        self.done_wait()
+        if self.screen != "chat" or not stickers:
+            return
+        self.screen = "stickers"
+        self.set_screen("large")
+        v = tgui.StickerView(self, self.chat_key, pack, stickers)
+        self.view = v
+        v.show()
+        appuifw.app.menu = [(tr(u"Send sticker"), v.choose), (tr(u"Back"), self.close_react)]
+        appuifw.app.exit_key_handler = self.close_react
+
+    def send_sticker(self, sticker):
+        key = self.chat_key
+        self.back_to_chat()
+        self.jump_latest()
+        self.status(tr(u"Sending..."))
+        self.client.send_sticker(key, sticker, 0, lambda res, self=self: self.done_wait(),
+                                 self.send_failed)
 
     def close_react(self):
         self.log("react: closed without sending")

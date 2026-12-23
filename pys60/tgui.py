@@ -1551,7 +1551,7 @@ class ReactView(CanvasView):
 
     def paint(self, g, w, h):
         g.clear(WHITE)
-        self.header(g, w, tr(u"React"), self.app.client.peer_name(self.key_))
+        self.header(g, w, self.title(), self.app.client.peer_name(self.key_))
         y = self.HEADER_H + 20
         g.text((12, y), u"Left / right to scroll, Select to send", fill=GREY,
                font=font("small"))
@@ -1582,15 +1582,48 @@ class ReactView(CanvasView):
                     g.line((x + 26, top + 26, x + 14, top + 38), outline=0x6B7680)
             i = i + 1
         ly = top + 98
-        if self.i >= len(self.emojis):
-            label = u"No reaction (remove mine)"
-        else:
-            label = u"Reaction %d of %d" % (self.i + 1, len(self.emojis))
-            n = self.count(self.emojis[self.i])
-            if n:
-                label = label + u", used %d times" % n
-        g.text((12, ly), label, fill=TEXT, font=font("text"))
+        g.text((12, ly), self.label(), fill=TEXT, font=font("text"))
         self.toast(g, w, h)
+
+    def title(self):
+        return tr(u"React")
+
+    def label(self):
+        if self.i >= len(self.emojis):
+            return u"No reaction (remove mine)"
+        label = u"Reaction %d of %d" % (self.i + 1, len(self.emojis))
+        n = self.count(self.emojis[self.i])
+        if n:
+            label = label + u", used %d times" % n
+        return label
+
+
+class StickerView(ReactView):
+    """One sticker pack as a strip. Stickers are WebP / Lottie / WebM, which this
+    phone cannot decode, so each one is shown as the emoji it stands for."""
+
+    def __init__(self, app, key, pack, stickers):
+        CanvasView.__init__(self, app)
+        self.key_ = key
+        self.msg = {}
+        self.pack = pack
+        self.stickers = stickers
+        self.emojis = []
+        for st in stickers:
+            self.emojis.append(st["emoji"])
+        self.slots = len(self.emojis)
+        self.i = 0
+        self.scroll = 0
+
+    def choose(self):
+        if 0 <= self.i < len(self.stickers):
+            self.app.send_sticker(self.stickers[self.i])
+
+    def title(self):
+        return to_u(self.pack["title"])
+
+    def label(self):
+        return tr(u"Sticker") + u" %d / %d" % (self.i + 1, len(self.stickers))
 
 
 # ---------------------------------------------------------------- photos

@@ -168,4 +168,7 @@ T = {
     u"The cache is empty.": u"\u00d6nbellek bo\u015f.",
     u"Delete cached pictures and audio (%s)? Saved files stay.": u"\u00d6nbellekteki resim ve sesler silinsin mi (%s)? Kaydedilen dosyalar kal\u0131r.",
     u"Cache cleared: %s freed.": u"\u00d6nbellek temizlendi: %s bo\u015fald\u0131.",
+    u"Send sticker": u"\u00c7\u0131kartma g\u00f6nder",
+    u"Loading stickers...": u"\u00c7\u0131kartmalar y\u00fckleniyor...",
+    u"No sticker packs installed. Add some in another Telegram app.": u"Y\u00fckl\u00fc \u00e7\u0131kartma paketi yok. Ba\u015fka bir Telegram uygulamas\u0131ndan ekleyin.",
 }
