@@ -388,3 +388,13 @@ Skips the SHA-256 check of received data: 2-3x faster loading.	Пропуска�
 Mic boost in calls	Усиление микрофона в звонках	Підсилення мікрофона в дзвінках	Mikrofonverstärkung bei Anrufen	Ganancia del micrófono en llamadas	Amplification du micro en appel	Ganho do microfone em chamadas	Aramalarda mikrofon güçlendirme
 ACCOUNT	АККАУНТ	АКАУНТ	KONTO	CUENTA	COMPTE	CONTA	HESAP
 Cached pictures and audio; saved files stay	Кэш картинок и аудио; сохранённые файлы останутся	Кеш зображень і аудіо; збережені файли залишаться	Zwischengespeicherte Bilder und Audio; gespeicherte Dateien bleiben	Imágenes y audio en caché; los archivos guardados se quedan	Images et audio en cache ; les fichiers enregistrés restent	Imagens e áudio em cache; ficheiros guardados ficam	Önbellekteki resim ve ses; kayıtlı dosyalar kalır
+Auto-answer calls	Автоответ	Автовідповідь	Auto-Annahme	Respuesta auto	Réponse auto	Atender auto	Otomatik yanıt
+Auto-answer	Автоответ	Автовідповідь	Auto-Annahme	Resp. auto	Rép. auto	Atender auto	Oto. yanıt
+Auto-answering in %d s	Автоответ через %d с	Автовідповідь за %d с	Annahme in %d s	Respuesta en %d s	Réponse dans %d s	Atender em %d s	%d sn sonra yanıt
+Auto-answered	Принят автоматически	Прийнято автоматично	Automatisch angenommen	Respondida auto	Répondu auto	Atendida auto	Otomatik yanıtlandı
+Chosen contacts	Выбранные контакты	Вибрані контакти	Gewählte Kontakte	Contactos elegidos	Contacts choisis	Contatos escolhidos	Seçili kişiler
+Choose contacts	Выбрать контакты	Вибрати контакти	Kontakte wählen	Elegir contactos	Choisir contacts	Escolher contatos	Kişi seç
+Add contacts	Добавить	Додати	Hinzufügen	Añadir	Ajouter	Adicionar	Ekle
+Remove contacts	Убрать	Прибрати	Entfernen	Quitar	Retirer	Remover	Çıkar
+No contacts	Нет контактов	Немає контактів	Keine Kontakte	Sin contactos	Aucun contact	Sem contatos	Kişi yok
+Delay	Задержка	Затримка	Verzögerung	Retraso	Délai	Atraso	Gecikme
