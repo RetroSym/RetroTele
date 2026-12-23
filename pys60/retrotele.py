@@ -1344,20 +1344,35 @@ class App:
                                                                    self.open_chat(key)),
                                      self.load_failed)
 
+    MARK_GAP = 0.4        # seconds between readHistory calls (no flood wait on a big folder)
+
     def mark_tab_read(self):
-        rows = self.list_view.rows()
-        n = 0
-        for r in rows:
+        """Options > Mark all read: every unread chat of the open tab (or Archived)."""
+        todo = []
+        for r in self.list_view.rows():
             if r.get("unread") and not r.get("contact_row") and not r.get("archived_row"):
-                self.client.mark_read(r["key"], r.get("top", 0))
-                d = self.dialog_for(r["key"])
-                if d is not None:
-                    d["unread"] = 0
-                    d["mark"] = 0
-                n = n + 1
+                todo.append((r["key"], r.get("top", 0)))
+        if not todo:
+            self.show_toast(tr(u"Mark all read"), tr(u"All caught up!"))
+            return
+        if not appuifw.query(tr(u"Mark %d chats as read?") % len(todo), "query"):
+            return
+        for key, top in todo:
+            d = self.dialog_for(key)
+            if d is not None:
+                d["unread"] = 0
+                d["mark"] = 0
         self.dialogs_changed()
         self.redraw()
-        self.show_toast(tr(u"Done"), tr(u"%d chats marked as read") % n)
+        self.mark_next(todo, len(todo))
+
+    def mark_next(self, todo, n):
+        if not todo:
+            self.show_toast(tr(u"Done"), tr(u"%d chats marked as read") % n)
+            return
+        key, top = todo[0]
+        self.client.mark_read(key, top)
+        self.net.later(self.MARK_GAP, lambda self=self, rest=todo[1:], n=n: self.mark_next(rest, n))
 
     def call_peer(self, key):
         p = self.client.peer(key)

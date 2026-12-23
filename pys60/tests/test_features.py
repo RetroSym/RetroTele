@@ -477,6 +477,35 @@ drawn = u" | ".join([x[2] for x in graphics.drawn])
 assert drawn.find(u"rules: be nice") >= 0 and drawn.find(u"Pinned") >= 0, repr(drawn)
 print "pinned OK"
 
+# ================================================================ 8. mark all read (confirm, one call at a time)
+replies["messages.readHistory"] = {"_": "messages.affectedMessages", "pts": 0, "pts_count": 0}
+replies["channels.readHistory"] = {"_": "boolTrue"}
+app = StubApp()
+app.save_cache_soon = lambda: None
+app.redraw = lambda: None
+app.dialogs = [{"key": "u42", "unread": 2, "top": 9, "mark": 0},
+               {"key": "h50", "unread": 0, "top": 4, "mark": 0},
+               {"key": "h60", "unread": 5, "top": 70, "mark": 1}]
+app.list_view.rows = lambda: app.dialogs + [{"key": "archived", "archived_row": 1, "unread": 3}]
+later = []
+app.net.later = lambda secs, fn: later.append((secs, fn))
+n = len(calls)
+answers[:] = [0]                       # "No": nothing happens
+app.mark_tab_read()
+assert len(calls) == n and app.dialogs[0]["unread"] == 2 and not later
+answers[:] = [1]
+app.mark_tab_read()
+assert app.dialogs[0]["unread"] == 0 and app.dialogs[2]["unread"] == 0 and app.dialogs[2]["mark"] == 0
+assert len(calls) == n + 1 and calls[-1]["_"] == "messages.readHistory" and calls[-1]["max_id"] == 9
+assert len(later) == 1 and later[0][0] >= 0.3          # the next one waits
+later.pop(0)[1]()
+assert calls[-1]["_"] == "channels.readHistory" and calls[-1]["max_id"] == 70, calls[-1]
+later.pop(0)[1]()
+assert not later and app.shown[-1] == ("toast", u"Done", u"2 chats marked as read"), app.shown
+app.mark_tab_read()                    # nothing unread: no question, a toast
+assert app.shown[-1] == ("toast", u"Mark all read", u"All caught up!")
+print "mark all read OK"
+
 # ================================================================ every call serializes
 import tl
 W = tl.Writer(tl.Schema(os.path.join(HERE, "..", "schema.txt")))

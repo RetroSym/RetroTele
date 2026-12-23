@@ -308,4 +308,5 @@ T = {
     u"Telegram sent a reply RetroTele could not read. Try again.": u"Telegram hat eine Antwort gesendet, die RetroTele nicht lesen konnte. Bitte erneut versuchen.",
     u"Pinned message": u"Angeheftete Nachricht",
     u"Pinned": u"Angeheftet",
+    u"Mark %d chats as read?": u"%d Chats als gelesen markieren?",
 }
