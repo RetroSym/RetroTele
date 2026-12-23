@@ -189,6 +189,14 @@ ERRORS = {
     "USERNAME_NOT_OCCUPIED": u"No one has this username.",
     "USERNAME_INVALID": u"That username is not valid.",
     "BAD_REPLY": u"Telegram sent a reply RetroTele could not read. Try again.",
+    "CLOSED": u"The connection was lost. Try again.",
+    "CHANNEL_PRIVATE": u"This chat is private, or you were removed from it.",
+    "CHAT_ADMIN_REQUIRED": u"Only admins can do that here.",
+    "MESSAGE_NOT_MODIFIED": u"The message did not change.",
+    "MESSAGE_ID_INVALID": u"That message is not available any more.",
+    "USER_IS_BLOCKED": u"You cannot write to this person.",
+    "USER_PRIVACY_RESTRICTED": u"This person's privacy settings do not allow that.",
+    "TOPIC_CLOSED": u"This topic is closed.",
 }
 
 
@@ -205,6 +213,8 @@ def err_msg(e):
             return tr(u"Telegram lost part of the file. Try again.")
         if m == "cannot read file":
             return tr(u"Cannot read the file.")
+        if m[:13] == "cannot write " or m[:12] == "cannot save ":
+            return tr(u"Cannot save the file. Is the memory full?")
         return to_u("%s (%d)" % (m, e.code))
     return to_u(str(e))
 
@@ -1309,7 +1319,7 @@ class App:
         self.load_dialogs()
 
     def search(self):
-        q = appuifw.query(u"Search chats and contacts", "text")
+        q = appuifw.query(tr(u"Search chats and contacts"), "text")
         if not q:
             return
         q = to_u(q).lower()
@@ -1334,7 +1344,7 @@ class App:
             self.open_chat(found[i])
 
     def new_chat(self):
-        name = appuifw.query(u"Username (without @)", "text")
+        name = appuifw.query(tr(u"Username (without @)"), "text")
         if name:
             self.lookup(to_b(name).strip())
 
@@ -2037,7 +2047,7 @@ class App:
             self.log("react: sent, bubble now has %d reactions" %
                      len(m.get("reactions") or []))
             self.back_to_chat()
-        self.status(u"Reacting...")
+        self.status(tr(u"Reacting..."))
         self.client.send_reaction(key, mid, emoji, ok, self.send_failed)
 
     def typing_changed(self, key):
@@ -2128,7 +2138,7 @@ class App:
         """Save a video, document or voice note to Pictures/Videos/Sounds/Files."""
         info = m.get("file")
         if not info:
-            appuifw.note(u"This message has no file to save.", "info")
+            appuifw.note(tr(u"This message has no file to save."), "info")
             return
         name = to_u(info.get("name") or "")
         kind = "file"
@@ -2141,15 +2151,15 @@ class App:
         fallback = "file_" + str(info.get("id")) + "." + (info.get("ext") or "bin")
         path, saved = self.save_path(info, kind, fallback)
         if saved:
-            appuifw.note(u"Already saved:\n" + to_u(path), "info")
+            appuifw.note(tr(u"Already saved:") + u"\n" + to_u(path), "info")
             return
-        self.download_to(info, path, u"Saved")
+        self.download_to(info, path, tr(u"Saved"))
 
     def save_photo(self, m):
         """Save the original-size photo, not the small preview the chat shows."""
         info = m.get("photo_file")
         if not info:
-            appuifw.note(u"This message has no picture to save.", "info")
+            appuifw.note(tr(u"This message has no picture to save."), "info")
             return
         if (info.get("name") or "") == "photo.jpg":
             # Telegram's generic photo name: number them so two do not collide
@@ -2158,7 +2168,7 @@ class App:
         path, saved = self.save_path(info, "image",
                                      "photo_" + str(info.get("id")) + ".jpg")
         if saved:
-            appuifw.note(u"Already saved:\n" + to_u(path), "info")
+            appuifw.note(tr(u"Already saved:") + u"\n" + to_u(path), "info")
             return
         self.download_to(info, path, tr(u"Picture saved"))
 
@@ -2166,12 +2176,12 @@ class App:
         """Save a music file to Media/Sounds with its own name."""
         info = m.get("audio")
         if not info:
-            appuifw.note(u"This message has no audio to save.", "info")
+            appuifw.note(tr(u"This message has no audio to save."), "info")
             return
         fallback = to_u(info.get("title") or "audio") + u"." + (info.get("ext") or "mp3")
         path, saved = self.save_path(info, "audio", fallback)
         if saved:
-            appuifw.note(u"Already saved:\n" + to_u(path), "info")
+            appuifw.note(tr(u"Already saved:") + u"\n" + to_u(path), "info")
             return
         self.download_to(info, path, tr(u"Audio saved"))
 
@@ -2180,13 +2190,13 @@ class App:
         its video or music player, PDF reader or zip manager."""
         info = m.get("file") or m.get("audio")
         if not info:
-            appuifw.note(u"This message has nothing to open.", "info")
+            appuifw.note(tr(u"This message has nothing to open."), "info")
             return
         path = self.media_path(info)
         if os.path.exists(path):
             self.open_in_phone(path)
             return
-        self.download_to(info, path, u"Saved", self.open_in_phone)
+        self.download_to(info, path, tr(u"Saved"), self.open_in_phone)
 
     def open_in_phone(self, path):
         """Hand a saved file to the app the phone has registered for it."""
@@ -2209,8 +2219,8 @@ class App:
         if not hasattr(self, "downloads"):
             self.downloads = {}
         if self.downloads.has_key(info["id"]):
-            appuifw.note(u"Still downloading. It finishes in the background; select the "
-                         u"message again after that.", "info")
+            appuifw.note(tr(u"Still downloading. It finishes in the background; select the "
+                            u"message again after that."), "info")
             return
         size = max(info.get("size", 0), 1)
         if not tgcrypto.NATIVE and size > 524288:
@@ -2426,7 +2436,7 @@ class App:
     def poll_text(self, m):
         p = m["poll"]
         total = p.get("total", 0)
-        lines = [to_u(p.get("question") or u"Poll")]
+        lines = [to_u(p.get("question") or tr(u"Poll"))]
         if total:
             lines.append(u"%d votes" % total)
         lines.append(u"")
@@ -2440,16 +2450,16 @@ class App:
             lines.append(t)
         notes = []
         if p.get("multiple"):
-            notes.append(u"multiple choice")
+            notes.append(tr(u"multiple choice"))
         if p.get("quiz"):
-            notes.append(u"quiz")
+            notes.append(tr(u"quiz"))
         if p.get("closed"):
             notes.append(u"closed")
         if notes:
             lines.append(u"")
             lines.append(u", ".join(notes))
         if p.get("chosen"):
-            lines.append(u"* is your vote")
+            lines.append(tr(u"* is your vote"))
         return u"\n".join(lines)
 
     def show_poll(self, m):
@@ -2461,10 +2471,10 @@ class App:
         t = appuifw.Text()
         t.set(self.poll_text(m))
         appuifw.app.body = t
-        appuifw.app.title = u"Poll"
+        appuifw.app.title = tr(u"Poll")
         menu = []
         if not m["poll"].get("closed") and self.client.can_write(self.chat_key):
-            menu.append((u"Vote", lambda self=self, m=m: self.vote_poll(m)))
+            menu.append((tr(u"Vote"), lambda self=self, m=m: self.vote_poll(m)))
         menu.append((tr(u"Back"), self.back_to_chat))
         appuifw.app.menu = menu
         appuifw.app.exit_key_handler = self.back_to_chat
@@ -2494,7 +2504,7 @@ class App:
                 chosen.append(opt)
         else:
             chosen.append(opt)
-        self.status(u"Voting...")
+        self.status(tr(u"Voting..."))
 
         def ok(res, self=self, m=m, chosen=chosen):
             self.done_wait()
@@ -2577,7 +2587,7 @@ class App:
         v = tgui.ProfileView(self, key)
         self.view = v
         v.show()
-        menu = [(u"Send message", self.back_to_chat)]
+        menu = [(tr(u"Send message"), self.back_to_chat)]
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
             menu.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
         if key[0] == "u" and self.client.peer(key).get("phone"):
@@ -3090,7 +3100,7 @@ class App:
     def telegram_call(self, key):
         """Start an outgoing Telegram call (signalling only for now)."""
         if self.client.call_busy():
-            appuifw.note(u"You are already in a call.", "info")
+            appuifw.note(tr(u"You are already in a call."), "info")
             return
         self.client.start_call(key)
 
@@ -3555,31 +3565,31 @@ class App:
             m = []
             if st == "connected" and self.call_audio is not None:
                 if self.call_muted():
-                    m.append((u"Unmute microphone", self.call_toggle_mute))
+                    m.append((tr(u"Unmute microphone"), self.call_toggle_mute))
                 else:
-                    m.append((u"Mute microphone", self.call_toggle_mute))
+                    m.append((tr(u"Mute microphone"), self.call_toggle_mute))
                 if self.call_bt() and self.bt_experimental():
                     # experimental: a Bluetooth headset is connected
                     m.append((tr(u"Sound") + u": " + self.call_route_name(), (
-                        (u"Bluetooth headset", lambda self=self: self.call_pick_route(2)),
+                        (tr(u"Bluetooth headset"), lambda self=self: self.call_pick_route(2)),
                         (tr(u"Speaker"), lambda self=self: self.call_pick_route(1)),
-                        (u"Phone earpiece", lambda self=self: self.call_pick_route(0)))))
+                        (tr(u"Phone earpiece"), lambda self=self: self.call_pick_route(0)))))
                 else:
                     m.append((tr(u"Sound") + u": " + self.call_route_name(), (
                         (tr(u"Speaker"), lambda self=self: self.call_pick_route(1)),
-                        (u"Phone earpiece", lambda self=self: self.call_pick_route(0)))))
+                        (tr(u"Phone earpiece"), lambda self=self: self.call_pick_route(0)))))
                 if self.call_bt() and self.bt_experimental():
                     m.append((u"Bluetooth test", self.call_bt_test))
                 if self.call_video_ok():
                     if self.call_video_on():
-                        m.append((u"Turn video off", self.call_toggle_video))
-                        m.append((u"Switch camera", self.call_switch_camera))
+                        m.append((tr(u"Turn video off"), self.call_toggle_video))
+                        m.append((tr(u"Switch camera"), self.call_switch_camera))
                         if self.call_self_shown():
-                            m.append((u"Hide my picture", self.call_toggle_self))
+                            m.append((tr(u"Hide my picture"), self.call_toggle_self))
                         else:
-                            m.append((u"Show my picture", self.call_toggle_self))
+                            m.append((tr(u"Show my picture"), self.call_toggle_self))
                     else:
-                        m.append((u"Turn video on", self.call_toggle_video))
+                        m.append((tr(u"Turn video on"), self.call_toggle_video))
             m.append((tr(u"Hang up"), self.call_hangup))
             appuifw.app.menu = m
             appuifw.app.exit_key_handler = self.call_exit_key
@@ -3592,7 +3602,7 @@ class App:
             return
         if cs["state"] == "connected":
             try:
-                ok = appuifw.query(u"End the call?", "query")
+                ok = appuifw.query(tr(u"End the call?"), "query")
             except:
                 ok = None
             if not ok:

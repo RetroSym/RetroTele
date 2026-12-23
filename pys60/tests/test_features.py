@@ -525,5 +525,7 @@ for fn in glob.glob(os.path.join(HERE, "..", "*.py")):
     for lit in re.findall(r'tr\(((?:u"(?:[^"\\]|\\.)*"\s*)+)\)', open(fn).read()):
         s = eval("".join(re.findall(r'u"(?:[^"\\]|\\.)*"', lit)).replace('"u"', ''))
         assert have.has_key(s), (os.path.basename(fn), s)
+for s in retrotele.ERRORS.values():      # err_msg() translates these
+    assert have.has_key(s), s
 print "strings OK"
 shutil.rmtree(TMP)
