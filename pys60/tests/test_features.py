@@ -91,6 +91,7 @@ class StubApp(retrotele.App):
         self.view = None
         self.chat_view = None
         self.list_view = StubView()
+        self.redraw_armed = 0
         self.busy = u""
         self.screen = "chats"
         self.chat_key = None
@@ -309,6 +310,60 @@ popups[:] = [5]
 app.pick_background()
 assert app.chat_bg() == 5 and app.cfg.get("chat_bg") == "5"
 print "background OK"
+
+# ================================================================ 5. audio playlist
+import audio
+app = StubApp()
+app.set_screen = lambda mode: None
+md = os.path.join(TMP, "music") + os.sep
+os.mkdir(md)
+app.media.folder = md
+later = []
+app.net.later = lambda secs, fn: later.append(fn)
+def track(mid, aid, ext="mp3", voice=0):
+    open(md + aid + "." + ext, "wb").write("x")
+    return {"id": mid, "out": 0, "text": "", "media": "Audio", "service": 0,
+            "audio": {"id": aid, "ext": ext, "title": "T" + aid, "voice": voice, "size": 1}}
+app.msgs["u42"] = [track(1, "a1"), {"id": 2, "text": "hi", "audio": None},
+                   track(3, "v1", "ogg", 1), track(4, "a2"), track(5, "a3")]
+app.chat_key = "u42"; app.screen = "chat"
+app.back_to_chat = lambda: setattr(app, "screen", "chat")
+assert [m["id"] for m in app.playlist()] == [1, 4, 5]
+del audio.played[:]
+app.play_audio(app.msgs["u42"][0])
+v = app.view
+assert isinstance(v, tgui.PlayerView) and v.track == (0, 3), v.track
+assert [x[0] for x in appuifw.app.menu][1:3] == [u"Next track", u"Previous track"]
+v.key("down")
+assert app.view.track == (1, 3) and audio.played[-1].endswith(u"a2.mp3"), audio.played
+app.view.key("up")
+assert app.view.track == (0, 3)
+# pausing is not the end of the track
+def advances():
+    out = [f for f in later if f.__name__ == "<lambda>"]
+    del later[:]
+    return out
+v = app.view
+v.toggle()
+assert v.stopping
+advances()
+v.on_state(audio.EPlaying, audio.EOpen, 0)
+assert not advances()
+v.toggle()
+assert not v.stopping
+# a track that ends by itself goes on to the next one
+v.on_state(audio.EPlaying, audio.EOpen, 0)
+advances()[0]()
+assert app.view.track == (1, 3)
+app.play_step(1)
+assert app.view.track == (2, 3)
+advances()
+app.view.on_state(audio.EPlaying, audio.EOpen, 0)
+advances()[0]()                       # the last one: nothing more, no toast
+assert app.view.track == (2, 3) and not [x for x in app.shown if x[0] == "toast"]
+app.play_step(1)
+assert app.shown[-1][0] == "toast"
+print "playlist OK"
 
 # ================================================================ every call serializes
 import tl

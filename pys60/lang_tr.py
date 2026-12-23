@@ -178,4 +178,8 @@ T = {
     u"Lavender": u"Lavanta",
     u"Light grey": u"A\u00e7\u0131k gri",
     u"Night": u"Gece",
+    u"Next track": u"Sonraki par\u00e7a",
+    u"Previous track": u"\u00d6nceki par\u00e7a",
+    u"Music": u"M\u00fczik",
+    u"No more tracks in this chat": u"Bu sohbette ba\u015fka par\u00e7a yok",
 }

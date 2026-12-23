@@ -178,4 +178,8 @@ T = {
     u"Lavender": u"Lavanda",
     u"Light grey": u"Cinza claro",
     u"Night": u"Noite",
+    u"Next track": u"Pr\u00f3xima faixa",
+    u"Previous track": u"Faixa anterior",
+    u"Music": u"M\u00fasica",
+    u"No more tracks in this chat": u"N\u00e3o h\u00e1 mais faixas neste chat",
 }

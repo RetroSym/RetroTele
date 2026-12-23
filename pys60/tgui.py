@@ -1854,6 +1854,8 @@ class PlayerView(CanvasView):
         self.pos = 0          # microseconds, while paused
         self.error = u""
         self.ticking = 0
+        self.track = (0, 1)   # (index, count) in the chat's audio playlist
+        self.stopping = 0     # a stop of ours, not the end of the track
 
     def start(self):
         try:
@@ -1866,6 +1868,15 @@ class PlayerView(CanvasView):
         self.tick()
 
     def on_state(self, prev, cur, err):
+        try:
+            import audio
+            ended = prev == audio.EPlaying and cur == audio.EOpen
+        except:
+            ended = 0
+        if ended and not self.stopping and self.sound is not None and not err:
+            # the track played to its end: the next audio of the chat follows
+            self.app.net.later(0.2, lambda self=self: self.app.view is self and
+                               self.app.play_step(1, 1))
         self.app.redraw_soon()
 
     def playing(self):
@@ -1884,8 +1895,10 @@ class PlayerView(CanvasView):
                     self.pos = self.sound.current_position()
                 except:
                     self.pos = 0
+                self.stopping = 1       # stays set while paused: the callback may come later
                 self.sound.stop()
             else:
+                self.stopping = 0
                 self.sound.play(1, 0, self.on_state)
                 if self.pos:
                     try:
@@ -1912,6 +1925,7 @@ class PlayerView(CanvasView):
         s = self.sound
         self.sound = None
         if s is not None:
+            self.stopping = 1
             try:
                 s.stop()
             except:
@@ -1939,13 +1953,20 @@ class PlayerView(CanvasView):
             self.skip(-10)
         elif k in ("right", "6"):
             self.skip(10)
+        elif k in ("up", "2"):
+            self.app.play_step(-1)
+        elif k in ("down", "8"):
+            self.app.play_step(1)
 
     def paint(self, g, w, h):
         g.clear(0x17212B)
         info = self.info
         H = self.HEADER_H
         g.rectangle((0, 0, w, H), fill=BLUE)
-        g.text((12, 30), u"Now playing", fill=WHITE, font=font("title"))
+        head = u"Now playing"
+        if self.track[1] > 1:
+            head = head + u"  %d/%d" % (self.track[0] + 1, self.track[1])
+        g.text((12, 30), head, fill=WHITE, font=font("title"))
         cx = w / 2
         cy = H + 70
         g.ellipse((cx - 44, cy - 44, cx + 44, cy + 44), fill=BLUE)
@@ -1986,6 +2007,8 @@ class PlayerView(CanvasView):
         g.text((20, by + 22), t1, fill=0x8CA2B5, font=font("small"))
         g.text((w - 20 - width(g, t2, "small"), by + 22), t2, fill=0x8CA2B5, font=font("small"))
         hint = u"Centre: play/pause   4/6: -10s/+10s"
+        if self.track[1] > 1:
+            hint = u"5: pause  4/6: -10/+10s  2/8: prev/next"
         if self.error:
             hint = self.error
         g.text((max((w - width(g, hint, "small")) / 2, 4), h - 10), fit(g, hint, "small", w - 8),

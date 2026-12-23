@@ -2254,11 +2254,43 @@ class App:
         self.screen = "player"
         self.set_screen("large")
         v = tgui.PlayerView(self, info, path)
+        tracks = self.playlist()
+        for i in range(len(tracks)):
+            if tracks[i]["audio"]["id"] == info["id"]:
+                v.track = (i, len(tracks))
         self.view = v
         v.show()
-        appuifw.app.menu = [(u"Play / pause", v.toggle), (tr(u"Back"), self.close_player)]
+        menu = [(u"Play / pause", v.toggle)]
+        if v.track[1] > 1:
+            menu = menu + [(tr(u"Next track"), lambda self=self: self.play_step(1)),
+                           (tr(u"Previous track"), lambda self=self: self.play_step(-1))]
+        appuifw.app.menu = menu + [(tr(u"Back"), self.close_player)]
         appuifw.app.exit_key_handler = self.close_player
         v.start()
+
+    def playlist(self):
+        """The chat's playable audio messages, oldest first: the player's playlist."""
+        out = []
+        for m in self.chat_messages(self.chat_key):
+            au = m.get("audio")
+            if au and tgclient.audio_playable(au):
+                out.append(m)
+        return out
+
+    def play_step(self, step, auto=0):
+        """Previous / next audio of the chat; auto: the last one ended by itself."""
+        v = self.view
+        if not isinstance(v, tgui.PlayerView):
+            return
+        i, n = v.track
+        j = i + step
+        tracks = self.playlist()
+        if n < 2 or j < 0 or j >= len(tracks):
+            if not auto:
+                self.show_toast(tr(u"Music"), tr(u"No more tracks in this chat"))
+            return
+        self.close_player()
+        self.play_audio(tracks[j])
 
     def close_player(self):
         v = self.view
