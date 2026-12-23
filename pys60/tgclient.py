@@ -12,6 +12,12 @@ import tl
 import mtproto
 import fileinfo
 from mtproto import RpcError
+from lang import tr
+
+
+def you():
+    """"You" in the chosen language, as UTF-8 bytes like every name from the server."""
+    return tr(u"You").encode("utf-8")
 
 # ui object (the app) gets:
 #   log(text), status(text)
@@ -863,12 +869,12 @@ class Client:
         if key is None:
             return "?"
         if key == "u%d" % (self.me or 0):
-            return "Saved Messages"
+            return tr(u"Saved Messages").encode("utf-8")
         return self.peer(key)["name"]
 
     def short_name(self, key):
         if key == "u%d" % (self.me or 0):
-            return "You"
+            return you()
         n = self.peer(key)["name"]
         if key[0] == "u":
             return n.split(" ")[0]
@@ -888,39 +894,39 @@ class Client:
         p = self.peer(key)
         kind = p["kind"]
         if kind == "self":
-            return "your cloud storage"
+            return tr(u"your cloud storage")
         if kind == "bot":
-            return "bot"
+            return tr(u"bot")
         if kind in ("group", "supergroup"):
             if p.get("members"):
-                return "%d members" % p["members"]
-            return "group"
+                return tr(u"%d members") % p["members"]
+            return tr(u"group")
         if kind == "channel":
             if p.get("members"):
-                return "%d subscribers" % p["members"]
-            return "channel"
+                return tr(u"%d subscribers") % p["members"]
+            return tr(u"channel")
         s = p.get("status") or {}
         n = s.get("_", "")
         now = self.server_time()
         if n == "userStatusOnline" and s.get("expires", 0) > now:
-            return "online"
+            return tr(u"online")
         if n == "userStatusOnline" or n == "userStatusOffline":
             t = s.get("was_online") or s.get("expires") or 0
             ago = now - t
             if ago < 60:
-                return "last seen just now"
+                return tr(u"last seen just now")
             if ago < 3600:
-                return "last seen %d min ago" % (ago / 60)
+                return tr(u"last seen %d min ago") % (ago / 60)
             if ago < 86400:
-                return "last seen %d h ago" % (ago / 3600)
-            return "last seen %d days ago" % (ago / 86400)
+                return tr(u"last seen %d h ago") % (ago / 3600)
+            return tr(u"last seen %d days ago") % (ago / 86400)
         if n == "userStatusRecently":
-            return "last seen recently"
+            return tr(u"last seen recently")
         if n == "userStatusLastWeek":
-            return "last seen within a week"
+            return tr(u"last seen within a week")
         if n == "userStatusLastMonth":
-            return "last seen within a month"
-        return "last seen a long time ago"
+            return tr(u"last seen within a month")
+        return tr(u"last seen a long time ago")
 
     def is_online(self, key):
         s = self.peer(key).get("status") or {}
@@ -950,7 +956,7 @@ class Client:
                 sender = key
         d["from_key"] = sender
         if d["out"]:
-            d["from"] = "You"
+            d["from"] = you()
         else:
             d["from"] = self.peer_name(sender)
         d["reactions"] = reactions_of(m.get("reactions"))
@@ -1069,7 +1075,7 @@ class Client:
             if nm["service"]:
                 preview = nm["text"]
             elif out:
-                sender = "You"
+                sender = you()
             elif self.is_group(key) and nm["from_key"]:
                 sender = self.short_name(nm["from_key"])
         ns = dg.get("notify_settings") or {}
@@ -1203,7 +1209,7 @@ class Client:
                     if nm["service"]:
                         preview = nm["text"]
                     elif nm["out"]:
-                        preview = "You: " + preview
+                        preview = you() + ": " + preview
                     elif nm["from_key"] and nm["from_key"] != key:
                         preview = self.short_name(nm["from_key"]) + ": " + preview
                     date = nm["date"]
@@ -1243,7 +1249,7 @@ class Client:
         def ok(res, self=self, key=key, text=text, on_ok=on_ok, reply_to=reply_to):
             msg = None
             if res["_"] == "updateShortSentMessage":
-                msg = {"id": res.get("id", 0), "key": key, "out": 1, "from": "You",
+                msg = {"id": res.get("id", 0), "key": key, "out": 1, "from": you(),
                        "from_key": "u%d" % (self.me or 0), "text": text, "media": "",
                        "date": res.get("date", self.server_time()), "reply_to": reply_to,
                        "edited": 0, "fwd": "", "service": 0,
@@ -1897,7 +1903,7 @@ class Client:
                 frm = "u%d" % (self.me or 0)
             m = self.short_msg(u, key, frm)
             if u.get("out"):
-                m["from"] = "You"
+                m["from"] = you()
             self.ui.new_message(key, m)
             if not self.peers.has_key(key):
                 self.ui.refresh_needed()
@@ -1906,7 +1912,7 @@ class Client:
             key = "c%d" % u["chat_id"]
             m = self.short_msg(u, key, "u%d" % u["from_id"])
             if u.get("out"):
-                m["from"] = "You"
+                m["from"] = you()
             self.ui.new_message(key, m)
             return
         if n == "updateShort":

@@ -180,3 +180,126 @@ Next track	Следующий трек	Наступний трек	Nächster Tit
 Previous track	Предыдущий трек	Попередній трек	Vorheriger Titel	Pista anterior	Piste précédente	Faixa anterior	Önceki parça
 Music	Музыка	Музика	Musik	Música	Musique	Música	Müzik
 No more tracks in this chat	Больше треков в этом чате нет	Більше треків у цьому чаті немає	Keine weiteren Titel in diesem Chat	No hay más pistas en este chat	Plus de pistes dans cette discussion	Não há mais faixas neste chat	Bu sohbette başka parça yok
+Drive %s	Диск %s	Диск %s	Laufwerk %s	Unidad %s	Lecteur %s	Unidade %s	Sürücü %s
+Open / mark	Открыть / отметить	Відкрити / позначити	Öffnen / markieren	Abrir / marcar	Ouvrir / cocher	Abrir / marcar	Aç / işaretle
+Send marked (%d)	Отправить отмеченные (%d)	Надіслати позначені (%d)	Markierte senden (%d)	Enviar marcados (%d)	Envoyer la sélection (%d)	Enviar marcados (%d)	İşaretlileri gönder (%d)
+Mark all files here	Отметить все файлы	Позначити всі файли	Alle Dateien markieren	Marcar todos los archivos	Cocher tous les fichiers	Marcar todos os ficheiros	Tüm dosyaları işaretle
+Unmark all	Снять все отметки	Зняти всі позначки	Alle Markierungen aufheben	Desmarcar todo	Tout décocher	Desmarcar tudo	Tüm işaretleri kaldır
+Up	Вверх	Вгору	Hoch	Subir	Haut	Subir	Yukarı
+Go to memory card	Карта памяти	Карта пам'яті	Zur Speicherkarte	Ir a la tarjeta de memoria	Aller à la carte mémoire	Ir para o cartão de memória	Hafıza kartına git
+Go to phone memory	Память телефона	Пам'ять телефону	Zum Telefonspeicher	Ir a la memoria del teléfono	Aller à la mémoire du téléphone	Ir para a memória do telefone	Telefon belleğine git
+Go to Images	Изображения	Зображення	Zu Bildern	Ir a Imágenes	Aller aux images	Ir para Imagens	Resimlere git
+Go to Videos	Видео	Відео	Zu Videos	Ir a Vídeos	Aller aux vidéos	Ir para Vídeos	Videolara git
+Go to Music/Sounds	Музыка/звуки	Музика/звуки	Zu Musik/Töne	Ir a Música/Sonidos	Aller à Musique/Sons	Ir para Música/Sons	Müzik/Seslere git
+Sort by name/size/date	Сортировка: имя/размер/дата	Сортування: назва/розмір/дата	Sortieren: Name/Größe/Datum	Ordenar: nombre/tamaño/fecha	Trier : nom/taille/date	Ordenar: nome/tamanho/data	Sırala: ad/boyut/tarih
+Select a file first	Сначала выберите файл	Спочатку виберіть файл	Zuerst eine Datei wählen	Primero elige un archivo	Choisissez d'abord un fichier	Escolhe primeiro um ficheiro	Önce bir dosya seçin
+Cannot open this folder	Не удаётся открыть папку	Не вдається відкрити теку	Ordner kann nicht geöffnet werden	No se puede abrir la carpeta	Impossible d'ouvrir ce dossier	Não é possível abrir a pasta	Bu klasör açılamıyor
+Folder not found	Папка не найдена	Теку не знайдено	Ordner nicht gefunden	Carpeta no encontrada	Dossier introuvable	Pasta não encontrada	Klasör bulunamadı
+%d selected	Выбрано: %d	Вибрано: %d	%d ausgewählt	%d seleccionados	%d sélectionnés	%d selecionados	%d seçili
+Choose a drive	Выберите диск	Виберіть диск	Laufwerk wählen	Elige una unidad	Choisissez un lecteur	Escolhe uma unidade	Bir sürücü seçin
+Empty folder	Пустая папка	Порожня тека	Leerer Ordner	Carpeta vacía	Dossier vide	Pasta vazia	Boş klasör
+0: Send %d	0: Отпр. %d	0: Надісл. %d	0: Senden %d	0: Enviar %d	0: Envoyer %d	0: Enviar %d	0: Gönder %d
+Open	Открыть	Відкрити	Öffnen	Abrir	Ouvrir	Abrir	Aç
+Folder	Папка	Тека	Ordner	Carpeta	Dossier	Pasta	Klasör
+%s free	своб. %s	вільно %s	%s frei	%s libres	%s libres	%s livres	%s boş
+Telegram asks to wait %s seconds before trying again.	Telegram просит подождать %s с перед повтором.	Telegram просить зачекати %s с перед повтором.	Telegram bittet, %s Sekunden zu warten.	Telegram pide esperar %s segundos antes de reintentar.	Telegram demande d'attendre %s secondes avant de réessayer.	O Telegram pede para esperar %s segundos antes de tentar de novo.	Telegram tekrar denemeden önce %s saniye beklemenizi istiyor.
+Telegram lost part of the file. Try again.	Telegram потерял часть файла. Попробуйте ещё раз.	Telegram втратив частину файлу. Спробуйте ще раз.	Telegram hat einen Teil der Datei verloren. Bitte erneut versuchen.	Telegram perdió parte del archivo. Inténtalo de nuevo.	Telegram a perdu une partie du fichier. Réessayez.	O Telegram perdeu parte do ficheiro. Tenta de novo.	Telegram dosyanın bir kısmını kaybetti. Tekrar deneyin.
+%d chats	Чатов: %d	Чатів: %d	%d Chats	%d chats	%d chats	%d conversas	%d sohbet
+1 chat	1 чат	1 чат	1 Chat	1 chat	1 chat	1 conversa	1 sohbet
+Could not load	Не удалось загрузить	Не вдалося завантажити	Laden fehlgeschlagen	No se pudo cargar	Échec du chargement	Não foi possível carregar	Yüklenemedi
+Call %s	Позвонить: %s	Зателефонувати: %s	%s anrufen	Llamar a %s	Appeler %s	Ligar a %s	Ara: %s
+%d chats marked as read	Прочитано чатов: %d	Прочитано чатів: %d	%d Chats als gelesen markiert	%d chats marcados como leídos	%d chats marqués comme lus	%d conversas marcadas como lidas	%d sohbet okundu olarak işaretlendi
+Telegram call	Звонок Telegram	Дзвінок Telegram	Telegram-Anruf	Llamada de Telegram	Appel Telegram	Chamada Telegram	Telegram araması
+(no text)	(нет текста)	(без тексту)	(kein Text)	(sin texto)	(pas de texte)	(sem texto)	(metin yok)
+Finding message...	Поиск сообщения...	Пошук повідомлення...	Nachricht wird gesucht...	Buscando mensaje...	Recherche du message...	A procurar mensagem...	Mesaj aranıyor...
+That message is not available any more.	Это сообщение больше недоступно.	Це повідомлення більше недоступне.	Diese Nachricht ist nicht mehr verfügbar.	Ese mensaje ya no está disponible.	Ce message n'est plus disponible.	Essa mensagem já não está disponível.	Bu mesaj artık mevcut değil.
+Select a message with up/down first.	Сначала выберите сообщение кнопками вверх/вниз.	Спочатку виберіть повідомлення кнопками вгору/вниз.	Zuerst eine Nachricht mit hoch/runter wählen.	Primero elige un mensaje con arriba/abajo.	Choisissez d'abord un message avec haut/bas.	Escolhe primeiro uma mensagem com cima/baixo.	Önce yukarı/aşağı ile bir mesaj seçin.
+Bot buttons	Кнопки бота	Кнопки бота	Bot-Tasten	Botones del bot	Boutons du bot	Botões do bot	Bot düğmeleri
+View picture	Показать фото	Переглянути фото	Bild ansehen	Ver imagen	Voir l'image	Ver imagem	Resmi göster
+Read full message	Читать целиком	Читати повністю	Ganze Nachricht lesen	Leer mensaje completo	Lire le message entier	Ler mensagem completa	Mesajın tamamını oku
+Message %s	Написать: %s	Написати: %s	%s schreiben	Escribir a %s	Écrire à %s	Escrever a %s	Mesaj gönder: %s
+Downloaded	Загружено	Завантажено	Heruntergeladen	Descargado	Téléchargé	Transferido	İndirildi
+select it to play	выберите для воспроизведения	виберіть, щоб відтворити	zum Abspielen auswählen	selecciónalo para reproducir	sélectionnez pour lire	seleciona para reproduzir	oynatmak için seçin
+Play / pause	Пуск / пауза	Відтворити / пауза	Abspielen / Pause	Reproducir / pausa	Lecture / pause	Reproduzir / pausa	Oynat / duraklat
+Forwarded from %s	Переслано от %s	Переслано від %s	Weitergeleitet von %s	Reenviado de %s	Transféré de %s	Reencaminhado de %s	İletildi: %s
+Muted	Без звука	Без звуку	Stumm	Silenciado	Muet	Silenciado	Sessiz
+Unmuted	Звук включён	Звук увімкнено	Ton an	Con sonido	Son activé	Com som	Ses açık
+Reply to %s	Ответ: %s	Відповідь: %s	Antwort an %s	Responder a %s	Répondre à %s	Responder a %s	Yanıtla: %s
+Edit message	Изменить сообщение	Редагувати повідомлення	Nachricht bearbeiten	Editar mensaje	Modifier le message	Editar mensagem	Mesajı düzenle
+Nothing has been copied yet.	Пока ничего не скопировано.	Ще нічого не скопійовано.	Noch nichts kopiert.	Aún no se ha copiado nada.	Rien n'a encore été copié.	Ainda nada foi copiado.	Henüz hiçbir şey kopyalanmadı.
+Add caption and send	Добавить подпись и отправить	Додати підпис і надіслати	Beschriftung hinzufügen und senden	Añadir pie y enviar	Ajouter une légende et envoyer	Adicionar legenda e enviar	Açıklama ekle ve gönder
+Caption	Подпись	Підпис	Beschriftung	Pie de foto	Légende	Legenda	Açıklama
+Not sent:	Не отправлено:	Не надіслано:	Nicht gesendet:	No enviado:	Non envoyé :	Não enviado:	Gönderilmedi:
+Continue with the rest?	Продолжить с остальными?	Продовжити з рештою?	Mit dem Rest weitermachen?	¿Continuar con el resto?	Continuer avec le reste ?	Continuar com o resto?	Kalanlarla devam edilsin mi?
+Delete for me and %s	Удалить у меня и у %s	Видалити в мене і в %s	Für mich und %s löschen	Eliminar para mí y para %s	Supprimer pour moi et %s	Eliminar para mim e para %s	Benim ve %s için sil
+your cloud storage	ваше облачное хранилище	ваше хмарне сховище	dein Cloud-Speicher	tu almacenamiento en la nube	votre stockage cloud	o teu armazenamento na nuvem	bulut depolamanız
+bot	бот	бот	Bot	bot	bot	bot	bot
+%d members	участников: %d	учасників: %d	%d Mitglieder	%d miembros	%d membres	%d membros	%d üye
+group	группа	група	Gruppe	grupo	groupe	grupo	grup
+%d subscribers	подписчиков: %d	підписників: %d	%d Abonnenten	%d suscriptores	%d abonnés	%d subscritores	%d abone
+channel	канал	канал	Kanal	canal	chaîne	canal	kanal
+online	в сети	у мережі	online	en línea	en ligne	online	çevrimiçi
+last seen just now	был(а) только что	був(ла) щойно	gerade eben online	visto hace un momento	vu à l'instant	visto agora mesmo	az önce görüldü
+last seen %d min ago	был(а) %d мин назад	був(ла) %d хв тому	vor %d Min. online	visto hace %d min	vu il y a %d min	visto há %d min	%d dk önce görüldü
+last seen %d h ago	был(а) %d ч назад	був(ла) %d год тому	vor %d Std. online	visto hace %d h	vu il y a %d h	visto há %d h	%d sa önce görüldü
+last seen %d days ago	был(а) %d дн. назад	був(ла) %d дн. тому	vor %d Tagen online	visto hace %d días	vu il y a %d jours	visto há %d dias	%d gün önce görüldü
+last seen recently	был(а) недавно	був(ла) нещодавно	kürzlich online	visto recientemente	vu récemment	visto recentemente	yakınlarda görüldü
+last seen within a week	был(а) на этой неделе	був(ла) цього тижня	diese Woche online	visto esta semana	vu cette semaine	visto esta semana	bu hafta görüldü
+last seen within a month	был(а) в этом месяце	був(ла) цього місяця	diesen Monat online	visto este mes	vu ce mois-ci	visto este mês	bu ay görüldü
+last seen a long time ago	был(а) давно	був(ла) давно	lange nicht online	visto hace mucho	vu il y a longtemps	visto há muito tempo	uzun zaman önce görüldü
+Display error, press Back	Ошибка экрана, нажмите «Назад»	Помилка екрана, натисніть «Назад»	Anzeigefehler, Zurück drücken	Error de pantalla, pulsa Atrás	Erreur d'affichage, appuyez sur Retour	Erro de ecrã, prime Voltar	Ekran hatası, Geri'ye basın
+%d votes	Голосов: %d	Голосів: %d	%d Stimmen	%d votos	%d votes	%d votos	%d oy
+File	Файл	Файл	Datei	Archivo	Fichier	Ficheiro	Dosya
+edited	изм.	ред.	bearbeitet	editado	modifié	editado	düzenlendi
+Left / right to scroll, Select to send	Влево/вправо: выбор, OK: отправить	Вліво/вправо: вибір, OK: надіслати	Links/rechts blättern, OK sendet	Izq./der. para mover, OK para enviar	Gauche/droite pour défiler, OK envoie	Esq./dir. para mover, OK para enviar	Sol/sağ kaydır, OK gönderir
+No reaction (remove mine)	Без реакции (убрать мою)	Без реакції (прибрати мою)	Keine Reaktion (meine entfernen)	Sin reacción (quitar la mía)	Aucune réaction (retirer la mienne)	Sem reação (remover a minha)	Tepki yok (benimkini kaldır)
+Reaction %d of %d	Реакция %d из %d	Реакція %d з %d	Reaktion %d von %d	Reacción %d de %d	Réaction %d sur %d	Reação %d de %d	Tepki %d / %d
+used %d times	выбрана %d раз	обрана %d разів	%d-mal verwendet	usada %d veces	utilisée %d fois	usada %d vezes	%d kez kullanıldı
+Cannot play:	Не удаётся воспроизвести:	Не вдається відтворити:	Wiedergabe nicht möglich:	No se puede reproducir:	Lecture impossible :	Não é possível reproduzir:	Oynatılamıyor:
+Now playing	Сейчас играет	Зараз грає	Läuft gerade	Reproduciendo	En lecture	A reproduzir	Şimdi çalıyor
+Centre: play/pause   4/6: -10s/+10s	Центр: пуск/пауза   4/6: -10с/+10с	Центр: пуск/пауза   4/6: -10с/+10с	Mitte: Play/Pause   4/6: -10s/+10s	Centro: play/pausa   4/6: -10s/+10s	OK : lecture/pause   4/6 : -10s/+10s	Centro: play/pausa   4/6: -10s/+10s	Orta: oynat/dur   4/6: -10sn/+10sn
+5: pause  4/6: -10/+10s  2/8: prev/next	5: пауза  4/6: -10/+10с  2/8: пред./след.	5: пауза  4/6: -10/+10с  2/8: попер./наст.	5: Pause  4/6: -10/+10s  2/8: zurück/vor	5: pausa  4/6: -10/+10s  2/8: ant./sig.	5: pause  4/6: -10/+10s  2/8: préc./suiv.	5: pausa  4/6: -10/+10s  2/8: ant./seg.	5: dur  4/6: -10/+10sn  2/8: önceki/sonraki
+Mobile	Мобильный	Мобільний	Mobil	Móvil	Mobile	Telemóvel	Cep
+Username	Имя пользователя	Ім'я користувача	Benutzername	Usuario	Nom d'utilisateur	Nome de utilizador	Kullanıcı adı
+Bio	О себе	Про себе	Bio	Biografía	Bio	Biografia	Hakkında
+Connected	Соединено	З'єднано	Verbunden	Conectado	Connecté	Ligado	Bağlandı
+Reconnecting...	Переподключение...	Перепідключення...	Neu verbinden...	Reconectando...	Reconnexion...	A religar...	Yeniden bağlanıyor...
+Audio failed	Сбой звука	Збій звуку	Audiofehler	Fallo de audio	Échec audio	Falha de áudio	Ses hatası
+Connecting audio...	Подключение звука...	Підключення звуку...	Audio wird verbunden...	Conectando audio...	Connexion audio...	A ligar o áudio...	Ses bağlanıyor...
+Camera starting...	Запуск камеры...	Запуск камери...	Kamera startet...	Iniciando cámara...	Démarrage caméra...	A iniciar câmara...	Kamera açılıyor...
+No picture	Нет изображения	Немає зображення	Kein Bild	Sin imagen	Pas d'image	Sem imagem	Görüntü yok
+show me	показать меня	показати мене	mich zeigen	mostrarme	me montrer	mostrar-me	beni göster
+%s asks you to turn video on (press 4)	%s просит включить видео (нажмите 4)	%s просить увімкнути відео (натисніть 4)	%s bittet um Video (4 drücken)	%s pide que actives el vídeo (pulsa 4)	%s demande d'activer la vidéo (touche 4)	%s pede para ligar o vídeo (prime 4)	%s videoyu açmanızı istiyor (4'e basın)
+%s's video is on (cannot be shown on this phone)	У %s включено видео (этот телефон не может его показать)	У %s увімкнено відео (цей телефон не може його показати)	Video von %s ist an (auf diesem Telefon nicht darstellbar)	El vídeo de %s está activo (no se puede mostrar en este teléfono)	La vidéo de %s est active (affichage impossible sur ce téléphone)	O vídeo de %s está ligado (não pode ser mostrado neste telefone)	%s videosunu açtı (bu telefonda gösterilemez)
+On	Вкл	Увімк	An	Sí	Oui	Sim	Açık
+Earpiece	Трубка	Слухавка	Hörer	Auricular	Écouteur	Auscultador	Ahize
+Auto	Авто	Авто	Auto	Auto	Auto	Auto	Otomatik
+Speaker	Громкая	Гучний	Lautsprecher	Altavoz	Haut-parleur	Altifalante	Hoparlör
+Mic	Микр.	Мікр.	Mikro	Micro	Micro	Micro	Mik.
+Sound	Звук	Звук	Ton	Sonido	Son	Som	Ses
+Call	Звонок	Дзвінок	Anruf	Llam.	Appel	Cham.	Arama
+End	Отбой	Відбій	Ende	Colgar	Fin	Fim	Bitir
+Video	Видео	Відео	Video	Vídeo	Vidéo	Vídeo	Video
+Front	Передняя	Передня	Vorne	Frontal	Avant	Frontal	Ön
+Rear	Задняя	Задня	Hinten	Trasera	Arrière	Traseira	Arka
+Camera	Камера	Камера	Kamera	Cámara	Caméra	Câmara	Kamera
+8: show buttons	8: кнопки	8: кнопки	8: Tasten zeigen	8: botones	8 : boutons	8: botões	8: düğmeler
+Right: End call	Правая: завершить	Права: завершити	Rechts: Auflegen	Derecha: colgar	Droite : raccrocher	Direita: desligar	Sağ: bitir
+8: full screen	8: весь экран	8: весь екран	8: Vollbild	8: pantalla completa	8 : plein écran	8: ecrã inteiro	8: tam ekran
+hide/show my picture	скрыть/показать меня	сховати/показати мене	mein Bild aus/ein	ocultar/mostrar mi imagen	masquer/afficher mon image	ocultar/mostrar a minha imagem	görüntümü gizle/göster
+Key:	Ключ:	Ключ:	Schlüssel:	Clave:	Clé :	Chave:	Anahtar:
+[Right key]	[Правая кл.]	[Права клавіша]	[Rechte Taste]	[Tecla derecha]	[Touche droite]	[Tecla direita]	[Sağ tuş]
+[OK] or right key	[OK] или правая клавиша	[OK] або права клавіша	[OK] oder rechte Taste	[OK] o tecla derecha	[OK] ou touche droite	[OK] ou tecla direita	[OK] veya sağ tuş
+Left: Options	Левая: функции	Ліва: функції	Links: Optionen	Izquierda: opciones	Gauche : options	Esquerda: opções	Sol: seçenekler
+Right: Decline	Правая: отклонить	Права: відхилити	Rechts: Ablehnen	Derecha: rechazar	Droite : refuser	Direita: recusar	Sağ: reddet
+OK: Close	OK: закрыть	OK: закрити	OK: Schließen	OK: cerrar	OK : fermer	OK: fechar	OK: kapat
+Getting the code...	Получение кода...	Отримання коду...	Code wird geholt...	Obteniendo el código...	Obtention du code...	A obter o código...	Kod alınıyor...
+On your other device: Telegram > Settings > Devices > Link Desktop Device, then scan this code.	На другом устройстве: Telegram > Настройки > Устройства > Подключить устройство, затем отсканируйте этот код.	На іншому пристрої: Telegram > Налаштування > Пристрої > Під'єднати пристрій, потім відскануйте цей код.	Auf deinem anderen Gerät: Telegram > Einstellungen > Geräte > Desktop-Gerät verbinden, dann diesen Code scannen.	En tu otro dispositivo: Telegram > Ajustes > Dispositivos > Vincular dispositivo, y escanea este código.	Sur votre autre appareil : Telegram > Paramètres > Appareils > Lier un appareil, puis scannez ce code.	No outro dispositivo: Telegram > Definições > Dispositivos > Ligar dispositivo, e lê este código.	Diğer cihazınızda: Telegram > Ayarlar > Cihazlar > Masaüstü Cihazı Bağla, sonra bu kodu tarayın.
+Phone memory	Память телефона	Пам'ять телефону	Telefonspeicher	Memoria del teléfono	Mémoire du téléphone	Memória do telefone	Telefon belleği
+RAM drive	RAM-диск	RAM-диск	RAM-Laufwerk	Unidad RAM	Disque RAM	Unidade RAM	RAM sürücüsü
+Memory card	Карта памяти	Карта пам'яті	Speicherkarte	Tarjeta de memoria	Carte mémoire	Cartão de memória	Hafıza kartı
+Sort by name	Сортировка по имени	Сортування за назвою	Nach Name sortiert	Ordenado por nombre	Tri par nom	Ordenado por nome	Ada göre sıralı
+Sort by size	Сортировка по размеру	Сортування за розміром	Nach Größe sortiert	Ordenado por tamaño	Tri par taille	Ordenado por tamanho	Boyuta göre sıralı
+Sort by date	Сортировка по дате	Сортування за датою	Nach Datum sortiert	Ordenado por fecha	Tri par date	Ordenado por data	Tarihe göre sıralı
+You	Вы	Ви	Du	Tú	Vous	Tu	Siz
+Personal chat	Личный чат	Особистий чат	Privatchat	Chat personal	Chat privé	Conversa pessoal	Kişisel sohbet

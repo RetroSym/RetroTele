@@ -11,7 +11,6 @@ from lang import tr
 SEP = "\\"
 HIDDEN = ["sys", "private", "resource"]
 CACHE_MAX = 200
-SORTS = ["name", "size", "date"]
 
 
 def drives():
@@ -96,8 +95,8 @@ DRIVE_NAMES = {u"C:": u"Phone memory", u"D:": u"RAM drive", u"E:": u"Memory card
 def drive_label(d):
     d = d.upper()
     if DRIVE_NAMES.has_key(d):
-        return DRIVE_NAMES[d]
-    return u"Drive " + d
+        return tr(DRIVE_NAMES[d])
+    return tr(u"Drive %s") % d
 
 
 def free_space():
@@ -315,22 +314,22 @@ def make_view(*a):
         def set_menu(self):
             import appuifw
             appuifw.app.menu = [
-                (u"Open / mark", self.open_cur),
-                (u"Send marked (%d)" % len(self.marks), self.send),
-                (u"Mark all files here", self.mark_all),
-                (u"Unmark all", self.unmark_all),
-                (u"Up", self.up),
-                (u"Go to memory card", lambda self=self: self.goto([u"E:" + SEP])),
-                (u"Go to phone memory", lambda self=self: self.goto(
+                (tr(u"Open / mark"), self.open_cur),
+                (tr(u"Send marked (%d)") % len(self.marks), self.send),
+                (tr(u"Mark all files here"), self.mark_all),
+                (tr(u"Unmark all"), self.unmark_all),
+                (tr(u"Up"), self.up),
+                (tr(u"Go to memory card"), lambda self=self: self.goto([u"E:" + SEP])),
+                (tr(u"Go to phone memory"), lambda self=self: self.goto(
                     [u"C:" + SEP + u"Data" + SEP])),
-                (u"Go to Images", lambda self=self: self.goto([
+                (tr(u"Go to Images"), lambda self=self: self.goto([
                     u"E:" + SEP + u"Images" + SEP, u"C:" + SEP + u"Data" + SEP + u"Images" + SEP])),
-                (u"Go to Videos", lambda self=self: self.goto([
-                    u"E:" + SEP + tr(u"Videos") + SEP, u"C:" + SEP + u"Data" + SEP + tr(u"Videos") + SEP])),
-                (u"Go to Music/Sounds", lambda self=self: self.goto([
-                    u"E:" + SEP + u"Music" + SEP, u"E:" + SEP + tr(u"Sounds") + SEP,
-                    u"C:" + SEP + u"Data" + SEP + tr(u"Sounds") + SEP])),
-                (u"Sort by name/size/date", self.cycle_sort),
+                (tr(u"Go to Videos"), lambda self=self: self.goto([
+                    u"E:" + SEP + u"Videos" + SEP, u"C:" + SEP + u"Data" + SEP + u"Videos" + SEP])),
+                (tr(u"Go to Music/Sounds"), lambda self=self: self.goto([
+                    u"E:" + SEP + u"Music" + SEP, u"E:" + SEP + u"Sounds" + SEP,
+                    u"C:" + SEP + u"Data" + SEP + u"Sounds" + SEP])),
+                (tr(u"Sort by name/size/date"), self.cycle_sort),
                 (tr(u"Cancel"), self.cancel)]
 
         def mark_all(self):
@@ -354,7 +353,7 @@ def make_view(*a):
             elif 0 <= self.cur < len(self.entries) and self.entries[self.cur][0] == "file":
                 paths = [self.entries[self.cur][2]]
             if not paths:
-                self.toast_msg(u"Select a file first")
+                self.toast_msg(tr(u"Select a file first"))
                 return
             self.on_pick(paths)
 
@@ -368,7 +367,7 @@ def make_view(*a):
             self.msg = u""
             if not self.load(select):
                 self.path, self.entries, self.cur, self.top = old
-                self.toast_msg(u"Cannot open this folder")
+                self.toast_msg(tr(u"Cannot open this folder"))
                 return 0
             if self.on_dir is not None and self.path:
                 self.on_dir(self.path)
@@ -384,7 +383,7 @@ def make_view(*a):
                 if ok:
                     self.enter(p)
                     return
-            self.toast_msg(u"Folder not found")
+            self.toast_msg(tr(u"Folder not found"))
 
         def up(self):
             if self.path == u"":
@@ -403,7 +402,7 @@ def make_view(*a):
                 sel = self.entries[self.cur][2]
             if self.path != u"":
                 self.load(sel)
-            self.toast_msg(u"Sort by " + unicode(SORTS[self.sort]))
+            self.toast_msg(tr([u"Sort by name", u"Sort by size", u"Sort by date"][self.sort]))
 
         def open_cur(self):
             if not (0 <= self.cur < len(self.entries)):
@@ -460,9 +459,9 @@ def make_view(*a):
             T.txt(g, 10, 22, T.fit(g, self.title(), "name", w - 20), T.WHITE, "name", "b")
             path = T.to_u(self.path)
             if self.marks:
-                path = u"%d selected" % len(self.marks)
+                path = tr(u"%d selected") % len(self.marks)
             if path == u"":
-                path = u"Choose a drive"
+                path = tr(u"Choose a drive")
             while not self.marks and len(path) > 4 and T.width(g, path, "small") > w - 20:
                 path = u"..." + path[4:]
             T.txt(g, 10, 41, path, T.HEADER_SUB, "small", "b")
@@ -478,7 +477,7 @@ def make_view(*a):
             if self.cur >= self.top + visible:
                 self.top = self.cur - visible + 1
             if not rows:
-                m = u"Empty folder"
+                m = tr(u"Empty folder")
                 g.text(((w - T.width(g, m, "text")) / 2, top + 50), m, fill=T.GREY,
                        font=T.font("text"))
             y = top
@@ -490,9 +489,14 @@ def make_view(*a):
             self.scrollbar(g, w, top, bottom, self.top, visible, len(rows))
             # footer
             g.rectangle((0, bottom, w, h), fill=T.BLUE_SOFT)
-            hints = [(u"Open", 6), (u"Up", 58), (u"0: Send %d" % len(self.marks), None),
-                     (tr(u"Back"), -6)]
-            for label, x in hints:
+            send = T.fit(g, tr(u"0: Send %d") % len(self.marks), "small", w / 3)
+            sx = (w - T.width(g, send, "small")) / 2 + 28
+            op = T.fit(g, tr(u"Open"), "small", 64)
+            ux = max(58, 6 + T.width(g, op, "small") + 12)
+            hints = [(op, 6, 64), (tr(u"Up"), ux, sx - ux - 6), (send, None, w),
+                     (tr(u"Back"), -6, w - sx - T.width(g, send, "small") - 12)]
+            for label, x, mw in hints:
+                label = T.fit(g, label, "small", mw)      # translations never run into each other
                 tw = T.width(g, label, "small")
                 if x is None:
                     x = (w - tw) / 2 + 28
@@ -535,13 +539,13 @@ def make_view(*a):
                 if self.marks.has_key(full):
                     self.icon_mark(g, 8, y + 6)
             elif kind == "dir":
-                sub = u"Folder"
+                sub = tr(u"Folder")
                 self.icon_folder(g, 8, y + 9)
             else:
                 d = name.upper()
                 sub = drive_label(d)
                 if self.free.has_key(d):
-                    sub = sub + u" " + fileinfo.human_size(self.free[d]) + u" free"
+                    sub = sub + u" " + tr(u"%s free") % fileinfo.human_size(self.free[d])
                 self.icon_drive(g, 8, y + 9, sel)
                 name = d
             x = 44

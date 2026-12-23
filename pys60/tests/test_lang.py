@@ -14,6 +14,14 @@ for c in lang.CODES[1:]:
     for k in en:
         assert t[k].strip(), (c, k)
         assert k.count("%") == t[k].count("%"), (c, k)
+# every tr(u"literal") in the app has a row in lang/strings.tsv (a typo would stay English)
+import re, glob
+for f in glob.glob(os.path.join(HERE, "..", "*.py")):
+    if os.path.basename(f).startswith("lang"):
+        continue
+    for m in re.finditer(r'tr\(((?:u"(?:[^"\\]|\\.)*"\s*)+)\)', open(f).read()):
+        s = eval("".join(re.findall(r'u"(?:[^"\\]|\\.)*"', m.group(1))).replace('"u"', ''))
+        assert s in en, (os.path.basename(f), s)
 lang.load("de")
 assert lang.tr(u"Settings") == u"Einstellungen"
 assert lang.tr(u"no such string") == u"no such string"

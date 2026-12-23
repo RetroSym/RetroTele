@@ -9,5 +9,6 @@ for bold in (0, 1):
     for size in range(10, 30):
         f = ImageFont.truetype((REG, BOLD)[bold], size)
         out["%d-%d" % (bold, size)] = {chr(c): f.getlength(chr(c)) for c in range(32, 0x2030)
-                                       if c < 127 or c in (0x2026, 0x270e, 0x2191, 0xe9)}
+                                       if c < 127 or 0xa0 <= c < 0x250 or 0x400 <= c < 0x460
+                                       or c in (0x2026, 0x270e, 0x2191)}
 json.dump(out, open(sys.argv[1], "w"))

@@ -698,7 +698,7 @@ class CanvasView:
             msg = str(sys.exc_info()[1])
             try:
                 g.rectangle((0, h - 40, w, h), fill=0x7A1F1F)
-                g.text((6, h - 24), u"Display error, press Back", fill=WHITE,
+                g.text((6, h - 24), tr(u"Display error, press Back"), fill=WHITE,
                        font=font("small"))
                 g.text((6, h - 8), to_u(msg)[:40], fill=WHITE, font=font("small"))
             except:
@@ -881,6 +881,7 @@ class ChatListView(CanvasView):
                     n = badges[i]
                 if n:
                     label = label + u" (%d)" % n
+                label = fit(g, label, "tab", w - 20)     # one long folder name never fills the bar
                 tw = width(g, label, "tab") + 20
                 xs.append((x, tw, label, t))
                 x = x + tw
@@ -1151,7 +1152,7 @@ class ChatView(CanvasView):
         if group and not m["out"]:
             head.append(("name", fit(g, m["from"], "smallb", inner)))
         if m.get("fwd"):
-            head.append(("fwd", fit(g, u"Forwarded from " + to_u(m["fwd"]), "small", inner)))
+            head.append(("fwd", fit(g, tr(u"Forwarded from %s") % to_u(m["fwd"]), "small", inner)))
         if m.get("reply_to"):
             q = self.app.quote_for(self.key_, m["reply_to"])
             head.append(("reply", (fit(g, q[0], "smallb", inner - 8),
@@ -1190,10 +1191,10 @@ class ChatView(CanvasView):
                 for l in wrap(g, t, "text", inner, 2):
                     body.append(("text", l))
             if total:
-                body.append(("text", u"%d votes" % total))
+                body.append(("text", tr(u"%d votes") % total))
         elif m.get("file") and not m.get("photo"):
             f = m["file"]
-            name = to_u(f.get("name") or u"File")
+            name = to_u(f.get("name") or tr(u"File"))
             cw = min(self.FILE_W, inner)
             body.append(("file", (fit(g, name, "smallb", cw - 48),
                                   file_meta(f), file_badge(f), cw)))
@@ -1205,7 +1206,7 @@ class ChatView(CanvasView):
                 body.append(("text", l))
         meta = self.app.hhmm(m["date"])
         if m.get("edited"):
-            meta = u"edited " + meta
+            meta = tr(u"edited") + u" " + meta
         mw = width(g, meta, "small") + 4
         if m["out"]:
             mw = mw + 16
@@ -1589,8 +1590,8 @@ class ReactView(CanvasView):
         g.clear(WHITE)
         self.header(g, w, self.title(), self.app.client.peer_name(self.key_))
         y = self.HEADER_H + 20
-        g.text((12, y), u"Left / right to scroll, Select to send", fill=GREY,
-               font=font("small"))
+        g.text((12, y), fit(g, tr(u"Left / right to scroll, Select to send"), "small", w - 24),
+               fill=GREY, font=font("small"))
         top = y + 12
         g.rectangle((0, top, w, top + 72), fill=0xF1F3F5)
         want = self.i * self.STEP + self.STEP / 2 - w / 2
@@ -1618,7 +1619,7 @@ class ReactView(CanvasView):
                     g.line((x + 26, top + 26, x + 14, top + 38), outline=0x6B7680)
             i = i + 1
         ly = top + 98
-        g.text((12, ly), self.label(), fill=TEXT, font=font("text"))
+        g.text((12, ly), fit(g, self.label(), "text", w - 24), fill=TEXT, font=font("text"))
         self.toast(g, w, h)
 
     def title(self):
@@ -1626,11 +1627,11 @@ class ReactView(CanvasView):
 
     def label(self):
         if self.i >= len(self.emojis):
-            return u"No reaction (remove mine)"
-        label = u"Reaction %d of %d" % (self.i + 1, len(self.emojis))
+            return tr(u"No reaction (remove mine)")
+        label = tr(u"Reaction %d of %d") % (self.i + 1, len(self.emojis))
         n = self.count(self.emojis[self.i])
         if n:
-            label = label + u", used %d times" % n
+            label = label + u", " + tr(u"used %d times") % n
         return label
 
 
@@ -1864,7 +1865,7 @@ class PlayerView(CanvasView):
             self.sound.play(1, 0, self.on_state)
         except:
             import sys
-            self.error = u"Cannot play: " + to_u(str(sys.exc_info()[1]))
+            self.error = tr(u"Cannot play:") + u" " + to_u(str(sys.exc_info()[1]))
         self.tick()
 
     def on_state(self, prev, cur, err):
@@ -1963,7 +1964,7 @@ class PlayerView(CanvasView):
         info = self.info
         H = self.HEADER_H
         g.rectangle((0, 0, w, H), fill=BLUE)
-        head = u"Now playing"
+        head = tr(u"Now playing")
         if self.track[1] > 1:
             head = head + u"  %d/%d" % (self.track[0] + 1, self.track[1])
         g.text((12, 30), head, fill=WHITE, font=font("title"))
@@ -2006,9 +2007,9 @@ class PlayerView(CanvasView):
         t2 = u"%d:%02d" % (total / 60, total % 60)
         g.text((20, by + 22), t1, fill=0x8CA2B5, font=font("small"))
         g.text((w - 20 - width(g, t2, "small"), by + 22), t2, fill=0x8CA2B5, font=font("small"))
-        hint = u"Centre: play/pause   4/6: -10s/+10s"
+        hint = tr(u"Centre: play/pause   4/6: -10s/+10s")
         if self.track[1] > 1:
-            hint = u"5: pause  4/6: -10/+10s  2/8: prev/next"
+            hint = tr(u"5: pause  4/6: -10/+10s  2/8: prev/next")
         if self.error:
             hint = self.error
         g.text((max((w - width(g, hint, "small")) / 2, 4), h - 10), fit(g, hint, "small", w - 8),
@@ -2372,10 +2373,10 @@ class ProfileView(CanvasView):
         p = cl.peer(key)
         out = []
         if p.get("phone"):
-            out.append((u"Mobile", u"+" + to_u(p["phone"])))
+            out.append((tr(u"Mobile"), u"+" + to_u(p["phone"])))
         if p.get("username"):
             if key[0] == "u":
-                out.append((u"Username", u"@" + to_u(p["username"])))
+                out.append((tr(u"Username"), u"@" + to_u(p["username"])))
             else:
                 out.append((tr(u"Link"), u"t.me/" + to_u(p["username"])))
         about = u""
@@ -2383,7 +2384,7 @@ class ProfileView(CanvasView):
             about = to_u(self.full.get("about", u""))
         if about:
             if key[0] == "u":
-                out.append((u"Bio", about))
+                out.append((tr(u"Bio"), about))
             else:
                 out.append((tr(u"Description"), about))
         if key[0] != "u" and p.get("members"):
@@ -2391,7 +2392,7 @@ class ProfileView(CanvasView):
             if p["kind"] == "channel":
                 label = tr(u"Subscribers")
             out.append((label, unicode(str(p["members"]))))
-        kinds = {"user": u"Personal chat", "bot": tr(u"Bot"), "self": u"Your cloud storage",
+        kinds = {"user": tr(u"Personal chat"), "bot": tr(u"Bot"), "self": tr(u"your cloud storage"),
                  "group": tr(u"Group"), "supergroup": tr(u"Group"), "channel": tr(u"Channel")}
         out.append((tr(u"Type"), kinds.get(p["kind"], u"Chat")))
         d = self.app.dialog_for(key)
@@ -2522,12 +2523,12 @@ class CallView(CanvasView):
         if st == "connected":
             a = self.app.audio_state
             if a == "connected":
-                return u"Connected " + self.elapsed()
+                return tr(u"Connected") + u" " + self.elapsed()
             if a == "reconnecting":
-                return u"Reconnecting..."
+                return tr(u"Reconnecting...")
             if a == "failed" or a == "ended":
-                return u"Audio failed"
-            return u"Connecting audio..."
+                return tr(u"Audio failed")
+            return tr(u"Connecting audio...")
         return to_u(cs["text"])
 
     def button(self, g, x1, y1, x2, y2, label, main, col, dim=0):
@@ -2559,11 +2560,11 @@ class CallView(CanvasView):
         g.rectangle((x1 - 1, y1 - 1, x1 + tw + 1, y1 + th + 1), outline=WHITE)
         if f is None:
             g.rectangle((x1, y1, x1 + tw, y1 + th), fill=0x0F1A2A)
-            l = u"Camera starting..."
+            l = tr(u"Camera starting...")
             if cv is not None and not cv.active():
-                l = u"No picture"
+                l = tr(u"No picture")
             elif cv is not None and not getattr(cv, "show_self", 1):
-                l = u"[7] show me"
+                l = u"[7] " + tr(u"show me")
             l = fit(g, l, "small", tw - 6)
             g.text((x1 + (tw - width(g, l, "small")) / 2, y1 + th / 2 + 4), l,
                    fill=GREY_LIGHT, font=font("small"))
@@ -2586,11 +2587,11 @@ class CallView(CanvasView):
         if app.call_video_failed():
             out.append(app.call_video_text())
         if app.call_peer_asked():
-            out.append(u"%s asks you to turn video on (press 4)" % to_u(app.client.short_name(key)))
+            out.append(tr(u"%s asks you to turn video on (press 4)") % to_u(app.client.short_name(key)))
         if app.call_peer_video():
             ps = app.call_peer_status()
             if not ps or app.call_peer_failed():
-                out.append(u"%s's video is on (cannot be shown on this phone)" %
+                out.append(tr(u"%s's video is on (cannot be shown on this phone)") %
                            to_u(app.client.short_name(key)))
             if ps:
                 out.append(ps)
@@ -2603,34 +2604,34 @@ class CallView(CanvasView):
         r = app.call_route()
         if muted:
             mc = self.RED
-            ml = u"Muted"
+            ml = tr(u"Muted")
         else:
             mc = self.BTN
-            ml = u"On"
+            ml = tr(u"On")
         f = getattr(self.app, "call_route_name", None)
         if f is not None:
             rl = f()
         elif r == 0:
-            rl = u"Earpiece"
+            rl = tr(u"Earpiece")
         elif r == 2:
-            rl = u"Auto"
+            rl = tr(u"Auto")
         else:
-            rl = u"Speaker"
-        self.button(g, 10, bt, 10 + bw, bt + 46, u"[1] Mic", ml, mc)
-        self.button(g, 16 + bw, bt, 16 + 2 * bw, bt + 46, u"[2] Sound", rl, self.BTN)
-        self.button(g, 22 + 2 * bw, bt, w - 10, bt + 46, u"[3] Call", u"End", self.RED)
+            rl = tr(u"Speaker")
+        self.button(g, 10, bt, 10 + bw, bt + 46, u"[1] " + tr(u"Mic"), ml, mc)
+        self.button(g, 16 + bw, bt, 16 + 2 * bw, bt + 46, u"[2] " + tr(u"Sound"), rl, self.BTN)
+        self.button(g, 22 + 2 * bw, bt, w - 10, bt + 46, u"[3] " + tr(u"Call"), tr(u"End"), self.RED)
         if row2:
             y2 = bt + 52
             hw = (w - 26) / 2
             if vid:
-                self.button(g, 10, y2, 10 + hw, y2 + 40, u"[4] Video", u"On", self.BTN_ON)
-                cam = u"Front"
+                self.button(g, 10, y2, 10 + hw, y2 + 40, u"[4] " + tr(u"Video"), tr(u"On"), self.BTN_ON)
+                cam = tr(u"Front")
                 if app.call_video_cam() == 0:
-                    cam = u"Rear"
-                self.button(g, w - 10 - hw, y2, w - 10, y2 + 40, u"[6] Camera", cam, self.BTN)
+                    cam = tr(u"Rear")
+                self.button(g, w - 10 - hw, y2, w - 10, y2 + 40, u"[6] " + tr(u"Camera"), cam, self.BTN)
             else:
-                self.button(g, 10, y2, 10 + hw, y2 + 40, u"[4] Video", tr(u"Off"), self.BTN)
-                self.button(g, w - 10 - hw, y2, w - 10, y2 + 40, u"[6] Camera", u"-",
+                self.button(g, 10, y2, 10 + hw, y2 + 40, u"[4] " + tr(u"Video"), tr(u"Off"), self.BTN)
+                self.button(g, w - 10 - hw, y2, w - 10, y2 + 40, u"[6] " + tr(u"Camera"), u"-",
                             self.BTN_DIM, 1)
 
     def paint_peer(self, g, w, h, pf, status, name):
@@ -2682,9 +2683,9 @@ class CallView(CanvasView):
             self.paint_selfview(g, w - pw - 6, ay + ah - ph - 6, pw, ph)
         if not self.full:
             self.paint_buttons(g, w, top + 4, vid, row2)
-        hint = u"8: show buttons    Right: End call"
+        hint = tr(u"8: show buttons") + u"    " + tr(u"Right: End call")
         if not self.full:
-            hint = u"8: full screen    Right: End call"
+            hint = tr(u"8: full screen") + u"    " + tr(u"Right: End call")
         if self.full:
             g.rectangle((0, h - 20, w, h), fill=CALL_BG)
             hint = fit(g, hint, "small", w - 10)
@@ -2769,13 +2770,13 @@ class CallView(CanvasView):
                 if n != vt:
                     lines = lines + wrap(g, n, "small", cw, 4)
             if app.call_video_on():
-                lines.append(u"[7] hide/show my picture")
+                lines.append(u"[7] " + tr(u"hide/show my picture"))
             for l in lines[:7]:
                 g.text((10, ly), l, fill=GREY_LIGHT, font=font("small"))
                 ly = ly + 14
         else:
             if st == "connected" and cs["emoji"] and not notes:
-                l = u"Key: " + to_u(cs["emoji"])
+                l = tr(u"Key:") + u" " + to_u(cs["emoji"])
                 y = y + 14
                 g.text(((w - width(g, l, "small")) / 2, y), l, fill=GREY_LIGHT, font=font("small"))
             for note in notes:
@@ -2792,18 +2793,18 @@ class CallView(CanvasView):
         elif st == "incoming":
             hw = (w - 26) / 2
             self.button(g, 10, bt, 10 + hw, bt + 46, u"[OK] ", tr(u"Accept"), self.BTN_ON)
-            self.button(g, w - 10 - hw, bt, w - 10, bt + 46, u"[Right key]", tr(u"Decline"), self.RED)
+            self.button(g, w - 10 - hw, bt, w - 10, bt + 46, tr(u"[Right key]"), tr(u"Decline"), self.RED)
         elif st != "ended":
-            self.button(g, 10, bt, w - 10, bt + 46, u"[OK] or right key", tr(u"Hang up"), self.RED)
+            self.button(g, 10, bt, w - 10, bt + 46, tr(u"[OK] or right key"), tr(u"Hang up"), self.RED)
         # ---- bottom line: what the softkeys do
         if app.busy:
             hint = app.busy
         elif st == "incoming":
-            hint = u"Left: Options     Right: Decline"
+            hint = tr(u"Left: Options") + u"     " + tr(u"Right: Decline")
         elif st == "ended":
-            hint = u"OK: Close"
+            hint = tr(u"OK: Close")
         else:
-            hint = u"Left: Options     Right: End call"
+            hint = tr(u"Left: Options") + u"     " + tr(u"Right: End call")
         hint = fit(g, hint, "small", w - 10)
         g.text(((w - width(g, hint, "small")) / 2, h - 6), hint, fill=GREY_LIGHT,
                font=font("small"))
@@ -2821,7 +2822,7 @@ class QrView(CanvasView):
     def __init__(self, app):
         CanvasView.__init__(self, app)
         self.rows = None
-        self.msg = u"Getting the code..."
+        self.msg = tr(u"Getting the code...")
 
     def set_code(self, rows, msg):
         if rows is not None:
@@ -2865,8 +2866,8 @@ class QrView(CanvasView):
         if self.msg:
             g.text((10, y + 12), self.msg, fill=0xCC0000, font=font("small"))
             y = y + 20
-        for ll in wrap(g, u"On your other device: Telegram > Settings > Devices > "
-                       u"Link Desktop Device, then scan this code.", "small", w - 20, 4):
+        for ll in wrap(g, tr(u"On your other device: Telegram > Settings > Devices > "
+                          u"Link Desktop Device, then scan this code."), "small", w - 20, 4):
             if y > h - 8:
                 break
             g.text((10, y + 12), ll, fill=GREY, font=font("small"))

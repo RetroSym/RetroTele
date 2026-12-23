@@ -224,6 +224,8 @@ app.net = FakeNet()
 app.dir = TMP + os.sep
 app.cfg = tgclient.Store(TMP + "/s.txt")
 app.store = tgclient.Store(TMP + "/x.txt")
+import lang
+lang.load(os.environ.get("RT_LANG", "en"))   # RT_LANG=ru etc.: check that translations fit
 app.cfg.set("api_id", 1); app.cfg.set("api_hash", "a" * 32); app.cfg.set("apid", 1)
 app.setup_ap = lambda force=0: 1
 app.media = tgui.Media(app, TMP + os.sep)

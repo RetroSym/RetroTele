@@ -195,11 +195,11 @@ def err_msg(e):
     if isinstance(e, RpcError):
         m = e.message
         if m[:11] == "FLOOD_WAIT_":
-            return u"Telegram asks to wait %s seconds before trying again." % m[11:]
+            return tr(u"Telegram asks to wait %s seconds before trying again.") % m[11:]
         if ERRORS.has_key(m):
             return tr(ERRORS[m])
         if m[:10] == "FILE_PART_" and m[-8:] == "_MISSING":
-            return u"Telegram lost part of the file. Try again."
+            return tr(u"Telegram lost part of the file. Try again.")
         if m == "cannot read file":
             return tr(u"Cannot read the file.")
         return to_u("%s (%d)" % (m, e.code))
@@ -991,7 +991,7 @@ class App:
         for f in self.filters:
             title = to_u(f["title"]).strip()
             if not title:
-                title = u"Folder"
+                title = tr(u"Folder")
             if have.has_key(title.lower()):
                 continue
             have[title.lower()] = 1
@@ -1133,9 +1133,9 @@ class App:
         n = 0
         for r in rows:
             n = n + (r.get("unread") or 0)
-        label = u"%d chats" % len(rows)
+        label = tr(u"%d chats") % len(rows)
         if len(rows) == 1:
-            label = u"1 chat"
+            label = tr(u"1 chat")
         return {"archived_row": 1, "key": "archived", "unread": n, "mark": 0,
                 "preview": label, "sender": u"", "time": u"", "top": 0, "out": 0,
                 "muted": 0, "read_out": 0}
@@ -1248,7 +1248,7 @@ class App:
         self.loading_older = 0
         self.done_wait()
         self.log("load failed: " + to_b(err_msg(e)))
-        self.show_toast(u"Could not load", err_msg(e))
+        self.show_toast(tr(u"Could not load"), err_msg(e))
 
     def dialog_for(self, key):
         for d in self.dialogs:
@@ -1277,7 +1277,7 @@ class App:
         r = self.list_view.current()
         if r is not None and not r.get("archived_row") and r["key"][0] == "u" and \
                 self.client.peer(r["key"]).get("phone"):
-            m.append((u"Call " + one_line(self.client.short_name(r["key"]), 20),
+            m.append((tr(u"Call %s") % one_line(self.client.short_name(r["key"]), 20),
                       lambda self=self, k=r["key"]: self.call_peer(k)))
         if self.upload is not None:
             m.append((tr(u"Cancel upload"), self.cancel_upload))
@@ -1353,7 +1353,7 @@ class App:
                 n = n + 1
         self.dialogs_changed()
         self.redraw()
-        self.show_toast(tr(u"Done"), u"%d chats marked as read" % n)
+        self.show_toast(tr(u"Done"), tr(u"%d chats marked as read") % n)
 
     def call_peer(self, key):
         p = self.client.peer(key)
@@ -1504,9 +1504,9 @@ class App:
         m.append((tr(u"Read selected message"), self.read_selected))
         m.append((tr(u"Search in chat"), self.search_chat))
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
-            m.append((u"Telegram call", lambda self=self, k=key: self.telegram_call(k)))
+            m.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
         if key[0] == "u" and self.client.peer(key).get("phone"):
-            m.append((u"Call " + one_line(self.client.short_name(key), 20),
+            m.append((tr(u"Call %s") % one_line(self.client.short_name(key), 20),
                       lambda self=self, k=key: self.call_peer(k)))
         if self.upload is not None:
             m.append((tr(u"Cancel upload"), self.cancel_upload))
@@ -1625,7 +1625,7 @@ class App:
         for m in msgs:
             t = to_u(self.client.preview(m))
             if not t:
-                t = u"(no text)"
+                t = tr(u"(no text)")
             head = self.hhmm(m["date"])
             if self.client.is_group(key) and m.get("from_key") and not m["out"]:
                 head = head + u" " + to_u(self.client.short_name(m["from_key"]))
@@ -1658,7 +1658,7 @@ class App:
         return 0
 
     def fetch_around(self, key, mid):
-        self.status(u"Finding message...")
+        self.status(tr(u"Finding message..."))
         self.client.get_history(key, lambda msgs, self=self, key=key:
                                 self.got_around(key, msgs), self.load_failed,
                                 offset_id=mid + 1)
@@ -1679,7 +1679,7 @@ class App:
         jm = self.jump_mid
         self.jump_mid = None
         if jm is not None and jm[0] == key and not self.focus_message(key, jm[1]):
-            appuifw.note(u"That message is not available any more.", "info")
+            appuifw.note(tr(u"That message is not available any more."), "info")
         if key == self.chat_key:
             self.redraw()
 
@@ -1696,14 +1696,14 @@ class App:
     def reply_selected(self):
         m = self.selected_message()
         if m is None:
-            appuifw.note(u"Select a message with up/down first.", "info")
+            appuifw.note(tr(u"Select a message with up/down first."), "info")
             return
         self.compose(m["id"])
 
     def read_selected(self):
         m = self.selected_message()
         if m is None:
-            appuifw.note(u"Select a message with up/down first.", "info")
+            appuifw.note(tr(u"Select a message with up/down first."), "info")
             return
         self.show_text(m)
 
@@ -1736,13 +1736,13 @@ class App:
                 items.append(tr(u"Vote in poll"))
                 acts.append(lambda self=self, m=m: self.vote_poll(m))
         if m.get("buttons"):
-            items.append(u"Bot buttons")
+            items.append(tr(u"Bot buttons"))
             acts.append(lambda self=self, m=m: self.bot_buttons(m))
         if not m["service"]:
             items.append(tr(u"Forward"))
             acts.append(lambda self=self, m=m: self.forward_message(m))
         if m.get("photo") and not video:
-            items.append(u"View picture")
+            items.append(tr(u"View picture"))
             acts.append(lambda self=self, m=m: self.view_photo(m))
         if m.get("photo_file"):
             items.append(tr(u"Save picture (original)"))
@@ -1758,7 +1758,7 @@ class App:
                 label = tr(u"Save video")
             items.append(label)
             acts.append(lambda self=self, m=m: self.save_file(m))
-        items.append(u"Read full message")
+        items.append(tr(u"Read full message"))
         acts.append(lambda self=self, m=m: self.show_text(m))
         if m["out"] and not m["service"] and not m["media"] and m["text"]:
             items.append(tr(u"Edit"))
@@ -1768,7 +1768,7 @@ class App:
             acts.append(lambda self=self, m=m: self.delete_message(m))
         if m.get("from_key") and m["from_key"] != self.chat_key and not m["out"] and \
                 m["from_key"][0] == "u":
-            items.append(u"Message " + to_u(self.client.short_name(m["from_key"])))
+            items.append(tr(u"Message %s") % to_u(self.client.short_name(m["from_key"])))
             acts.append(lambda self=self, k=m["from_key"]: self.open_chat(k))
         if m["text"] and not m["service"]:
             items.append(tr(u"Copy text"))
@@ -2241,7 +2241,7 @@ class App:
             if self.screen == "chat" and self.chat_key == key:
                 self.open_player(info, p)
             else:
-                self.show_toast(u"Downloaded", title + u": select it to play")
+                self.show_toast(tr(u"Downloaded"), title + u": " + tr(u"select it to play"))
 
         def fail(e, self=self, info=info):
             if self.downloads.has_key(info["id"]):
@@ -2260,7 +2260,7 @@ class App:
                 v.track = (i, len(tracks))
         self.view = v
         v.show()
-        menu = [(u"Play / pause", v.toggle)]
+        menu = [(tr(u"Play / pause"), v.toggle)]
         if v.track[1] > 1:
             menu = menu + [(tr(u"Next track"), lambda self=self: self.play_step(1)),
                            (tr(u"Previous track"), lambda self=self: self.play_step(-1))]
@@ -2345,7 +2345,7 @@ class App:
         if m["media"]:
             body = u"[" + to_u(m["media"]) + u"]\n" + body
         if m.get("fwd"):
-            body = u"Forwarded from " + to_u(m["fwd"]) + u"\n" + body
+            body = tr(u"Forwarded from %s") % to_u(m["fwd"]) + u"\n" + body
         t.set(head + u"\n\n" + body)
         appuifw.app.body = t
         appuifw.app.title = to_u(self.client.peer_name(self.chat_key))
@@ -2514,9 +2514,9 @@ class App:
         v.show()
         menu = [(u"Send message", self.back_to_chat)]
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
-            menu.append((u"Telegram call", lambda self=self, k=key: self.telegram_call(k)))
+            menu.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
         if key[0] == "u" and self.client.peer(key).get("phone"):
-            menu.append((u"Call " + one_line(self.client.short_name(key), 20),
+            menu.append((tr(u"Call %s") % one_line(self.client.short_name(key), 20),
                          lambda self=self, k=key: self.call_peer(k)))
         d = self.dialog_for(key)
         if d is not None and self.client.peer(key)["kind"] != "self":
@@ -2541,9 +2541,9 @@ class App:
                 d["muted"] = flag
                 self.dialogs_changed()
             if flag:
-                self.show_toast(u"Muted", to_u(self.client.peer_name(key)))
+                self.show_toast(tr(u"Muted"), to_u(self.client.peer_name(key)))
             else:
-                self.show_toast(u"Unmuted", to_u(self.client.peer_name(key)))
+                self.show_toast(tr(u"Unmuted"), to_u(self.client.peer_name(key)))
             if self.screen == "profile":
                 self.view_profile()
         self.client.set_mute(key, flag, ok, self.load_failed)
@@ -2594,7 +2594,7 @@ class App:
         title = u"To " + one_line(self.client.short_name(key), 24)
         if reply_to:
             q = self.quote_for(key, reply_to)
-            title = u"Reply to " + one_line(q[0], 20)
+            title = tr(u"Reply to %s") % one_line(q[0], 20)
         appuifw.app.title = title
         self.editor = appuifw.Text()
         try:
@@ -2602,7 +2602,7 @@ class App:
         except:
             pass
         if editing is not None:
-            title = u"Edit message"
+            title = tr(u"Edit message")
             appuifw.app.title = title
             self.editor.set(to_u(editing["text"]))
         else:
@@ -2633,7 +2633,7 @@ class App:
 
     def paste(self):
         if not self.clipboard:
-            appuifw.note(u"Nothing has been copied yet.", "info")
+            appuifw.note(tr(u"Nothing has been copied yet."), "info")
             return
         try:
             cur = self.editor.get()
@@ -2709,7 +2709,7 @@ class App:
         d = self.dialog_for(key)
         if d is not None:
             d["preview"] = to_b(text)
-            d["sender"] = "You"
+            d["sender"] = tgclient.you()
             d["out"] = 1
             d["date"] = self.now()
             if msg is not None:
@@ -2797,12 +2797,12 @@ class App:
         title = one_line(items[0][1], 30)
         if len(items) > 1:
             title = u"%d files" % len(items)
-        c = appuifw.popup_menu([tr(u"Send"), u"Add caption and send", tr(u"Cancel")], title)
+        c = appuifw.popup_menu([tr(u"Send"), tr(u"Add caption and send"), tr(u"Cancel")], title)
         if c is None or c == 2:
             return
         caption = u""
         if c == 1:
-            caption = appuifw.query(u"Caption", "text", u"")
+            caption = appuifw.query(tr(u"Caption"), "text", u"")
             if caption is None:
                 caption = u""
             caption = caption.strip()[:1000]
@@ -2890,13 +2890,13 @@ class App:
         self.done_wait()
         if q is not None and q["i"] + 1 < len(q["items"]):
             q["i"] = q["i"] + 1
-            if appuifw.query(u"Not sent: " + err_msg(e) + u" Continue with the rest?", "query"):
+            if appuifw.query(tr(u"Not sent:") + u" " + err_msg(e) + u" " + tr(u"Continue with the rest?"), "query"):
                 self.next_upload()
                 return
             self.queue = None
         else:
             self.queue = None
-            appuifw.note(u"Not sent: " + err_msg(e), "error")
+            appuifw.note(tr(u"Not sent:") + u" " + err_msg(e), "error")
         self.update_menu_for_upload()
 
     def cancel_upload(self):
@@ -2914,7 +2914,7 @@ class App:
 
     def send_failed(self, e):
         self.done_wait()
-        appuifw.note(u"Not sent: " + err_msg(e), "error")
+        appuifw.note(tr(u"Not sent:") + u" " + err_msg(e), "error")
 
     def add_message(self, key, msg):
         msgs = self.msgs.get(key)
@@ -2977,13 +2977,13 @@ class App:
             revokes = [1]
         elif m["out"] or key[0] == "c":
             if key[0] == "u" and key != "u%d" % (self.client.me or 0):
-                choices.append(u"Delete for me and " + to_u(name))
+                choices.append(tr(u"Delete for me and %s") % to_u(name))
                 revokes.append(1)
             elif key[0] == "c":
                 choices.append(tr(u"Delete for everyone"))
                 revokes.append(1)
         elif key[0] == "u" and key != "u%d" % (self.client.me or 0):
-            choices.append(u"Delete for me and " + to_u(name))
+            choices.append(tr(u"Delete for me and %s") % to_u(name))
             revokes.append(1)
         i = appuifw.popup_menu(choices, tr(u"Delete message?"))
         if i is None:
@@ -3236,16 +3236,16 @@ class App:
         """What the [2] Sound button and the menu show: the current output."""
         r = self.call_route()
         if r == 0:
-            return u"Earpiece"
+            return tr(u"Earpiece")
         if r == 1:
-            return u"Speaker"
+            return tr(u"Speaker")
         if self.call_bt() and self.bt_experimental():
             ca = self.call_audio
             to = getattr(ca, "tel_out", -1)
             if to == 5 or to == -1:
                 return u"Bluetooth"
             return u"Bluetooth?"            # asked for, not (yet) confirmed by the phone
-        return u"Auto"
+        return tr(u"Auto")
 
     def call_pick_route(self, n):
         """Sound output chosen by the user (no automatic Bluetooth switch after that)."""
@@ -3495,13 +3495,13 @@ class App:
                     m.append((u"Mute microphone", self.call_toggle_mute))
                 if self.call_bt() and self.bt_experimental():
                     # experimental: a Bluetooth headset is connected
-                    m.append((u"Sound: " + self.call_route_name(), (
+                    m.append((tr(u"Sound") + u": " + self.call_route_name(), (
                         (u"Bluetooth headset", lambda self=self: self.call_pick_route(2)),
-                        (u"Speaker", lambda self=self: self.call_pick_route(1)),
+                        (tr(u"Speaker"), lambda self=self: self.call_pick_route(1)),
                         (u"Phone earpiece", lambda self=self: self.call_pick_route(0)))))
                 else:
-                    m.append((u"Sound: " + self.call_route_name(), (
-                        (u"Speaker", lambda self=self: self.call_pick_route(1)),
+                    m.append((tr(u"Sound") + u": " + self.call_route_name(), (
+                        (tr(u"Speaker"), lambda self=self: self.call_pick_route(1)),
                         (u"Phone earpiece", lambda self=self: self.call_pick_route(0)))))
                 if self.call_bt() and self.bt_experimental():
                     m.append((u"Bluetooth test", self.call_bt_test))
@@ -3593,7 +3593,7 @@ class App:
             d["preview"] = msg["text"]
         d["sender"] = ""
         if msg["out"]:
-            d["sender"] = "You"
+            d["sender"] = tgclient.you()
         elif self.client.is_group(key) and msg.get("from_key"):
             d["sender"] = self.client.short_name(msg["from_key"])
         d["date"] = msg["date"]
