@@ -53,6 +53,7 @@ If it isn't on, the install fails with **"Update error"** or **"requested applic
 - Live incoming messages with a small banner, or a small global note while RetroTele is in the background (muted chats stay quiet); choose Off / In-app banner / Popup in Settings. Plus read receipts and online status
 - **Typing indicator** both ways: they see `typing...` while you write; their typing shows in the chat header and in the chat-list row
 - **Reactions**: select a message > React and pick from a scrollable strip of emoji (left/right to scroll, Select to send; the last slot removes your reaction). The chips under the bubble update live
+- **Copy link** of a message in a channel or group (a t.me link, pasted like copied text), and **Settings > Clear cache** deletes the cached pictures and audio and shows how much space it freed (files you saved stay)
 - **Copy text** from the message menu, then *Paste* it in the message box (this Python has no system clipboard), and the folder tabs show how many chats are unread
 - Search your chats and contacts, or open any @username
 - **Forum topics**: a group with topics opens on its list of topics (unread count and last message for each); open one to read and write in it as a normal chat, replies stay inside the topic, Back returns to the topics

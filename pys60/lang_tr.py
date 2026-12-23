@@ -162,4 +162,10 @@ T = {
     u"Back to topics": u"Konulara d\u00f6n",
     u"Loading topics...": u"Konular y\u00fckleniyor...",
     u"closed": u"kapal\u0131",
+    u"Copy link": u"Ba\u011flant\u0131y\u0131 kopyala",
+    u"Getting link...": u"Ba\u011flant\u0131 al\u0131n\u0131yor...",
+    u"Clear cache": u"\u00d6nbelle\u011fi temizle",
+    u"The cache is empty.": u"\u00d6nbellek bo\u015f.",
+    u"Delete cached pictures and audio (%s)? Saved files stay.": u"\u00d6nbellekteki resim ve sesler silinsin mi (%s)? Kaydedilen dosyalar kal\u0131r.",
+    u"Cache cleared: %s freed.": u"\u00d6nbellek temizlendi: %s bo\u015fald\u0131.",
 }

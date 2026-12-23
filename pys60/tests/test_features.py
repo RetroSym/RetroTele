@@ -192,6 +192,41 @@ app.open_chat("u42")
 assert app.shown[-1] == ("chat", "u42")
 print "forum topics OK"
 
+# ================================================================ 2. message link, clear cache
+replies["channels.exportMessageLink"] = {"_": "exportedMessageLink", "link": "https://t.me/c/50/11", "html": ""}
+app = StubApp()
+app.chat_key = "h50"
+app.copy_link({"id": 11})
+f = calls[-1]
+assert f["_"] == "channels.exportMessageLink" and f["id"] == 11 and f["channel"]["access_hash"] == 3, f
+assert app.clipboard == u"https://t.me/c/50/11"
+# the menu offers it only in channels / supergroups
+items = []
+appuifw.popup_menu = lambda it, title=None: (items.append(list(it)), None)[1]
+m = {"id": 11, "key": "h50", "out": 0, "text": "hi", "media": "", "service": 0, "from_key": "u42",
+     "photo": None, "audio": None, "file": None, "poll": None, "buttons": None, "photo_file": None}
+app.message_menu(m)
+assert u"Copy link" in items[-1], items[-1]
+app.chat_key = "u42"
+app.message_menu(dict(m, key="u42"))
+assert u"Copy link" not in items[-1]
+appuifw.popup_menu = popup_menu
+
+md = os.path.join(TMP, "media") + os.sep
+os.mkdir(md); os.mkdir(md + "Pictures")
+open(md + "p1m.jpg", "wb").write("x" * 3000)
+open(md + "77.mp3", "wb").write("x" * 2000)
+open(md + "Pictures" + os.sep + "kept.jpg", "wb").write("x" * 10)
+app.media.folder = md
+del notes[:]
+answers[:] = [1]
+app.clear_cache()
+assert notes[-1] == u"Cache cleared: 4 KB freed.", notes
+assert sorted(os.listdir(md)) == ["Pictures"] and os.listdir(md + "Pictures") == ["kept.jpg"]
+app.clear_cache()
+assert notes[-1] == u"The cache is empty."
+print "link + cache OK"
+
 # ================================================================ every call serializes
 import tl
 W = tl.Writer(tl.Schema(os.path.join(HERE, "..", "schema.txt")))

@@ -1771,6 +1771,9 @@ class App:
         if m["text"] and not m["service"]:
             items.append(tr(u"Copy text"))
             acts.append(lambda self=self, m=m: self.copy_text(m))
+        if self.chat_key and self.chat_key[0] == "h" and m["id"] > 0 and not m["service"]:
+            items.append(tr(u"Copy link"))
+            acts.append(lambda self=self, m=m: self.copy_link(m))
         if m["id"] and not m["service"]:
             items.append(tr(u"React"))
             acts.append(lambda self=self, m=m: self.react(m))
@@ -1785,12 +1788,66 @@ class App:
         if not text:
             appuifw.note(tr(u"Nothing to copy."), "info")
             return
+        self.put_clipboard(text)
+
+    def put_clipboard(self, text):
         self.clipboard = to_u(text)
         try:
             appuifw.app.set_clipboard(self.clipboard)
         except:
             pass                   # no system clipboard on this build
         self.show_toast(tr(u"Copied"), u"Paste it with Options > Paste while writing")
+
+    def copy_link(self, m):
+        """t.me link of a message in a channel or supergroup (channels.exportMessageLink)."""
+        key = self.chat_key
+        self.status(tr(u"Getting link..."))
+
+        def ok(link, self=self):
+            self.done_wait()
+            if link:
+                self.put_clipboard(link)
+        self.client.message_link(key, m["id"], ok, self.load_failed)
+
+    def cache_files(self):
+        """Thumbnails and playback copies: the files right in the media folder.
+        Saved files live in its subfolders (Pictures, Sounds...) and are kept."""
+        out = []
+        base = self.media.folder
+        try:
+            names = os.listdir(base)
+        except:
+            names = []
+        for n in names:
+            p = base + n
+            if os.path.isfile(p):
+                out.append(p)
+        return out
+
+    def clear_cache(self):
+        files = self.cache_files()
+        size = 0
+        for p in files:
+            try:
+                size = size + os.path.getsize(p)
+            except:
+                pass
+        if not files:
+            appuifw.note(tr(u"The cache is empty."), "info")
+            return
+        if not appuifw.query(tr(u"Delete cached pictures and audio (%s)? Saved files stay.") %
+                             tgui.file_size(size), "query"):
+            return
+        self.media.drop_jobs()
+        freed = 0
+        for p in files:
+            try:
+                n = os.path.getsize(p)
+                os.remove(p)
+                freed = freed + n
+            except:
+                pass             # in use (a playing track): left for next time
+        appuifw.note(tr(u"Cache cleared: %s freed.") % tgui.file_size(freed), "info")
 
     # Telegram's default reactions as UTF-8 bytes: the phone's unicode type is
     # UCS-2, so an astral emoji decoded here would be two bogus code points
@@ -3641,7 +3698,7 @@ class App:
         nm = [tr(u"Notifications: off"), tr(u"Notifications: banner"),
               tr(u"Notifications: system popup")][self.notify_mode()]
         items = [tr(u"Access point"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
-                 nm, tr(u"Language")]
+                 nm, tr(u"Language"), tr(u"Clear cache")]
         i = appuifw.popup_menu(items, tr(u"Settings"))
         if i == 0:
             if self.setup_ap(1):
@@ -3703,6 +3760,8 @@ class App:
                               u"background."][j], "info")
         elif i == 8:
             self.pick_language()
+        elif i == 9:
+            self.clear_cache()
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")

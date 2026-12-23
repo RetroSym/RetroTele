@@ -1738,6 +1738,15 @@ class Client:
         self.send_discard(cs, "phoneCallDiscardReasonDisconnect", 0)
         self.call_state(cs, "ended", "Call failed: " + why)
 
+    def message_link(self, key, mid, on_ok, on_err):
+        """on_ok(link): t.me link of message mid in channel / supergroup key."""
+        def ok(res, on_ok=on_ok):
+            on_ok(res.get("link") or "")
+        self.call({"_": "channels.exportMessageLink", "id": mid,
+                   "channel": {"_": "inputChannel", "channel_id": long(key[1:]),
+                               "access_hash": self.peer(key).get("hash", 0)},
+                   "thread": self.topic_of.get(key, 0) > 1 or None}, ok, on_err)
+
     def mark_read(self, key, max_id):
         if self.topic_of.get(key):
             f = {"_": "messages.readDiscussion", "peer": self.input_peer(key),

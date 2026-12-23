@@ -162,4 +162,10 @@ T = {
     u"Back to topics": u"Retour aux sujets",
     u"Loading topics...": u"Chargement des sujets...",
     u"closed": u"ferm\u00e9",
+    u"Copy link": u"Copier le lien",
+    u"Getting link...": u"Obtention du lien...",
+    u"Clear cache": u"Vider le cache",
+    u"The cache is empty.": u"Le cache est vide.",
+    u"Delete cached pictures and audio (%s)? Saved files stay.": u"Supprimer les images et sons en cache (%s) ? Les fichiers enregistr\u00e9s restent.",
+    u"Cache cleared: %s freed.": u"Cache vid\u00e9 : %s lib\u00e9r\u00e9s.",
 }

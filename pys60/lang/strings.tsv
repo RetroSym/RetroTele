@@ -160,3 +160,9 @@ Open topic	Открыть тему	Відкрити тему	Thema öffnen	Abrir
 Back to topics	К темам	До тем	Zurück zu den Themen	Volver a los temas	Retour aux sujets	Voltar aos tópicos	Konulara dön
 Loading topics...	Загрузка тем...	Завантаження тем...	Themen werden geladen...	Cargando temas...	Chargement des sujets...	Carregando tópicos...	Konular yükleniyor...
 closed	закрыта	закрита	geschlossen	cerrado	fermé	fechado	kapalı
+Copy link	Копировать ссылку	Копіювати посилання	Link kopieren	Copiar enlace	Copier le lien	Copiar link	Bağlantıyı kopyala
+Getting link...	Получение ссылки...	Отримання посилання...	Link wird geholt...	Obteniendo enlace...	Obtention du lien...	Obtendo link...	Bağlantı alınıyor...
+Clear cache	Очистить кэш	Очистити кеш	Cache leeren	Borrar caché	Vider le cache	Limpar cache	Önbelleği temizle
+The cache is empty.	Кэш пуст.	Кеш порожній.	Der Cache ist leer.	La caché está vacía.	Le cache est vide.	O cache está vazio.	Önbellek boş.
+Delete cached pictures and audio (%s)? Saved files stay.	Удалить кэш картинок и аудио (%s)? Сохранённые файлы останутся.	Видалити кеш зображень і аудіо (%s)? Збережені файли залишаться.	Zwischengespeicherte Bilder und Audio löschen (%s)? Gespeicherte Dateien bleiben.	¿Borrar imágenes y audio en caché (%s)? Los archivos guardados se quedan.	Supprimer les images et sons en cache (%s) ? Les fichiers enregistrés restent.	Apagar imagens e áudio em cache (%s)? Os arquivos salvos ficam.	Önbellekteki resim ve sesler silinsin mi (%s)? Kaydedilen dosyalar kalır.
+Cache cleared: %s freed.	Кэш очищен: освобождено %s.	Кеш очищено: звільнено %s.	Cache geleert: %s frei.	Caché borrada: %s liberados.	Cache vidé : %s libérés.	Cache limpo: %s liberados.	Önbellek temizlendi: %s boşaldı.
