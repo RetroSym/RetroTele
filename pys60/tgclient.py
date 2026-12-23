@@ -471,6 +471,7 @@ class Client:
         self.main_dc = int(store.get("main_dc", "2"))
         self.peers = {}        # key -> info dict (see peer_info)
         self.typing = {}       # key -> (expiry time, "Alice" in groups or "")
+        self.topic_of = {}     # forum key -> id of the topic open in it (1 = General)
         self.cs = None         # current Telegram call
         self.dh = None         # cached (g, p) from messages.getDhConfig
         self.verify = 0        # full msg_key check on received data (slow)
@@ -848,7 +849,7 @@ class Client:
                 "members": c.get("participants_count") or 0,
                 "can_write": not (kind == "channel" and not (c.get("creator") or
                                                               c.get("admin_rights"))),
-                "left": c.get("left", 0)}
+                "left": c.get("left", 0), "forum": c.get("forum", 0)}
         if old is not None:
             if not info["hash"]:
                 info["hash"] = old.get("hash", 0)
@@ -959,7 +960,7 @@ class Client:
              "date": m.get("date", 0), "text": "", "media": "", "reply_to": 0,
              "edited": 0, "fwd": "", "service": 0, "from": "", "from_key": None,
              "photo": None, "photo_file": None, "sticker": None, "audio": None,
-             "file": None, "poll": None, "buttons": None, "reactions": []}
+             "file": None, "poll": None, "buttons": None, "reactions": [], "topic": 0}
         if n == "messageEmpty":
             d["text"] = "Deleted message"
             d["service"] = 1
@@ -979,6 +980,13 @@ class Client:
         rt = m.get("reply_to")
         if type(rt) is type({}) and rt.get("reply_to_msg_id"):
             d["reply_to"] = rt["reply_to_msg_id"]
+            if rt.get("forum_topic"):
+                # in a forum topic: the topic id, plus a reply only when top id is set
+                d["topic"] = rt.get("reply_to_top_id") or rt["reply_to_msg_id"]
+                if not rt.get("reply_to_top_id"):
+                    d["reply_to"] = 0
+        if n == "messageService" and (m.get("action") or {}).get("_") == "messageActionTopicCreate":
+            d["topic"] = d["id"]
         if m.get("edit_date") and not m.get("edit_hide"):
             d["edited"] = 1
         if n == "messageService":
@@ -1168,15 +1176,69 @@ class Client:
         return 0
 
     def get_history(self, key, on_ok, on_err, offset_id=0, limit=20):
+        """One page, oldest first. In a forum with a topic open (topic_of), only
+        that topic's messages (messages.getReplies on the topic's first message)."""
+        topic = self.topic_of.get(key, 0)
+
         def ok(res, self=self, on_ok=on_ok):
             out = []
             for m in res.get("messages", []):
                 out.append(self.norm_message(m))
             out.reverse()   # oldest first
             on_ok(out)
-        self.call({"_": "messages.getHistory", "peer": self.input_peer(key),
-                   "offset_id": offset_id, "offset_date": 0, "add_offset": 0,
-                   "limit": limit, "max_id": 0, "min_id": 0, "hash": 0}, ok, on_err)
+        f = {"_": "messages.getHistory", "peer": self.input_peer(key),
+             "offset_id": offset_id, "offset_date": 0, "add_offset": 0,
+             "limit": limit, "max_id": 0, "min_id": 0, "hash": 0}
+        if topic:
+            f["_"] = "messages.getReplies"
+            f["msg_id"] = topic
+        self.call(f, ok, on_err)
+
+    def reply_obj(self, key, reply_to):
+        """InputReplyTo for a send: the reply, and the open forum topic if any."""
+        topic = self.topic_of.get(key, 0)
+        if topic > 1:
+            if reply_to and reply_to != topic:
+                return {"_": "inputReplyToMessage", "reply_to_msg_id": reply_to,
+                        "top_msg_id": topic}
+            return {"_": "inputReplyToMessage", "reply_to_msg_id": topic}
+        if reply_to:
+            return {"_": "inputReplyToMessage", "reply_to_msg_id": reply_to}
+        return None
+
+    def get_topics(self, key, on_ok, on_err, limit=50):
+        """Forum topics of a group: on_ok(rows), rows are {"id", "title", "unread",
+        "top", "preview", "date", "closed", "pinned"}, pinned first as sent."""
+        def ok(res, self=self, key=key, on_ok=on_ok):
+            msgs = {}
+            for m in res.get("messages", []):
+                msgs[m.get("id")] = m
+            rows = []
+            for t in res.get("topics", []):
+                if t.get("_") != "forumTopic":
+                    continue
+                preview = ""
+                date = t.get("date", 0)
+                top = msgs.get(t.get("top_message"))
+                if top is not None:
+                    nm = self.norm_message(top)
+                    preview = self.preview(nm)
+                    if nm["service"]:
+                        preview = nm["text"]
+                    elif nm["out"]:
+                        preview = "You: " + preview
+                    elif nm["from_key"] and nm["from_key"] != key:
+                        preview = self.short_name(nm["from_key"]) + ": " + preview
+                    date = nm["date"]
+                rows.append({"id": t["id"], "title": t.get("title") or "General",
+                             "unread": t.get("unread_count", 0),
+                             "top": t.get("top_message", 0), "preview": preview,
+                             "date": date, "closed": t.get("closed", 0),
+                             "pinned": t.get("pinned", 0)})
+            on_ok(rows)
+        self.call({"_": "messages.getForumTopics", "peer": self.input_peer(key),
+                   "offset_date": 0, "offset_id": 0, "offset_topic": 0,
+                   "limit": limit}, ok, on_err)
 
     def search_messages(self, key, query, on_ok, on_err, limit=20, offset_id=0):
         """messages.search in one chat, newest first."""
@@ -1193,7 +1255,8 @@ class Client:
         self.call({"_": "messages.search", "peer": self.input_peer(key), "q": query,
                    "filter": {"_": "inputMessagesFilterEmpty"}, "min_date": 0,
                    "max_date": 0, "offset_id": offset_id, "add_offset": 0,
-                   "limit": limit, "max_id": 0, "min_id": 0, "hash": 0}, ok, on_err)
+                   "limit": limit, "max_id": 0, "min_id": 0, "hash": 0,
+                   "top_msg_id": self.topic_of.get(key) or None}, ok, on_err)
 
     def send_text(self, key, text, on_ok, on_err, reply_to=0):
         if type(text) is type(u""):
@@ -1206,14 +1269,16 @@ class Client:
                 msg = {"id": res.get("id", 0), "key": key, "out": 1, "from": "You",
                        "from_key": "u%d" % (self.me or 0), "text": text, "media": "",
                        "date": res.get("date", self.server_time()), "reply_to": reply_to,
-                       "edited": 0, "fwd": "", "service": 0}
+                       "edited": 0, "fwd": "", "service": 0,
+                       "topic": self.topic_of.get(key, 0)}
             else:
                 self.handle_updates(res)
             on_ok(msg)
         f = {"_": "messages.sendMessage", "peer": self.input_peer(key),
              "message": text, "random_id": rid}
-        if reply_to:
-            f["reply_to"] = {"_": "inputReplyToMessage", "reply_to_msg_id": reply_to}
+        r = self.reply_obj(key, reply_to)
+        if r is not None:
+            f["reply_to"] = r
         self.call(f, ok, on_err)
 
     def send_file(self, key, path, caption, reply_to, progress, on_ok, on_err, note=None):
@@ -1753,8 +1818,64 @@ class Client:
         self.send_discard(cs, "phoneCallDiscardReasonDisconnect", 0)
         self.call_state(cs, "ended", "Call failed: " + why)
 
+    def get_sticker_sets(self, on_ok, on_err):
+        """Installed sticker packs: on_ok([{"id", "hash", "title", "count"}])."""
+        def ok(res, on_ok=on_ok):
+            out = []
+            for st in res.get("sets", []):
+                if st.get("archived") or st.get("masks") or st.get("emojis"):
+                    continue
+                out.append({"id": st["id"], "hash": st["access_hash"],
+                            "title": st.get("title") or "?", "count": st.get("count", 0)})
+            on_ok(out)
+        self.call({"_": "messages.getAllStickers", "hash": 0}, ok, on_err)
+
+    def get_sticker_set(self, pack, on_ok, on_err):
+        """Stickers of one pack: on_ok([{"doc": inputDocument, "emoji": alt}])."""
+        def ok(res, on_ok=on_ok):
+            out = []
+            for d in res.get("documents", []):
+                if d.get("_") != "document":
+                    continue
+                alt = ""
+                for a in d.get("attributes", []):
+                    if a.get("_") == "documentAttributeSticker":
+                        alt = a.get("alt") or ""
+                out.append({"doc": {"_": "inputDocument", "id": d["id"],
+                                    "access_hash": d["access_hash"],
+                                    "file_reference": d.get("file_reference") or ""},
+                            "emoji": alt})
+            on_ok(out)
+        self.call({"_": "messages.getStickerSet", "hash": 0,
+                   "stickerset": {"_": "inputStickerSetID", "id": pack["id"],
+                                  "access_hash": pack["hash"]}}, ok, on_err)
+
+    def send_sticker(self, key, sticker, reply_to, on_ok, on_err):
+        def ok(res, self=self, on_ok=on_ok):
+            self.handle_updates(res)
+            on_ok(res)
+        f = {"_": "messages.sendMedia", "peer": self.input_peer(key), "message": "",
+             "media": {"_": "inputMediaDocument", "id": sticker["doc"]},
+             "random_id": tgcrypto.random_long()}
+        r = self.reply_obj(key, reply_to)
+        if r is not None:
+            f["reply_to"] = r
+        self.call(f, ok, on_err)
+
+    def message_link(self, key, mid, on_ok, on_err):
+        """on_ok(link): t.me link of message mid in channel / supergroup key."""
+        def ok(res, on_ok=on_ok):
+            on_ok(res.get("link") or "")
+        self.call({"_": "channels.exportMessageLink", "id": mid,
+                   "channel": {"_": "inputChannel", "channel_id": long(key[1:]),
+                               "access_hash": self.peer(key).get("hash", 0)},
+                   "thread": self.topic_of.get(key, 0) > 1 or None}, ok, on_err)
+
     def mark_read(self, key, max_id):
-        if key[0] == "h":
+        if self.topic_of.get(key):
+            f = {"_": "messages.readDiscussion", "peer": self.input_peer(key),
+                 "msg_id": self.topic_of[key], "read_max_id": max_id}
+        elif key[0] == "h":
             f = {"_": "channels.readHistory", "max_id": max_id,
                  "channel": {"_": "inputChannel", "channel_id": long(key[1:]),
                              "access_hash": self.peer(key).get("hash", 0)}}
@@ -2174,8 +2295,9 @@ class Upload:
         f = {"_": "messages.sendMedia", "peer": self.c.input_peer(self.key),
              "media": self.media(as_document), "message": self.caption,
              "random_id": tgcrypto.random_long()}
-        if self.reply_to:
-            f["reply_to"] = {"_": "inputReplyToMessage", "reply_to_msg_id": self.reply_to}
+        r = self.c.reply_obj(self.key, self.reply_to)
+        if r is not None:
+            f["reply_to"] = r
         self.c.call(f, self.sent_ok, lambda e, self=self, d=as_document: self.sent_err(e, d))
 
     def sent_ok(self, res):

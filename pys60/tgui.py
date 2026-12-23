@@ -67,6 +67,39 @@ GREY = 0x707579
 GREY_LIGHT = 0xA7ABB0
 LINE = 0xE7EAED
 BG_CHAT = 0xC9DDEC       # chat background
+# Settings > Chat background: (name, top colour, bottom colour); same = solid
+CHAT_BACKGROUNDS = [(u"Telegram blue", BG_CHAT, BG_CHAT),
+                    (u"Mint", 0xD8F0E0, 0xA8D8B9),
+                    (u"Sunset", 0xFBE3C8, 0xE9A8B5),
+                    (u"Lavender", 0xE6E0F8, 0xB9AEE6),
+                    (u"Light grey", 0xE4E7EA, 0xE4E7EA),
+                    (u"Night", 0x2B3A4A, 0x121A24)]
+
+
+def mix(a, b, t, n):
+    """Colour t/n of the way from a to b."""
+    out = 0
+    for m in (65536, 256, 1):
+        x = (a / m) % 256
+        y = (b / m) % 256
+        out = out + (x + (y - x) * t / n) * m
+    return out
+
+
+def paint_background(g, w, h, preset):
+    """Solid colour, or a top-to-bottom gradient in 24 bands (fast enough per frame)."""
+    try:
+        name, a, b = CHAT_BACKGROUNDS[preset]
+    except:
+        name, a, b = CHAT_BACKGROUNDS[0]
+    if a == b:
+        g.clear(a)
+        return
+    n = 24
+    i = 0
+    while i < n:
+        g.rectangle((0, h * i / n, w, h * (i + 1) / n + 1), fill=mix(a, b, i, n - 1))
+        i = i + 1
 BUBBLE_IN = 0xFFFFFF
 BUBBLE_OUT = 0xE3FBC8
 TIME_IN = 0x8D969C
@@ -1755,7 +1788,10 @@ class ChatView(CanvasView):
         app = self.app
         cl = app.client
         key = self.key_
-        g.clear(BG_CHAT)
+        bg = 0
+        if hasattr(app, "chat_bg"):
+            bg = app.chat_bg()
+        paint_background(g, w, h, bg)
         msgs = self.messages()
         n = len(msgs)
         if self.sel < 0 or self.sel > n:
@@ -1878,8 +1914,13 @@ class ChatView(CanvasView):
         special = None
         if p["kind"] == "self":
             special = "saved"
-        self.header(g, w, cl.peer_name(key), cl.status_text(key), key, special,
-                    cl.is_online(key))
+        title = cl.peer_name(key)
+        sub = cl.status_text(key)
+        t = getattr(self.app, "topic", None)
+        if t is not None and t.get("key") == key:
+            title = t["title"]          # a forum topic: its name over the group's
+            sub = cl.peer_name(key)
+        self.header(g, w, title, sub, key, special, cl.is_online(key))
         self.hit(44, 0, w, self.HEADER_H, "right")      # name: chat info
         if TOUCH[0] and self.up_px > view:
             # a round "down" button back to the newest message
@@ -2144,11 +2185,11 @@ class ReactView(CanvasView):
 
     def paint(self, g, w, h):
         g.clear(WHITE)
-        self.header(g, w, tr(u"React"), self.app.client.peer_name(self.key_))
+        self.header(g, w, self.title(), self.app.client.peer_name(self.key_))
         y = self.HEADER_H + 20
         hint = u"Left / right to scroll, Select to send"
         if TOUCH[0]:
-            hint = u"Tap a reaction to send it, slide to see more"
+            hint = u"Tap one to send it, slide to see more"
         g.text((12, y), hint, fill=GREY, font=font("small"))
         top = y + 12
         g.rectangle((0, top, w, top + 72), fill=0xF1F3F5)
@@ -2180,15 +2221,48 @@ class ReactView(CanvasView):
                     g.line((x + 26, top + 26, x + 14, top + 38), outline=0x6B7680)
             i = i + 1
         ly = top + 98
-        if self.i >= len(self.emojis):
-            label = u"No reaction (remove mine)"
-        else:
-            label = u"Reaction %d of %d" % (self.i + 1, len(self.emojis))
-            n = self.count(self.emojis[self.i])
-            if n:
-                label = label + u", used %d times" % n
-        g.text((12, ly), label, fill=TEXT, font=font("text"))
+        g.text((12, ly), self.label(), fill=TEXT, font=font("text"))
         self.toast(g, w, h)
+
+    def title(self):
+        return tr(u"React")
+
+    def label(self):
+        if self.i >= len(self.emojis):
+            return u"No reaction (remove mine)"
+        label = u"Reaction %d of %d" % (self.i + 1, len(self.emojis))
+        n = self.count(self.emojis[self.i])
+        if n:
+            label = label + u", used %d times" % n
+        return label
+
+
+class StickerView(ReactView):
+    """One sticker pack as a strip. Stickers are WebP / Lottie / WebM, which this
+    phone cannot decode, so each one is shown as the emoji it stands for."""
+
+    def __init__(self, app, key, pack, stickers):
+        CanvasView.__init__(self, app)
+        self.key_ = key
+        self.msg = {}
+        self.pack = pack
+        self.stickers = stickers
+        self.emojis = []
+        for st in stickers:
+            self.emojis.append(st["emoji"])
+        self.slots = len(self.emojis)
+        self.i = 0
+        self.scroll = 0
+
+    def choose(self):
+        if 0 <= self.i < len(self.stickers):
+            self.app.send_sticker(self.stickers[self.i])
+
+    def title(self):
+        return to_u(self.pack["title"])
+
+    def label(self):
+        return tr(u"Sticker") + u" %d / %d" % (self.i + 1, len(self.stickers))
 
 
 # ---------------------------------------------------------------- photos
@@ -2397,6 +2471,8 @@ class PlayerView(CanvasView):
         self.pos = 0          # microseconds, while paused
         self.error = u""
         self.ticking = 0
+        self.track = (0, 1)   # (index, count) in the chat's audio playlist
+        self.stopping = 0     # a stop of ours, not the end of the track
 
     def start(self):
         try:
@@ -2409,6 +2485,15 @@ class PlayerView(CanvasView):
         self.tick()
 
     def on_state(self, prev, cur, err):
+        try:
+            import audio
+            ended = prev == audio.EPlaying and cur == audio.EOpen
+        except:
+            ended = 0
+        if ended and not self.stopping and self.sound is not None and not err:
+            # the track played to its end: the next audio of the chat follows
+            self.app.net.later(0.2, lambda self=self: self.app.view is self and
+                               self.app.play_step(1, 1))
         self.app.redraw_soon()
 
     def playing(self):
@@ -2427,8 +2512,10 @@ class PlayerView(CanvasView):
                     self.pos = self.sound.current_position()
                 except:
                     self.pos = 0
+                self.stopping = 1       # stays set while paused: the callback may come later
                 self.sound.stop()
             else:
+                self.stopping = 0
                 self.sound.play(1, 0, self.on_state)
                 if self.pos:
                     try:
@@ -2455,6 +2542,7 @@ class PlayerView(CanvasView):
         s = self.sound
         self.sound = None
         if s is not None:
+            self.stopping = 1
             try:
                 s.stop()
             except:
@@ -2482,13 +2570,20 @@ class PlayerView(CanvasView):
             self.skip(-10)
         elif k in ("right", "6"):
             self.skip(10)
+        elif k in ("up", "2"):
+            self.app.play_step(-1)
+        elif k in ("down", "8"):
+            self.app.play_step(1)
 
     def paint(self, g, w, h):
         g.clear(0x17212B)
         info = self.info
         H = self.HEADER_H
         g.rectangle((0, 0, w, H), fill=BLUE)
-        g.text((12, 30), u"Now playing", fill=WHITE, font=font("title"))
+        head = u"Now playing"
+        if self.track[1] > 1:
+            head = head + u"  %d/%d" % (self.track[0] + 1, self.track[1])
+        g.text((12, 30), head, fill=WHITE, font=font("title"))
         cx = w / 2
         cy = H + 70
         g.ellipse((cx - 44, cy - 44, cx + 44, cy + 44), fill=BLUE)
@@ -2529,8 +2624,12 @@ class PlayerView(CanvasView):
         g.text((20, by + 22), t1, fill=0x8CA2B5, font=font("small"))
         g.text((w - 20 - width(g, t2, "small"), by + 22), t2, fill=0x8CA2B5, font=font("small"))
         hint = u"Centre: play/pause   4/6: -10s/+10s"
+        if self.track[1] > 1:
+            hint = u"5: pause  4/6: -10/+10s  2/8: prev/next"
         if TOUCH[0]:
             hint = u"Tap: play/pause   left / right side: -10s / +10s"
+            if self.track[1] > 1:
+                hint = u"Tap: pause, sides: -10/+10s, Options: next"
             self.hit(0, 0, w / 3, h, "left")
             self.hit(w / 3, 0, w - w / 3, h, "select")
             self.hit(w - w / 3, 0, w, h, "right")

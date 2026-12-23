@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.26.2"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.27.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -401,6 +401,8 @@ BUILTIN_TABS = [(u"All", "all"), (u"Unread", "unread"), (u"Personal", "personal"
 
 
 class App:
+    topic = None                   # forum topic open in the chat view (see open_topic)
+
     def __init__(self):
         self.lock = e32.Ao_lock()
         self.net = PhoneNet(self)
@@ -454,6 +456,9 @@ class App:
         self.focused = 1           # 0 while RetroTele is in the background
         self.jump_mid = None       # (chat, message id) to scroll to after loading
         self.poll_msg = None       # message whose poll the "poll" screen shows
+        self.topic = None          # forum topic open in the chat view (row of get_topics)
+        self.topic_rows = []
+        self.sticker_sets = None   # installed sticker packs, loaded once per run
         self.avatars = tgui.Avatars(self, self.dir + "avatar.jpg")
         mdir = self.dir + "media\\"
         try:
@@ -1483,6 +1488,85 @@ class App:
     def open_chat(self, key):
         if key is None:
             return
+        if self.client.peer(key).get("forum"):
+            self.show_topics(key)
+            return
+        self.open_chat_view(key)
+
+    # ---------------------------------------------------------- forum topics
+
+    def show_topics(self, key):
+        """A forum group opens on its list of topics; a topic opens as a chat."""
+        self.leave_topic()
+        self.chat_key = key
+        self.screen = "topics"
+        self.set_screen("normal")
+        appuifw.app.title = to_u(self.client.peer_name(key))
+        appuifw.app.menu = [(tr(u"Open topic"), self.open_topic_selected),
+                            (tr(u"Refresh"), lambda self=self, k=key: self.show_topics(k)),
+                            (tr(u"Back to chats"), self.back_to_chats)]
+        appuifw.app.exit_key_handler = self.back_to_chats
+        if self.topic_rows and self.topic_rows[0].get("key") == key:
+            self.topics_listbox()
+        self.status(tr(u"Loading topics..."))
+        self.client.get_topics(key, lambda rows, self=self, key=key: self.got_topics(key, rows),
+                               self.load_failed)
+
+    def got_topics(self, key, rows):
+        self.done_wait()
+        if not rows:
+            rows = [{"id": 1, "title": "General", "unread": 0, "top": 0, "preview": "",
+                     "date": 0, "closed": 0, "pinned": 0}]
+        for r in rows:
+            r["key"] = key
+        self.topic_rows = rows
+        if self.screen == "topics" and self.chat_key == key:
+            self.topics_listbox()
+
+    def topic_lines(self, r):
+        title = to_u(r["title"])
+        if r.get("closed"):
+            title = title + u" (" + tr(u"closed") + u")"
+        sub = to_u(r.get("preview") or "")
+        if r.get("unread"):
+            sub = u"(%d) " % r["unread"] + sub
+        return (one_line(title, 40), one_line(sub, 60))
+
+    def topics_listbox(self):
+        items = []
+        for r in self.topic_rows:
+            items.append(self.topic_lines(r))
+        self.topic_box = appuifw.Listbox(items, self.open_topic_selected)
+        appuifw.app.body = self.topic_box
+
+    def open_topic_selected(self):
+        box = getattr(self, "topic_box", None)
+        if box is None or not self.topic_rows or self.screen != "topics":
+            return
+        i = box.current()
+        if 0 <= i < len(self.topic_rows):
+            self.open_topic(self.topic_rows[i])
+
+    def open_topic(self, r):
+        key = r["key"]
+        self.leave_topic()
+        self.topic = r
+        self.client.topic_of[key] = r["id"]
+        self.msgs[key] = []          # one topic's messages at a time
+        self.older[key] = 1
+        self.open_chat_view(key)
+
+    def leave_topic(self):
+        t = self.topic
+        if t is None:
+            return
+        self.topic = None
+        if self.client.topic_of.has_key(t["key"]):
+            del self.client.topic_of[t["key"]]
+        if self.msgs.has_key(t["key"]):
+            del self.msgs[t["key"]]
+
+    def open_chat_view(self, key):
         self.chat_key = key
         self.screen = "chat"
         self.set_screen("large")
@@ -1512,6 +1596,7 @@ class App:
             m.append((tr(u"Attach file"), self.attach_file))
             m.append((tr(u"Send voice note"), lambda self=self: self.attach_file("voice")))
             m.append((tr(u"Send video note"), lambda self=self: self.attach_file("video")))
+            m.append((tr(u"Send sticker"), self.pick_sticker_pack))
         m = m + [(tr(u"Load older messages"), self.load_older),
                  (tr(u"Jump to latest"), self.jump_latest),
                  (tr(u"View profile"), self.view_profile),
@@ -1521,7 +1606,10 @@ class App:
             m.append((u"Join " + self.kind_word(key), self.join_current))
         elif key[0] in ("h", "c") and not p.get("left"):
             m.append((u"Leave " + self.kind_word(key), self.leave_current))
-        m.append((tr(u"Back to chats"), self.back_to_chats))
+        if self.topic is not None:
+            m.append((tr(u"Back to topics"), self.back_to_chats))
+        else:
+            m.append((tr(u"Back to chats"), self.back_to_chats))
         appuifw.app.menu = m
 
     def kind_word(self, key):
@@ -1560,8 +1648,17 @@ class App:
         key = self.chat_key
         if not self.msgs.get(key):
             self.status(tr(u"Loading messages..."))
-        self.client.get_history(key, lambda msgs, self=self, key=key:
-                                self.got_history(key, msgs, 0), self.load_failed)
+        self.client.get_history(key, lambda msgs, self=self, key=key,
+                                t=self.client.topic_of.get(key, 0):
+                                self.got_page(key, t, msgs, 0), self.load_failed)
+
+    def got_page(self, key, topic, msgs, older):
+        """got_history, unless the forum topic changed while the page was loading."""
+        if self.client.topic_of.get(key, 0) != topic:
+            self.done_wait()
+            self.loading_older = 0
+            return
+        self.got_history(key, msgs, older)
 
     def load_older(self):
         key = self.chat_key
@@ -1570,8 +1667,9 @@ class App:
             return
         self.loading_older = 1
         self.status(tr(u"Loading older..."))
-        self.client.get_history(key, lambda m, self=self, key=key:
-                                self.got_history(key, m, 1), self.load_failed,
+        self.client.get_history(key, lambda m, self=self, key=key,
+                                t=self.client.topic_of.get(key, 0):
+                                self.got_page(key, t, m, 1), self.load_failed,
                                 offset_id=msgs[0]["id"])
 
     def got_history(self, key, msgs, older):
@@ -1826,6 +1924,9 @@ class App:
         if m["text"] and not m["service"]:
             items.append(tr(u"Copy text"))
             acts.append(lambda self=self, m=m: self.copy_text(m))
+        if self.chat_key and self.chat_key[0] == "h" and m["id"] > 0 and not m["service"]:
+            items.append(tr(u"Copy link"))
+            acts.append(lambda self=self, m=m: self.copy_link(m))
         if m["id"] and not m["service"]:
             items.append(tr(u"React"))
             acts.append(lambda self=self, m=m: self.react(m))
@@ -1840,12 +1941,66 @@ class App:
         if not text:
             appuifw.note(tr(u"Nothing to copy."), "info")
             return
+        self.put_clipboard(text)
+
+    def put_clipboard(self, text):
         self.clipboard = to_u(text)
         try:
             appuifw.app.set_clipboard(self.clipboard)
         except:
             pass                   # no system clipboard on this build
         self.show_toast(tr(u"Copied"), u"Paste it with Options > Paste while writing")
+
+    def copy_link(self, m):
+        """t.me link of a message in a channel or supergroup (channels.exportMessageLink)."""
+        key = self.chat_key
+        self.status(tr(u"Getting link..."))
+
+        def ok(link, self=self):
+            self.done_wait()
+            if link:
+                self.put_clipboard(link)
+        self.client.message_link(key, m["id"], ok, self.load_failed)
+
+    def cache_files(self):
+        """Thumbnails and playback copies: the files right in the media folder.
+        Saved files live in its subfolders (Pictures, Sounds...) and are kept."""
+        out = []
+        base = self.media.folder
+        try:
+            names = os.listdir(base)
+        except:
+            names = []
+        for n in names:
+            p = base + n
+            if os.path.isfile(p):
+                out.append(p)
+        return out
+
+    def clear_cache(self):
+        files = self.cache_files()
+        size = 0
+        for p in files:
+            try:
+                size = size + os.path.getsize(p)
+            except:
+                pass
+        if not files:
+            appuifw.note(tr(u"The cache is empty."), "info")
+            return
+        if not appuifw.query(tr(u"Delete cached pictures and audio (%s)? Saved files stay.") %
+                             tgui.file_size(size), "query"):
+            return
+        self.media.drop_jobs()
+        freed = 0
+        for p in files:
+            try:
+                n = os.path.getsize(p)
+                os.remove(p)
+                freed = freed + n
+            except:
+                pass             # in use (a playing track): left for next time
+        appuifw.note(tr(u"Cache cleared: %s freed.") % tgui.file_size(freed), "info")
 
     # Telegram's default reactions as UTF-8 bytes: the phone's unicode type is
     # UCS-2, so an astral emoji decoded here would be two bogus code points
@@ -1877,6 +2032,55 @@ class App:
             self.log("react: " + err_text())
             self.back_to_chat()
             self.show_toast(tr(u"React"), u"Could not open the reaction bar")
+
+    def pick_sticker_pack(self):
+        """Your installed sticker packs, then one pack as a strip to send from."""
+        if self.sticker_sets is not None:
+            self.got_sticker_sets(self.sticker_sets)
+            return
+        self.status(tr(u"Loading stickers..."))
+        self.client.get_sticker_sets(self.got_sticker_sets, self.load_failed)
+
+    def got_sticker_sets(self, sets):
+        self.done_wait()
+        self.sticker_sets = sets
+        if self.screen != "chat":
+            return
+        if not sets:
+            appuifw.note(tr(u"No sticker packs installed. Add some in another Telegram app."), "info")
+            return
+        names = []
+        for st in sets:
+            names.append(one_line(to_u(st["title"]), 30) + u" (%d)" % st["count"])
+        i = appuifw.selection_list(names, 1)
+        if i is None:
+            return
+        pack = sets[i]
+        self.status(tr(u"Loading stickers..."))
+        self.client.get_sticker_set(pack, lambda stickers, self=self, pack=pack:
+                                    self.net.later(0.25, lambda self=self, p=pack, s=stickers:
+                                                   self.show_stickers(p, s)),
+                                    self.load_failed)
+
+    def show_stickers(self, pack, stickers):
+        self.done_wait()
+        if self.screen != "chat" or not stickers:
+            return
+        self.screen = "stickers"
+        self.set_screen("large")
+        v = tgui.StickerView(self, self.chat_key, pack, stickers)
+        self.view = v
+        v.show()
+        appuifw.app.menu = [(tr(u"Send sticker"), v.choose), (tr(u"Back"), self.close_react)]
+        appuifw.app.exit_key_handler = self.close_react
+
+    def send_sticker(self, sticker):
+        key = self.chat_key
+        self.back_to_chat()
+        self.jump_latest()
+        self.status(tr(u"Sending..."))
+        self.client.send_sticker(key, sticker, 0, lambda res, self=self: self.done_wait(),
+                                 self.send_failed)
 
     def close_react(self):
         self.log("react: closed without sending")
@@ -2228,11 +2432,43 @@ class App:
         self.screen = "player"
         self.set_screen("large")
         v = tgui.PlayerView(self, info, path)
+        tracks = self.playlist()
+        for i in range(len(tracks)):
+            if tracks[i]["audio"]["id"] == info["id"]:
+                v.track = (i, len(tracks))
         self.view = v
         v.show()
-        appuifw.app.menu = [(u"Play / pause", v.toggle), (tr(u"Back"), self.close_player)]
+        menu = [(u"Play / pause", v.toggle)]
+        if v.track[1] > 1:
+            menu = menu + [(tr(u"Next track"), lambda self=self: self.play_step(1)),
+                           (tr(u"Previous track"), lambda self=self: self.play_step(-1))]
+        appuifw.app.menu = menu + [(tr(u"Back"), self.close_player)]
         appuifw.app.exit_key_handler = self.close_player
         v.start()
+
+    def playlist(self):
+        """The chat's playable audio messages, oldest first: the player's playlist."""
+        out = []
+        for m in self.chat_messages(self.chat_key):
+            au = m.get("audio")
+            if au and tgclient.audio_playable(au):
+                out.append(m)
+        return out
+
+    def play_step(self, step, auto=0):
+        """Previous / next audio of the chat; auto: the last one ended by itself."""
+        v = self.view
+        if not isinstance(v, tgui.PlayerView):
+            return
+        i, n = v.track
+        j = i + step
+        tracks = self.playlist()
+        if n < 2 or j < 0 or j >= len(tracks):
+            if not auto:
+                self.show_toast(tr(u"Music"), tr(u"No more tracks in this chat"))
+            return
+        self.close_player()
+        self.play_audio(tracks[j])
 
     def close_player(self):
         v = self.view
@@ -2518,6 +2754,10 @@ class App:
     def back_to_chats(self):
         self.media.drop_jobs()
         self.chat_view = None
+        if self.topic is not None and self.screen != "topics":
+            self.show_topics(self.topic["key"])     # a topic goes back to its list
+            return
+        self.leave_topic()
         self.show_chats()
         self.list_view.draw()
 
@@ -2549,7 +2789,8 @@ class App:
         if not editing:
             self.client.set_typing(key)
             self.net.later(4, self.keep_typing)
-        menu = [(tr(u"Send"), self.send_now), (tr(u"Cancel"), self.cancel_compose)]
+        menu = [(tr(u"Send"), self.send_now), (tr(u"Input language (pencil key)"), self.typing_language),
+                (tr(u"Cancel"), self.cancel_compose)]
         if self.clipboard:
             menu.insert(0, (tr(u"Paste"), self.paste))
         appuifw.app.menu = menu
@@ -2577,6 +2818,26 @@ class App:
         except:
             cur = u""
         self.editor.set(cur + self.clipboard)
+
+    def typing_language(self):
+        """The message box has no pencil-key menu (Python for S60 gives it no edit menu),
+        but the system text dialog does. The writing language is a phone-wide setting,
+        so a language picked there also applies to the message box afterwards. Text typed
+        in the dialog (max 80 chars, the dialog's limit) is added at the cursor on OK."""
+        try:
+            got = appuifw.query(tr(u"Pencil key > Input language. Text typed here is added to the message."),
+                                "text", u"")
+        except:
+            got = None
+        if got:
+            try:
+                self.editor.add(to_u(got))
+            except:
+                pass
+        try:
+            appuifw.app.body = self.editor   # the dialog can leave the editor unfocused
+        except:
+            pass
 
     def cancel_compose(self):
         if self.chat_key is not None:
@@ -2837,6 +3098,10 @@ class App:
         msgs = self.msgs.get(key)
         if msgs is None:
             return
+        if self.client.peer(key).get("forum"):
+            t = self.client.topic_of.get(key)
+            if not t or (msg.get("topic") or 1) != t:
+                return           # another topic of this forum
         for m in msgs:
             if m["id"] == msg["id"]:
                 return
@@ -3695,7 +3960,7 @@ class App:
         nm = [tr(u"Notifications: off"), tr(u"Notifications: banner"),
               tr(u"Notifications: system popup")][self.notify_mode()]
         items = [tr(u"Access point"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
-                 nm, tr(u"Language")]
+                 nm, tr(u"Language"), tr(u"Clear cache"), tr(u"Chat background")]
         return items
 
     def settings(self):
@@ -3770,11 +4035,31 @@ class App:
                               u"background."][j], "info")
         elif i == 8:
             self.pick_language()
+        elif i == 9:
+            self.clear_cache()
+        elif i == 10:
+            self.pick_background()
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")
             else:
                 self.cfg.set("auto_photos", "1")
+            self.cfg.save()
+            self.redraw()
+
+    def chat_bg(self):
+        try:
+            return int(self.cfg.get("chat_bg", "0"))
+        except:
+            return 0
+
+    def pick_background(self):
+        names = []
+        for b in tgui.CHAT_BACKGROUNDS:
+            names.append(tr(b[0]))
+        j = appuifw.popup_menu(names, tr(u"Chat background"))
+        if j is not None and j >= 0:
+            self.cfg.set("chat_bg", str(j))
             self.cfg.save()
             self.redraw()
 
@@ -3816,12 +4101,14 @@ class App:
             ("r", tr(u"Notifications"), nmodes[self.notify_mode()], 7),
             ("r", tr(u"Language"), lname, 8),
             ("n", u"Only languages your phone's font can draw are listed."),
+            ("r", tr(u"Chat background"), tr(tgui.CHAT_BACKGROUNDS[min(self.chat_bg(), len(tgui.CHAT_BACKGROUNDS) - 1)][0]), 10),
             ("h", u"CALLS AND SPEED"),
             ("s", u"Fast mode", self.cfg.get("verify", default) != "1", 5),
             ("n", u"Skips the SHA-256 check of received data: 2-3x faster loading."),
             ("r", u"Mic boost in calls", modes[self.mic_boost()], 6),
             ("h", u"ACCOUNT"),
             ("r", it[3], to_u(self.dir), 3),
+            ("r", tr(u"Clear cache"), u"Cached pictures and audio; saved files stay", 9),
             ("r", it[2], None, 2),
         ]
         self.screen = "settings"

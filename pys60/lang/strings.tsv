@@ -154,3 +154,30 @@ Type a message first.	Сначала введите сообщение.	Споч
 Picture saved	Фото сохранено	Фото збережено	Bild gespeichert	Imagen guardada	Image enregistrée	Imagem guardada	Resim kaydedildi
 Audio saved	Аудио сохранено	Аудіо збережено	Audio gespeichert	Audio guardado	Audio enregistré	Áudio guardado	Ses kaydedildi
 Waiting for network...	Ожидание сети...	Очікування мережі...	Warte auf Netzwerk...	Esperando red...	En attente du réseau...	A aguardar pela rede...	Ağ bekleniyor...
+Input language (pencil key)	Язык ввода (клавиша с карандашом)	Мова введення (клавіша з олівцем)	Eingabesprache (Stifttaste)	Idioma de escritura (tecla lápiz)	Langue de saisie (touche crayon)	Idioma de escrita (tecla lápis)	Yazı dili (kalem tuşu)
+Pencil key > Input language. Text typed here is added to the message.	Клавиша с карандашом > Язык ввода. Текст, введённый здесь, добавится в сообщение.	Клавіша з олівцем > Мова введення. Текст, введений тут, додасться до повідомлення.	Stifttaste > Eingabesprache. Hier getippter Text kommt in die Nachricht.	Tecla lápiz > Idioma de escritura. El texto escrito aquí se añade al mensaje.	Touche crayon > Langue de saisie. Le texte tapé ici est ajouté au message.	Tecla lápis > Idioma de escrita. O texto escrito aqui é adicionado à mensagem.	Kalem tuşu > Yazı dili. Buraya yazılan metin mesaja eklenir.
+Open topic	Открыть тему	Відкрити тему	Thema öffnen	Abrir tema	Ouvrir le sujet	Abrir tópico	Konuyu aç
+Back to topics	К темам	До тем	Zurück zu den Themen	Volver a los temas	Retour aux sujets	Voltar aos tópicos	Konulara dön
+Loading topics...	Загрузка тем...	Завантаження тем...	Themen werden geladen...	Cargando temas...	Chargement des sujets...	Carregando tópicos...	Konular yükleniyor...
+closed	закрыта	закрита	geschlossen	cerrado	fermé	fechado	kapalı
+Copy link	Копировать ссылку	Копіювати посилання	Link kopieren	Copiar enlace	Copier le lien	Copiar link	Bağlantıyı kopyala
+Getting link...	Получение ссылки...	Отримання посилання...	Link wird geholt...	Obteniendo enlace...	Obtention du lien...	Obtendo link...	Bağlantı alınıyor...
+Clear cache	Очистить кэш	Очистити кеш	Cache leeren	Borrar caché	Vider le cache	Limpar cache	Önbelleği temizle
+The cache is empty.	Кэш пуст.	Кеш порожній.	Der Cache ist leer.	La caché está vacía.	Le cache est vide.	O cache está vazio.	Önbellek boş.
+Delete cached pictures and audio (%s)? Saved files stay.	Удалить кэш картинок и аудио (%s)? Сохранённые файлы останутся.	Видалити кеш зображень і аудіо (%s)? Збережені файли залишаться.	Zwischengespeicherte Bilder und Audio löschen (%s)? Gespeicherte Dateien bleiben.	¿Borrar imágenes y audio en caché (%s)? Los archivos guardados se quedan.	Supprimer les images et sons en cache (%s) ? Les fichiers enregistrés restent.	Apagar imagens e áudio em cache (%s)? Os arquivos salvos ficam.	Önbellekteki resim ve sesler silinsin mi (%s)? Kaydedilen dosyalar kalır.
+Cache cleared: %s freed.	Кэш очищен: освобождено %s.	Кеш очищено: звільнено %s.	Cache geleert: %s frei.	Caché borrada: %s liberados.	Cache vidé : %s libérés.	Cache limpo: %s liberados.	Önbellek temizlendi: %s boşaldı.
+Send sticker	Отправить стикер	Надіслати стікер	Sticker senden	Enviar sticker	Envoyer un autocollant	Enviar figurinha	Çıkartma gönder
+Loading stickers...	Загрузка стикеров...	Завантаження стікерів...	Sticker werden geladen...	Cargando stickers...	Chargement des autocollants...	Carregando figurinhas...	Çıkartmalar yükleniyor...
+No sticker packs installed. Add some in another Telegram app.	Нет наборов стикеров. Добавьте их в другом приложении Telegram.	Немає наборів стікерів. Додайте їх в іншому застосунку Telegram.	Keine Stickerpakete installiert. Füge welche in einer anderen Telegram-App hinzu.	No hay paquetes de stickers. Añade algunos en otra app de Telegram.	Aucun pack d'autocollants. Ajoutez-en dans une autre app Telegram.	Nenhum pacote de figurinhas. Adicione alguns em outro app do Telegram.	Yüklü çıkartma paketi yok. Başka bir Telegram uygulamasından ekleyin.
+Chat background	Фон чата	Тло чату	Chat-Hintergrund	Fondo del chat	Fond de discussion	Fundo do chat	Sohbet arka planı
+Telegram blue	Голубой Telegram	Блакитний Telegram	Telegram-Blau	Azul Telegram	Bleu Telegram	Azul Telegram	Telegram mavisi
+Mint	Мята	М'ята	Minze	Menta	Menthe	Menta	Nane
+Sunset	Закат	Захід сонця	Sonnenuntergang	Atardecer	Coucher de soleil	Pôr do sol	Gün batımı
+Lavender	Лаванда	Лаванда	Lavendel	Lavanda	Lavande	Lavanda	Lavanta
+Light grey	Светло-серый	Світло-сірий	Hellgrau	Gris claro	Gris clair	Cinza claro	Açık gri
+Night	Ночь	Ніч	Nacht	Noche	Nuit	Noite	Gece
+Next track	Следующий трек	Наступний трек	Nächster Titel	Pista siguiente	Piste suivante	Próxima faixa	Sonraki parça
+Previous track	Предыдущий трек	Попередній трек	Vorheriger Titel	Pista anterior	Piste précédente	Faixa anterior	Önceki parça
+Music	Музыка	Музика	Musik	Música	Musique	Música	Müzik
+No more tracks in this chat	Больше треков в этом чате нет	Більше треків у цьому чаті немає	Keine weiteren Titel in diesem Chat	No hay más pistas en este chat	Plus de pistes dans cette discussion	Não há mais faixas neste chat	Bu sohbette başka parça yok
+Auto-download pictures	Автозагрузка картинок	Автозавантаження зображень	Bilder automatisch laden	Descargar imágenes automáticamente	Téléchargement auto des images	Baixar imagens automaticamente	Resimleri otomatik indir
