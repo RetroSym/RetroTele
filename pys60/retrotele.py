@@ -188,6 +188,7 @@ ERRORS = {
     "CHAT_WRITE_FORBIDDEN": u"You cannot write in this chat.",
     "USERNAME_NOT_OCCUPIED": u"No one has this username.",
     "USERNAME_INVALID": u"That username is not valid.",
+    "BAD_REPLY": u"Telegram sent a reply RetroTele could not read. Try again.",
 }
 
 
@@ -196,6 +197,8 @@ def err_msg(e):
         m = e.message
         if m[:11] == "FLOOD_WAIT_":
             return tr(u"Telegram asks to wait %s seconds before trying again.") % m[11:]
+        if e.code == -3:
+            m = "BAD_REPLY"             # mtproto could not parse it (details in the log)
         if ERRORS.has_key(m):
             return tr(ERRORS[m])
         if m[:10] == "FILE_PART_" and m[-8:] == "_MISSING":
@@ -1809,6 +1812,8 @@ class App:
             self.done_wait()
             if link:
                 self.put_clipboard(link)
+            else:
+                self.show_toast(tr(u"Copy link"), tr(u"Could not load"))
         self.client.message_link(key, m["id"], ok, self.load_failed)
 
     def cache_files(self):
@@ -2256,7 +2261,7 @@ class App:
         v = tgui.PlayerView(self, info, path)
         tracks = self.playlist()
         for i in range(len(tracks)):
-            if tracks[i]["audio"]["id"] == info["id"]:
+            if tracks[i]["audio"].get("id") == info.get("id"):
                 v.track = (i, len(tracks))
         self.view = v
         v.show()

@@ -564,9 +564,20 @@ class Client:
                     self.ui.logged_out()
             on_err(e)
 
-        def ok(res, self=self, on_ok=on_ok):
-            self.collect(res)
-            on_ok(res)
+        def ok(res, self=self, on_ok=on_ok, on_err=on_err, name=func["_"]):
+            # a reply with a missing or odd field must not kill the packet's other
+            # replies or leave a "Loading..." on screen: it becomes an error
+            try:
+                self.collect(res)
+                on_ok(res)
+            except:
+                self.log("%s: bad reply: %s %s" % (name, sys.exc_info()[0], sys.exc_info()[1]))
+                try:
+                    import traceback
+                    self.log("".join(traceback.format_tb(sys.exc_info()[2])))
+                except:
+                    pass
+                on_err(RpcError(-4, "BAD_REPLY"))
         self.session(dc).invoke(func, ok, err)
 
     def file_call(self, dc, func, on_ok, on_err, tries=0):
@@ -1194,16 +1205,16 @@ class Client:
         "top", "preview", "date", "closed", "pinned"}, pinned first as sent."""
         def ok(res, self=self, key=key, on_ok=on_ok):
             msgs = {}
-            for m in res.get("messages", []):
+            for m in res.get("messages") or []:
                 msgs[m.get("id")] = m
             rows = []
-            for t in res.get("topics", []):
-                if t.get("_") != "forumTopic":
+            for t in res.get("topics") or []:
+                if t.get("_") != "forumTopic" or not t.get("id"):
                     continue
                 preview = ""
                 date = t.get("date", 0)
                 top = msgs.get(t.get("top_message"))
-                if top is not None:
+                if top is not None and top.get("_") in ("message", "messageService"):
                     nm = self.norm_message(top)
                     preview = self.preview(nm)
                     if nm["service"]:
@@ -1748,8 +1759,9 @@ class Client:
         """Installed sticker packs: on_ok([{"id", "hash", "title", "count"}])."""
         def ok(res, on_ok=on_ok):
             out = []
-            for st in res.get("sets", []):
-                if st.get("archived") or st.get("masks") or st.get("emojis"):
+            for st in res.get("sets") or []:
+                if st.get("archived") or st.get("masks") or st.get("emojis") or \
+                        not st.get("id") or st.get("access_hash") is None:
                     continue
                 out.append({"id": st["id"], "hash": st["access_hash"],
                             "title": st.get("title") or "?", "count": st.get("count", 0)})
@@ -1760,11 +1772,11 @@ class Client:
         """Stickers of one pack: on_ok([{"doc": inputDocument, "emoji": alt}])."""
         def ok(res, on_ok=on_ok):
             out = []
-            for d in res.get("documents", []):
-                if d.get("_") != "document":
+            for d in res.get("documents") or []:
+                if d.get("_") != "document" or not d.get("id") or d.get("access_hash") is None:
                     continue
                 alt = ""
-                for a in d.get("attributes", []):
+                for a in d.get("attributes") or []:
                     if a.get("_") == "documentAttributeSticker":
                         alt = a.get("alt") or ""
                 out.append({"doc": {"_": "inputDocument", "id": d["id"],

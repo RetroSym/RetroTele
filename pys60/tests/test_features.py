@@ -365,6 +365,72 @@ app.play_step(1)
 assert app.shown[-1][0] == "toast"
 print "playlist OK"
 
+# ================================================================ 6. malformed replies
+# A reply with missing fields must end in on_err (status cleared, a toast), never
+# in an exception inside the network callback (which also drops the other replies
+# of the same packet).
+from mtproto import RpcError
+bad = {}
+class GuardClient(StubClient):
+    call = tgclient.Client.__dict__["call"]       # the real one, with its guard
+    main_dc = 2
+    def session(self, dc=None):
+        class S:
+            def invoke(s, f, ok, err):
+                r = bad.get(f["_"])
+                if callable(r):
+                    r = r(f)
+                ok(r)
+        return S()
+gc = GuardClient()
+got = []
+gc.call({"_": "help.getConfig"}, lambda res: got.append(res["missing"]), lambda e: got.append(e))
+assert isinstance(got[-1], RpcError) and got[-1].message == "BAD_REPLY", got
+assert retrotele.err_msg(got[-1]).find(u"could not read") >= 0
+# one broken topic, pack or sticker is skipped, the rest still shows
+bad["messages.getForumTopics"] = {"_": "messages.forumTopics", "topics": [
+    {"_": "forumTopic", "title": "no id"}, {"_": "forumTopicDeleted", "id": 3},
+    {"_": "forumTopic", "id": 7, "top_message": 99}], "messages": None}
+gc.get_topics("h50", got.append, got.append)
+assert [r["id"] for r in got[-1]] == [7] and got[-1][0]["title"] == "General", got[-1]
+bad["messages.getForumTopics"] = {"_": "messages.forumTopics", "topics": [
+    {"_": "forumTopic", "id": 8, "title": "T", "top_message": 4}],
+    "messages": [{"_": "messageEmpty", "id": 4}]}
+gc.get_topics("h50", got.append, got.append)
+assert got[-1][0]["id"] == 8 and got[-1][0]["preview"] == "", got[-1]
+bad["messages.getAllStickers"] = {"_": "messages.allStickers", "sets": [
+    {"_": "stickerSet", "title": "no id"}, {"_": "stickerSet", "id": 5, "access_hash": 1}]}
+gc.get_sticker_sets(got.append, got.append)
+assert [st["id"] for st in got[-1]] == [5] and got[-1][0]["title"] == "?", got[-1]
+bad["messages.getAllStickers"] = {"_": "messages.allStickersNotModified"}
+gc.get_sticker_sets(got.append, got.append)
+assert got[-1] == []
+bad["messages.getStickerSet"] = {"_": "messages.stickerSet", "documents": [
+    {"_": "document", "id": 1}, {"_": "documentEmpty", "id": 2},
+    {"_": "document", "id": 3, "access_hash": 4, "attributes": None}]}
+gc.get_sticker_set({"id": 5, "hash": 1}, got.append, got.append)
+assert [x["doc"]["id"] for x in got[-1]] == [3] and got[-1][0]["emoji"] == "", got[-1]
+bad["channels.exportMessageLink"] = {"_": "exportedMessageLink"}
+gc.message_link("h50", 3, got.append, got.append)
+assert got[-1] == ""
+app = StubApp(); app.client = gc; app.chat_key = "h50"
+app.copy_link({"id": 3})
+assert app.shown[-1] == ("toast", u"Copy link", u"Could not load"), app.shown
+# the app side: a failed load clears "Loading..." and says why
+app = StubApp()
+app.client = gc
+app.done_wait = lambda: setattr(app, "busy", u"")
+app.status = lambda t: setattr(app, "busy", t)
+bad["messages.getForumTopics"] = lambda f: None          # not even a dict
+app.open_chat("h50")
+assert app.busy == u"" and app.shown[-1][0] == "toast", app.shown
+assert app.shown[-1][2].find(u"could not read") >= 0, app.shown[-1]
+bad["messages.getAllStickers"] = {"_": "messages.allStickers", "sets": [{"_": "stickerSet"}]}
+app.sticker_sets = None; app.screen = "chat"; app.chat_key = "u42"; del notes[:]
+app.pick_sticker_pack()
+assert app.busy == u"" and notes[-1].find(u"No sticker packs") >= 0, notes
+print "malformed replies OK"
+
 # ================================================================ every call serializes
 import tl
 W = tl.Writer(tl.Schema(os.path.join(HERE, "..", "schema.txt")))
@@ -373,14 +439,16 @@ for f in calls:
 print "serialize OK (%d calls)" % len(calls)
 
 # ================================================================ every tr() string is translated
-import re
+import re, glob
 have = {}
 for l in open(os.path.join(HERE, "..", "lang", "strings.tsv")).read().split("\n"):
     if l.strip():
-        have[l.split("\t")[0]] = 1
-for fn in ("retrotele.py", "tgui.py"):
-    src = open(os.path.join(HERE, "..", fn)).read()
-    for s in re.findall(r'tr\(u"((?:[^"\\]|\\.)*)"\)', src):
-        assert have.has_key(s), (fn, s)
+        have[l.split("\t")[0].decode("utf-8")] = 1
+for fn in glob.glob(os.path.join(HERE, "..", "*.py")):
+    if os.path.basename(fn).startswith("lang"):
+        continue
+    for lit in re.findall(r'tr\(((?:u"(?:[^"\\]|\\.)*"\s*)+)\)', open(fn).read()):
+        s = eval("".join(re.findall(r'u"(?:[^"\\]|\\.)*"', lit)).replace('"u"', ''))
+        assert have.has_key(s), (os.path.basename(fn), s)
 print "strings OK"
 shutil.rmtree(TMP)

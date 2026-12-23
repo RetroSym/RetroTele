@@ -305,4 +305,5 @@ T = {
     u"Sort by date": u"Tri par date",
     u"You": u"Vous",
     u"Personal chat": u"Chat priv\u00e9",
+    u"Telegram sent a reply RetroTele could not read. Try again.": u"Telegram a envoy\u00e9 une r\u00e9ponse que RetroTele n'a pas pu lire. R\u00e9essayez.",
 }
