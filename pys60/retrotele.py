@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.26.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.27.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -3173,6 +3173,8 @@ class App:
                     ca.send_signaling(d)
         self.log("call audio helper %s %s" % (ok and "started" or "NOT started",
                                               to_b(getattr(ca, "last_error", u""))))
+        if cs.get("auto"):
+            self.call_set_route(self.aa_route())     # Settings > Auto-answer calls > Sound
         self.call_changed()
 
     def audio_signal(self, data):
@@ -3532,6 +3534,8 @@ class App:
         self.call_menu()
         self.redraw()
         st = cs["state"]
+        if st == "incoming" and not cs.has_key("aa_left"):
+            self.aa_arm(cs)
         if st == "connected" and not self.call_timer:
             self.call_timer = 1
             self.net.later(1, self.call_tick)
@@ -3618,11 +3622,150 @@ class App:
             return
         st = cs["state"]
         if st == "incoming":
+            cs["aa_left"] = 0                 # answered by hand: no auto-answer countdown
             self.client.accept_call()
         elif st == "ended":
             self.close_call()
         else:
             self.call_hangup()
+
+    # ---------------------------------------------------------- auto-answer (0.27.0)
+    # Settings > Auto-answer calls: only voice calls from the chosen contacts, after a delay
+    # in which the owner can still answer or decline; the call screen always shows it.
+
+    AA_DELAYS = (5, 10, 20)
+
+    def aa_ids(self):
+        """User ids whose calls are auto-answered (config aa_ids, comma separated)."""
+        out = []
+        for s in (self.cfg.get("aa_ids") or "").split(","):
+            s = s.strip()
+            if s and s.isdigit():
+                out.append(s)
+        return out
+
+    def aa_delay(self):
+        try:
+            d = int(self.cfg.get("aa_delay", "5"))
+        except:
+            d = 5
+        if d not in self.AA_DELAYS:
+            d = 5
+        return d
+
+    def aa_route(self):
+        """Sound output of an auto-answered call: 1 speaker (default), 0 earpiece."""
+        if self.cfg.get("aa_route") == "0":
+            return 0
+        return 1
+
+    def aa_wanted(self, key):
+        return (self.cfg.get("aa") == "1" and key is not None and key[:1] == "u" and
+                key[1:] in self.aa_ids())
+
+    def aa_arm(self, cs):
+        """A new incoming call: start the countdown if its caller is a chosen contact."""
+        cs["aa_left"] = 0
+        if not self.aa_wanted(cs["key"]):
+            return
+        n = self.aa_delay()
+        cs["aa_left"] = n
+        self.log("auto-answer: call from %s, answering in %d s" % (cs["key"], n))
+        self.show_toast(tr(u"Auto-answer"), tr(u"Auto-answering in %d s") % n)
+        self.net.later(1, lambda self=self, cs=cs: self.aa_tick(cs))
+
+    def aa_tick(self, cs):
+        c = self.client
+        # answered or declined by hand, ended by the caller, or another call by now
+        if (c is None or c.cs is not cs or cs["state"] != "incoming" or cs.get("accepting") or
+                cs.get("aa_left", 0) <= 0):
+            return
+        cs["aa_left"] = cs["aa_left"] - 1
+        if cs["aa_left"] > 0:
+            self.redraw()
+            self.net.later(1, lambda self=self, cs=cs: self.aa_tick(cs))
+            return
+        cs["auto"] = 1
+        self.log("auto-answer: answered call from %s at %s" % (
+            cs["key"], time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time()))))
+        c.accept_call()
+        self.redraw()
+
+    def aa_settings(self):
+        """Settings > Auto-answer calls."""
+        on = self.cfg.get("aa") == "1"
+        st = tr(u"Off")
+        if on:
+            st = tr(u"Chosen contacts")
+        items = [tr(u"Auto-answer") + u": " + st,
+                 tr(u"Choose contacts") + u" (%d)" % len(self.aa_ids()),
+                 tr(u"Delay") + u": %d s" % self.aa_delay(),
+                 tr(u"Sound") + u": " + [tr(u"Earpiece"), tr(u"Speaker")][self.aa_route()]]
+        i = appuifw.popup_menu(items, tr(u"Auto-answer calls"))
+        if i == 0:
+            j = appuifw.popup_menu([tr(u"Off"), tr(u"Chosen contacts")], tr(u"Auto-answer"))
+            if j is not None and j >= 0:
+                self.cfg.set("aa", str(j))
+                if j == 1 and not self.aa_ids():
+                    self.aa_choose()
+        elif i == 1:
+            self.aa_choose()
+        elif i == 2:
+            j = appuifw.popup_menu([u"5 s", u"10 s", u"20 s"], tr(u"Delay"))
+            if j is not None and j >= 0:
+                self.cfg.set("aa_delay", str(self.AA_DELAYS[j]))
+        elif i == 3:
+            j = appuifw.popup_menu([tr(u"Speaker"), tr(u"Earpiece")], tr(u"Sound"))
+            if j is not None and j >= 0:
+                self.cfg.set("aa_route", str(1 - j))
+        self.cfg.save()
+
+    def aa_people(self):
+        """Users from the contacts, then the chat list (not me)."""
+        me = "u%d" % (self.client.me or 0)
+        keys = []
+        seen = {}
+        rows = []
+        for r in (self.dialogs or []) + (self.archived or []):
+            rows.append(r["key"])
+        for k in list(self.contacts or []) + rows:
+            if k[:1] == "u" and k != me and not seen.has_key(k):
+                seen[k] = 1
+                keys.append(k)
+        return keys
+
+    def aa_choose(self):
+        """Add or remove chosen contacts (PyS60 lists cannot start with ticks set)."""
+        ids = self.aa_ids()
+        j = appuifw.popup_menu([tr(u"Add contacts"), tr(u"Remove contacts")], tr(u"Choose contacts"))
+        if j == 0:
+            keys = []
+            for k in self.aa_people():
+                if k[1:] not in ids:
+                    keys.append(k)
+        elif j == 1:
+            keys = []
+            for i in ids:
+                keys.append("u" + i)
+        else:
+            return
+        if not keys:
+            appuifw.note(tr(u"No contacts"), "info")
+            return
+        names = []
+        for k in keys:
+            names.append(one_line(self.client.peer_name(k), 40))
+        picked = appuifw.multi_selection_list(names, "checkbox", 1)
+        if not picked:
+            return
+        for n in picked:
+            i = keys[n][1:]
+            if j == 0:
+                ids.append(i)
+            else:
+                ids.remove(i)
+        self.cfg.set("aa_ids", ",".join(ids))
+        self.cfg.save()
 
     def call_hangup(self):
         cs = self.client.cs
@@ -3856,7 +3999,8 @@ class App:
         nm = [tr(u"Notifications: off"), tr(u"Notifications: banner"),
               tr(u"Notifications: system popup")][self.notify_mode()]
         items = [tr(u"Access point"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
-                 nm, tr(u"Language"), tr(u"Clear cache"), tr(u"Chat background")]
+                 nm, tr(u"Language"), tr(u"Clear cache"), tr(u"Chat background"),
+                 tr(u"Auto-answer calls")]
         i = appuifw.popup_menu(items, tr(u"Settings"))
         if i == 0:
             if self.setup_ap(1):
@@ -3922,6 +4066,8 @@ class App:
             self.clear_cache()
         elif i == 10:
             self.pick_background()
+        elif i == 11:
+            self.aa_settings()
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")

@@ -216,6 +216,7 @@ def handle(f):
                 "protocol": f["protocol"]}}
     if n == "phone.acceptCall":
         state["acc"] = f
+        state["acc_n"] = state.get("acc_n", 0) + 1
         return {"_": "phone.phoneCall", "users": [], "phone_call": {"_": "phoneCallWaiting",
                 "id": 555, "access_hash": 1, "date": 0, "admin_id": 42, "participant_id": 7,
                 "protocol": f["protocol"]}}
@@ -668,6 +669,124 @@ state["discard"] = None
 appuifw.app.exit_key_handler(); app.net.run()
 assert state["discard"][:2] == (777, "phoneCallDiscardReasonHangup"), state["discard"]
 app.close_call()
+
+# ---- auto-answer (0.27.0): only chosen contacts, after a delay, cancellable, never twice
+def aa_ticks(n):
+    for i in range(n):
+        fs = app.net.delayed[:]
+        del app.net.delayed[:]
+        for f in fs:
+            f()
+        app.net.run()
+def aa_accepts():
+    return state.get("acc_n", 0)
+app.net.delayed[:] = []
+# off by default: an incoming call from Alice just rings
+n0 = aa_accepts()
+incoming_req(555, ga)
+assert app.client.cs["aa_left"] == 0 and app.client.cs["state"] == "incoming"
+aa_ticks(25)
+assert app.client.cs["state"] == "incoming" and aa_accepts() == n0
+appuifw.app.exit_key_handler(); app.net.run(); app.close_call()
+# settings: on, then choose Alice from the contacts (multi-selection list)
+app.contacts = ["u42"]
+picks = []
+appuifw.multi_selection_list = lambda names, style="checkbox", search=0: (picks.append(names), (0,))[1]
+popups[:] = [0, 1, 0]          # Auto-answer: ... > Chosen contacts > (no ids yet) Add contacts
+app.aa_settings()
+assert app.cfg.get("aa") == "1" and app.aa_ids() == ["42"], (app.cfg.get("aa"), app.aa_ids())
+assert picks[-1] == [u"Alice B"], picks
+popups[:] = [1, 0]             # Choose contacts > Add contacts: nobody left to add
+app.aa_settings()
+assert app.aa_ids() == ["42"]
+popups[:] = [2, 1]             # Delay > 10 s
+app.aa_settings()
+assert app.aa_delay() == 10
+popups[:] = [2, 0]
+app.aa_settings()
+popups[:] = [3, 1]             # Sound > Earpiece
+app.aa_settings()
+assert app.aa_route() == 0 and app.cfg.get("aa_route") == "0"
+# a chosen contact: countdown, toast, then exactly one accept with the earpiece route
+n0 = aa_accepts()
+incoming_req(555, ga)
+cs = app.client.cs
+assert cs["aa_left"] == 5 and app.toast_text is not None
+t = screen_text()
+assert t.find(u"Auto-answering in 5 s") >= 0, t
+aa_ticks(4)
+assert cs["state"] == "incoming" and aa_accepts() == n0 and screen_text().find(u"in 1 s") >= 0
+aa_ticks(1)
+assert aa_accepts() == n0 + 1 and cs.get("auto") == 1, cs
+gb = tgcrypto.bytes_to_long(state["acc"]["g_b"])
+kb = i2b(pow(gb, ca, P))
+upd({"_": "phoneCall", "id": 555, "access_hash": 1, "date": 0, "admin_id": 42,
+     "participant_id": 7, "g_a_or_b": i2b(ga), "key_fingerprint": fp_of(kb),
+     "protocol": {"_": "phoneCallProtocol"}, "start_date": 0,
+     "connections": [{"_": "phoneConnection", "id": 2, "ip": "5.6.7.8", "ipv6": "",
+                      "port": 599, "peer_tag": "\x09" * 16}]})
+assert cs["state"] == "connected"
+fa = callaudio_fake.CallAudio.instances[-1]
+assert fa.want_route == 0 and "R0" in fa.sent, fa.sent
+fa.helper_state("connected")
+t = screen_text()
+assert t.find(u"Auto-answered") >= 0 and t.find(u"Key: ") >= 0, t
+aa_ticks(10)
+assert aa_accepts() == n0 + 1
+app.call_hangup(); app.net.run(); app.close_call()
+# declined during the delay: no accept
+n0 = aa_accepts()
+incoming_req(555, ga)
+aa_ticks(2)
+appuifw.app.exit_key_handler(); app.net.run()
+aa_ticks(10)
+assert aa_accepts() == n0 and app.client.cs["state"] == "ended"
+app.close_call()
+# the caller gives up during the delay: no accept
+incoming_req(557, ga)
+aa_ticks(1)
+upd({"_": "phoneCallDiscarded", "id": 557, "reason": {"_": "phoneCallDiscardReasonMissed"}})
+aa_ticks(10)
+assert aa_accepts() == n0
+app.close_call()
+# answered by hand first while the DH config is still on its way: one acceptCall only
+app.client.dh = None
+incoming_req(555, ga)
+app.call_primary()                         # getDhConfig queued, state still "incoming"
+assert app.client.cs["state"] == "incoming" and app.client.cs["accepting"]
+app.client.accept_call()                   # a second Accept press
+aa_ticks(10)
+app.net.run()
+assert aa_accepts() == n0 + 1 and not app.client.cs.get("auto"), app.client.cs
+app.call_hangup(); app.net.run(); app.close_call()
+# a stale countdown never answers the next call: declined at 2 s, a new call counts from 5
+n0 = aa_accepts()
+incoming_req(555, ga)
+aa_ticks(2)
+appuifw.app.exit_key_handler(); app.net.run(); app.close_call()
+incoming_req(558, ga)
+aa_ticks(1)
+assert app.client.cs["aa_left"] == 4, app.client.cs["aa_left"]
+aa_ticks(4)
+assert aa_accepts() == n0 + 1
+app.call_hangup(); app.net.run(); app.close_call()
+# someone not chosen just rings
+app.cfg.set("aa_ids", "99")
+n0 = aa_accepts()
+incoming_req(555, ga)
+aa_ticks(10)
+assert aa_accepts() == n0 and app.client.cs["state"] == "incoming"
+appuifw.app.exit_key_handler(); app.net.run(); app.close_call()
+assert app.aa_wanted("u99") and not app.aa_wanted("u42") and not app.aa_wanted("c99")
+app.cfg.set("aa_ids", "42,99")
+popups[:] = [1, 1]             # Choose contacts > Remove contacts (ticks Alice)
+app.aa_settings()
+assert app.aa_ids() == ["99"], app.aa_ids()
+app.cfg.set("aa_ids", " 5, x,,7 ")
+assert app.aa_ids() == ["5", "7"]
+app.cfg.set("aa", "0"); app.cfg.set("aa_ids", None)
+app.net.delayed[:] = []
+print "auto-answer OK"
 screen_text()
 app.save_cache()
 assert os.path.getsize(TMP + "/cache.bin") > 100

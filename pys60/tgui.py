@@ -2536,6 +2536,8 @@ class CallView(CanvasView):
     def state_text(self, cs):
         st = cs["state"]
         if st == "incoming":
+            if cs.get("aa_left", 0) > 0:
+                return tr(u"Auto-answering in %d s") % cs["aa_left"]
             return tr(u"Incoming Telegram call")
         if st == "ringing":
             return tr(u"Ringing...")
@@ -2603,6 +2605,9 @@ class CallView(CanvasView):
         """Short lines about video that go under the state (list of unicode strings)."""
         app = self.app
         out = []
+        cs = app.client.cs
+        if cs is not None and cs.get("auto"):
+            out.append(tr(u"Auto-answered"))
         if not live:
             return out
         if app.call_video_failed():
@@ -2796,7 +2801,7 @@ class CallView(CanvasView):
                 g.text((10, ly), l, fill=GREY_LIGHT, font=font("small"))
                 ly = ly + 14
         else:
-            if st == "connected" and cs["emoji"] and not notes:
+            if st == "connected" and cs["emoji"] and len(notes) <= (cs.get("auto") and 1 or 0):
                 l = tr(u"Key:") + u" " + to_u(cs["emoji"])
                 y = y + 14
                 g.text(((w - width(g, l, "small")) / 2, y), l, fill=GREY_LIGHT, font=font("small"))

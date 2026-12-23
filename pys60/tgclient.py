@@ -1578,8 +1578,11 @@ class Client:
 
     def accept_call(self):
         cs = self.cs
-        if cs is None or cs["state"] != "incoming":
+        if cs is None or cs["state"] != "incoming" or cs.get("accepting"):
             return
+        # the DH config may still be on its way: a second Accept (or the auto-answer timer)
+        # must not send a second phone.acceptCall
+        cs["accepting"] = 1
 
         def fail(e, self=self, cs=cs):
             self.call_fail(cs, e)
