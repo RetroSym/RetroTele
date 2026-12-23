@@ -41,6 +41,7 @@ class Text:
     def __init__(self): self.t = u""
     def set(self, t): self.t = t
     def get(self): return self.t
+    def add(self, t): self.t = self.t + t
 appuifw.Text = Text
 class Canvas:
     def __init__(self, redraw_callback=None, event_callback=None):
@@ -370,19 +371,13 @@ press("up"); press("up")
 assert app.view.selected()["id"] == 9
 
 app.compose()
-import tgedit, appuifw
-assert tgedit._state["enable"] == 1
-_q = []
-_oq = appuifw.query
-appuifw.query = lambda *a: _q.append(a)
-app.typing_language()                      # native edit menu shown: no text dialog
-assert tgedit._state["show"] == 1 and not _q
-tgedit._state["shown"] = 0
-app.typing_language()                      # not shown: falls back to the system text dialog
-assert tgedit._state["show"] == 2 and len(_q) == 1
-tgedit._state["shown"] = 1
-appuifw.query = _oq
-app.editor.set(u"Hello\u2029world")
+app.editor.set(u"Hello")
+answers.append(u"\u2029world")    # Input language dialog: OK keeps the typed text
+app.typing_language()
+assert app.editor.get() == u"Hello\u2029world", app.editor.get()
+answers.append(None)                # cancelled: nothing added
+app.typing_language()
+assert app.editor.get() == u"Hello\u2029world"
 app.send_now()
 app.net.run()
 assert app.msgs["u42"][-1]["text"] == "Hello\nworld", app.msgs["u42"][-1]

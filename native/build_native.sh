@@ -18,14 +18,6 @@ mkdir -p "$HERE/../pys60/native"
 cp "$OUT" "$HERE/../pys60/native/tgnative.pyd"
 ls -la "$HERE/../pys60/native/tgnative.pyd"
 
-# tgedit.pyd: the system edit menu (pencil key) for the appuifw.Text message box
-cd "$HERE/tgedit/group"
-bldmake bldfiles >/dev/null 2>&1
-abld build gcce urel 2>&1 | grep -iE "error" || true
-OUT="$EPOCROOT/epoc32/release/gcce/urel/tgedit.pyd"
-[ -f "$OUT" ] || { echo "tgedit build failed"; exit 1; }
-cp "$OUT" "$HERE/../pys60/native/tgedit.pyd"
-
 # retrotele_rscfix.exe: run by the installer (see pys60/rscfix/README.md)
 cd "$HERE/rscfix/group"
 bldmake bldfiles >/dev/null 2>&1

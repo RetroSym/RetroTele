@@ -156,6 +156,6 @@ T = {
     u"Picture saved": u"Imagem guardada",
     u"Audio saved": u"\u00c1udio guardado",
     u"Waiting for network...": u"A aguardar pela rede...",
-    u"Typing language": u"Idioma de escrita",
-    u"Press the pencil key, choose Input language, then OK": u"Prima a tecla do l\u00e1pis, escolha Idioma de escrita e OK",
+    u"Input language (pencil key)": u"Idioma de escrita (tecla l\u00e1pis)",
+    u"Pencil key > Input language. Text typed here is added to the message.": u"Tecla l\u00e1pis > Idioma de escrita. O texto escrito aqui \u00e9 adicionado \u00e0 mensagem.",
 }

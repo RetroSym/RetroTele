@@ -156,6 +156,6 @@ T = {
     u"Picture saved": u"Bild gespeichert",
     u"Audio saved": u"Audio gespeichert",
     u"Waiting for network...": u"Warte auf Netzwerk...",
-    u"Typing language": u"Eingabesprache",
-    u"Press the pencil key, choose Input language, then OK": u"Stifttaste dr\u00fccken, Eingabesprache w\u00e4hlen, dann OK",
+    u"Input language (pencil key)": u"Eingabesprache (Stifttaste)",
+    u"Pencil key > Input language. Text typed here is added to the message.": u"Stifttaste > Eingabesprache. Hier getippter Text kommt in die Nachricht.",
 }

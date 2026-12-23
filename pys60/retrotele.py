@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.24.3"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.24.2"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -2370,15 +2370,10 @@ class App:
         else:
             self.editor.set(self.drafts.get(key, u""))
         appuifw.app.body = self.editor
-        try:
-            import tgedit  # native: gives the Text the pencil-key edit menu (Python for S60 gives it none)
-            self.log("edit menu %d" % tgedit.enable())
-        except:
-            pass
         if not editing:
             self.client.set_typing(key)
             self.net.later(4, self.keep_typing)
-        menu = [(tr(u"Send"), self.send_now), (tr(u"Typing language"), self.typing_language),
+        menu = [(tr(u"Send"), self.send_now), (tr(u"Input language (pencil key)"), self.typing_language),
                 (tr(u"Cancel"), self.cancel_compose)]
         if self.clipboard:
             menu.insert(0, (tr(u"Paste"), self.paste))
@@ -2409,17 +2404,22 @@ class App:
         self.editor.set(cur + self.clipboard)
 
     def typing_language(self):
-        """Opens the pencil-key edit menu of the message box (tgedit.pyd). Without it the
-        system text dialog, which has that menu; the writing language is a phone-wide
-        setting, so a language picked there also applies to the message box afterwards."""
+        """The message box has no pencil-key menu (Python for S60 gives it no edit menu),
+        but the system text dialog does. The writing language is a phone-wide setting,
+        so a language picked there also applies to the message box afterwards. Text typed
+        in the dialog (max 80 chars, the dialog's limit) is added at the cursor on OK."""
         try:
-            import tgedit
-            if tgedit.show() > 0:
-                return
+            got = appuifw.query(tr(u"Pencil key > Input language. Text typed here is added to the message."),
+                                "text", u"")
         except:
-            pass
+            got = None
+        if got:
+            try:
+                self.editor.add(to_u(got))
+            except:
+                pass
         try:
-            appuifw.query(tr(u"Press the pencil key, choose Input language, then OK"), "text", u"")
+            appuifw.app.body = self.editor   # the dialog can leave the editor unfocused
         except:
             pass
 
