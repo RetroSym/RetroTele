@@ -268,6 +268,9 @@ app.list_view.tab = 0
 app.open_chat("h700"); app.net.run()
 app.view.draw(); app.net.run()
 snap("6-group-chat")
+app.pinned[app.pinned_slot("h700")] = app.msgs["h700"][1]
+snap("6p-pinned-banner")
+app.pinned = {}
 app.view.sel = 4
 snap("7-selected")
 for _i, _m in enumerate(app.msgs["h700"]):

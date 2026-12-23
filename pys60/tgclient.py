@@ -1234,7 +1234,8 @@ class Client:
                    "offset_date": 0, "offset_id": 0, "offset_topic": 0,
                    "limit": limit}, ok, on_err)
 
-    def search_messages(self, key, query, on_ok, on_err, limit=20, offset_id=0):
+    def search_messages(self, key, query, on_ok, on_err, limit=20, offset_id=0,
+                        filt="inputMessagesFilterEmpty"):
         """messages.search in one chat, newest first."""
         if type(query) is type(u""):
             query = query.encode("utf-8")
@@ -1247,7 +1248,7 @@ class Client:
                 out.append(self.norm_message(m))
             on_ok(out)
         self.call({"_": "messages.search", "peer": self.input_peer(key), "q": query,
-                   "filter": {"_": "inputMessagesFilterEmpty"}, "min_date": 0,
+                   "filter": {"_": filt}, "min_date": 0,
                    "max_date": 0, "offset_id": offset_id, "add_offset": 0,
                    "limit": limit, "max_id": 0, "min_id": 0, "hash": 0,
                    "top_msg_id": self.topic_of.get(key) or None}, ok, on_err)
@@ -1981,6 +1982,11 @@ class Client:
                 self.log("presence: %s -> %s, header says %s" % (
                     key, st, self.status_text(key)))
                 self.ui.peer_changed(key)
+        elif n == "updatePinnedMessages" or n == "updatePinnedChannelMessages":
+            k = x.get("peer") and peer_key(x["peer"]) or "h%d" % x.get("channel_id", 0)
+            f = getattr(self.ui, "pinned_changed", None)
+            if f is not None:
+                f(k)
         elif n == "updateDeleteMessages":
             self.ui.messages_deleted(None, x.get("messages", []))
         elif n == "updateDeleteChannelMessages":

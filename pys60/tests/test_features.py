@@ -88,6 +88,7 @@ class StubApp(retrotele.App):
         self.dialogs = []
         self.topic = None
         self.topic_rows = []
+        self.pinned = {}
         self.view = None
         self.chat_view = None
         self.list_view = StubView()
@@ -430,6 +431,51 @@ app.sticker_sets = None; app.screen = "chat"; app.chat_key = "u42"; del notes[:]
 app.pick_sticker_pack()
 assert app.busy == u"" and notes[-1].find(u"No sticker packs") >= 0, notes
 print "malformed replies OK"
+
+# ================================================================ 7. pinned message banner
+replies["messages.getHistory"] = {"_": "messages.messages", "users": [], "chats": [], "messages": []}
+replies["messages.search"] = {"_": "messages.messages", "users": [], "chats": [],
+                              "messages": [msg_in(33, 50, None, "rules: be nice")]}
+app = StubApp()
+app.redraw = lambda: None
+app.set_screen = lambda mode: None
+app.avatars = type("A", (), {"draw": lambda *a: None})()
+app.hhmm = lambda d: u"12:00"
+app.chat_empty_text = lambda: u"empty"
+app.draft_preview = lambda k: u""
+app.toast_text = None
+retrotele.App.open_chat_view(app, "h60")           # the real one: it asks for the pin
+f = calls[-1]
+assert f["_"] == "messages.search" and f["filter"]["_"] == "inputMessagesFilterPinned", f
+assert f["limit"] == 1 and f["q"] == ""
+assert app.pinned_msg("h60")["id"] == 33
+app.screen = "chat"; app.update_chat_menu()
+assert u"Pinned message" in [x[0] for x in appuifw.app.menu]
+jumped = []
+app.jump_to_message = lambda k, mid: jumped.append((k, mid))
+app.jump_pinned()
+assert jumped == [("h60", 33)]
+# opening the chat again does not ask again; a pin update does
+n = len(calls)
+app.load_pinned("h60")
+assert len(calls) == n
+replies["messages.search"] = {"_": "messages.messages", "users": [], "chats": [], "messages": []}
+c2 = StubClient(); c2.ui = app
+c2.one_update({"_": "updatePinnedChannelMessages", "channel_id": 60, "messages": [33],
+               "pts": 0, "pts_count": 0})
+assert len(calls) == n + 1 and app.pinned_msg("h60") is None
+app.update_chat_menu()
+assert u"Pinned message" not in [x[0] for x in appuifw.app.menu]
+# a chat without pins draws no banner; one with a pin draws it under the header
+import graphics
+app.pinned["h60/0"] = app.client.norm_message(msg_in(33, 50, None, "rules: be nice"))
+v = tgui.ChatView(app, "h60")
+app.log = lambda m: sys.stderr.write(m + "\n")
+del graphics.drawn[:]
+v.show()
+drawn = u" | ".join([x[2] for x in graphics.drawn])
+assert drawn.find(u"rules: be nice") >= 0 and drawn.find(u"Pinned") >= 0, repr(drawn)
+print "pinned OK"
 
 # ================================================================ every call serializes
 import tl

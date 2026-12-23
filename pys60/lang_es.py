@@ -306,4 +306,6 @@ T = {
     u"You": u"T\u00fa",
     u"Personal chat": u"Chat personal",
     u"Telegram sent a reply RetroTele could not read. Try again.": u"Telegram envi\u00f3 una respuesta que RetroTele no pudo leer. Int\u00e9ntalo de nuevo.",
+    u"Pinned message": u"Mensaje fijado",
+    u"Pinned": u"Fijado",
 }

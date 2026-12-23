@@ -1302,6 +1302,11 @@ class ChatView(CanvasView):
         if self.sel < 0 or self.sel > n:
             self.sel = n
         top = self.HEADER_H
+        pin = None
+        if hasattr(app, "pinned_msg"):
+            pin = app.pinned_msg(key)
+        if pin is not None:
+            top = top + self.PIN_H
         bottom = h - self.INPUT_H
         items = self.items(g, w)
         # total height and position of the selected item
@@ -1377,8 +1382,24 @@ class ChatView(CanvasView):
         if t is not None and t.get("key") == key:
             title = t["title"]          # a forum topic: its name over the group's
             sub = cl.peer_name(key)
+        if pin is not None:
+            self.pin_banner(g, w, pin)
         self.header(g, w, title, sub, key, special, cl.is_online(key))
         self.toast(g, w, h)
+
+    PIN_H = 22
+
+    def pin_banner(self, g, w, m):
+        """One line under the header: the pinned message (Options > Pinned message jumps)."""
+        y = self.HEADER_H
+        g.rectangle((0, y, w, y + self.PIN_H), fill=WHITE)
+        g.line((0, y + self.PIN_H - 1, w, y + self.PIN_H - 1), outline=LINE)
+        g.rectangle((6, y + 4, 8, y + self.PIN_H - 5), fill=BLUE)
+        lab = tr(u"Pinned") + u" "
+        lw = width(g, lab, "smallb")
+        txt(g, 14, y + 15, lab, BLUE, "smallb", "w")
+        t = to_u(self.app.client.preview(m)) or u"..."
+        txt(g, 14 + lw, y + 15, fit(g, t, "small", w - 20 - lw), TEXT, "small", "w")
 
     FILE_W = 190          # suggested width of a file card
     FILE_H = 48           # its height, room included

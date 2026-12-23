@@ -260,6 +260,9 @@ def handle(f):
                 "_": "message", "id": state["sent"], "out": 1,
                 "peer_id": {"_": "peerUser", "user_id": 42}, "date": 1700000200,
                 "message": f["message"], "media": {"_": "messageMediaUnsupported"}}}]}
+    if n == "messages.search":        # the pinned-message banner: no pins here
+        assert f["filter"]["_"] == "inputMessagesFilterPinned" and f["limit"] == 1, f
+        return {"_": "messages.messages", "messages": [], "users": [], "chats": []}
     raise AssertionError("unexpected call " + n)
 
 tgclient.mtproto.Session = FakeSession

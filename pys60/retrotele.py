@@ -441,6 +441,7 @@ class App:
         self.topic = None          # forum topic open in the chat view (row of get_topics)
         self.topic_rows = []
         self.sticker_sets = None   # installed sticker packs, loaded once per run
+        self.pinned = {}           # "key/topic" -> newest pinned message (None: none)
         self.avatars = tgui.Avatars(self, self.dir + "avatar.jpg")
         mdir = self.dir + "media\\"
         try:
@@ -1497,6 +1498,48 @@ class App:
         self.update_chat_menu()
         appuifw.app.exit_key_handler = self.back_to_chats
         self.reload_chat()
+        self.load_pinned(key)
+
+    # ---------------------------------------------------------- pinned message
+
+    def pinned_slot(self, key):
+        return "%s/%d" % (key, self.client.topic_of.get(key, 0))
+
+    def pinned_msg(self, key):
+        """The chat's newest pinned message for the banner, or None (also while unknown)."""
+        return self.pinned.get(self.pinned_slot(key))
+
+    def load_pinned(self, key):
+        """One messages.search (filter Pinned, limit 1) the first time a chat opens."""
+        slot = self.pinned_slot(key)
+        if self.pinned.has_key(slot):
+            return
+
+        def ok(msgs, self=self, key=key, slot=slot):
+            m = None
+            if msgs:
+                m = msgs[0]
+            self.pinned[slot] = m
+            if self.screen == "chat" and self.chat_key == key and self.pinned_slot(key) == slot:
+                self.update_chat_menu()
+                self.redraw()
+
+        def err(e, self=self):
+            self.log("pinned: " + to_b(err_msg(e)))   # no banner; not worth a toast
+        self.client.search_messages(key, "", ok, err, 1, 0, "inputMessagesFilterPinned")
+
+    def pinned_changed(self, key):
+        """A message was pinned or unpinned in key: fetch the banner again."""
+        for slot in self.pinned.keys():
+            if slot.split("/")[0] == key:
+                del self.pinned[slot]
+        if self.screen == "chat" and self.chat_key == key:
+            self.load_pinned(key)
+
+    def jump_pinned(self):
+        m = self.pinned_msg(self.chat_key)
+        if m is not None:
+            self.jump_to_message(self.chat_key, m["id"])
 
     def update_chat_menu(self):
         key = self.chat_key
@@ -1506,6 +1549,8 @@ class App:
         m.append((tr(u"Reply to selected"), self.reply_selected))
         m.append((tr(u"Read selected message"), self.read_selected))
         m.append((tr(u"Search in chat"), self.search_chat))
+        if self.pinned_msg(key) is not None:
+            m.append((tr(u"Pinned message"), self.jump_pinned))
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
             m.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
         if key[0] == "u" and self.client.peer(key).get("phone"):
