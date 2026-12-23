@@ -158,4 +158,8 @@ T = {
     u"Waiting for network...": u"A aguardar pela rede...",
     u"Input language (pencil key)": u"Idioma de escrita (tecla l\u00e1pis)",
     u"Pencil key > Input language. Text typed here is added to the message.": u"Tecla l\u00e1pis > Idioma de escrita. O texto escrito aqui \u00e9 adicionado \u00e0 mensagem.",
+    u"Open topic": u"Abrir t\u00f3pico",
+    u"Back to topics": u"Voltar aos t\u00f3picos",
+    u"Loading topics...": u"Carregando t\u00f3picos...",
+    u"closed": u"fechado",
 }

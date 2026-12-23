@@ -36,6 +36,8 @@ channels.readHistory channels.getMessages
 updates.getState updates.getDifference updates.getChannelDifference
 upload.getFile upload.saveFilePart upload.saveBigFilePart messages.sendMedia messages.sendReaction
 messages.search messages.getBotCallbackAnswer messages.sendVote
+messages.getForumTopics messages.getReplies messages.readDiscussion channels.exportMessageLink
+messages.getAllStickers messages.getStickerSet
 """.split()
 
 LINE = re.compile(r"^([a-zA-Z0-9_.]+)#([0-9a-f]+)\s*(.*?)\s*=\s*([^;]+);")

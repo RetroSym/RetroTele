@@ -55,6 +55,7 @@ If it isn't on, the install fails with **"Update error"** or **"requested applic
 - **Reactions**: select a message > React and pick from a scrollable strip of emoji (left/right to scroll, Select to send; the last slot removes your reaction). The chips under the bubble update live
 - **Copy text** from the message menu, then *Paste* it in the message box (this Python has no system clipboard), and the folder tabs show how many chats are unread
 - Search your chats and contacts, or open any @username
+- **Forum topics**: a group with topics opens on its list of topics (unread count and last message for each); open one to read and write in it as a normal chat, replies stay inside the topic, Back returns to the topics
 - **Call** a contact's phone number as a normal phone call
 - **Telegram voice calls** with the official Telegram apps: call library 7.0.0 (current apps, for example Telegram Desktop 7.2.9) or 2.7.7 (older apps), with full-duplex audio. Calls are voice only.
 - The chat list is cached, so it appears instantly when the app starts

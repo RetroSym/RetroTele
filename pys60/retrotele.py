@@ -435,6 +435,8 @@ class App:
         self.focused = 1           # 0 while RetroTele is in the background
         self.jump_mid = None       # (chat, message id) to scroll to after loading
         self.poll_msg = None       # message whose poll the "poll" screen shows
+        self.topic = None          # forum topic open in the chat view (row of get_topics)
+        self.topic_rows = []
         self.avatars = tgui.Avatars(self, self.dir + "avatar.jpg")
         mdir = self.dir + "media\\"
         try:
@@ -1403,6 +1405,85 @@ class App:
     def open_chat(self, key):
         if key is None:
             return
+        if self.client.peer(key).get("forum"):
+            self.show_topics(key)
+            return
+        self.open_chat_view(key)
+
+    # ---------------------------------------------------------- forum topics
+
+    def show_topics(self, key):
+        """A forum group opens on its list of topics; a topic opens as a chat."""
+        self.leave_topic()
+        self.chat_key = key
+        self.screen = "topics"
+        self.set_screen("normal")
+        appuifw.app.title = to_u(self.client.peer_name(key))
+        appuifw.app.menu = [(tr(u"Open topic"), self.open_topic_selected),
+                            (tr(u"Refresh"), lambda self=self, k=key: self.show_topics(k)),
+                            (tr(u"Back to chats"), self.back_to_chats)]
+        appuifw.app.exit_key_handler = self.back_to_chats
+        if self.topic_rows and self.topic_rows[0].get("key") == key:
+            self.topics_listbox()
+        self.status(tr(u"Loading topics..."))
+        self.client.get_topics(key, lambda rows, self=self, key=key: self.got_topics(key, rows),
+                               self.load_failed)
+
+    def got_topics(self, key, rows):
+        self.done_wait()
+        if not rows:
+            rows = [{"id": 1, "title": "General", "unread": 0, "top": 0, "preview": "",
+                     "date": 0, "closed": 0, "pinned": 0}]
+        for r in rows:
+            r["key"] = key
+        self.topic_rows = rows
+        if self.screen == "topics" and self.chat_key == key:
+            self.topics_listbox()
+
+    def topic_lines(self, r):
+        title = to_u(r["title"])
+        if r.get("closed"):
+            title = title + u" (" + tr(u"closed") + u")"
+        sub = to_u(r.get("preview") or "")
+        if r.get("unread"):
+            sub = u"(%d) " % r["unread"] + sub
+        return (one_line(title, 40), one_line(sub, 60))
+
+    def topics_listbox(self):
+        items = []
+        for r in self.topic_rows:
+            items.append(self.topic_lines(r))
+        self.topic_box = appuifw.Listbox(items, self.open_topic_selected)
+        appuifw.app.body = self.topic_box
+
+    def open_topic_selected(self):
+        box = getattr(self, "topic_box", None)
+        if box is None or not self.topic_rows or self.screen != "topics":
+            return
+        i = box.current()
+        if 0 <= i < len(self.topic_rows):
+            self.open_topic(self.topic_rows[i])
+
+    def open_topic(self, r):
+        key = r["key"]
+        self.leave_topic()
+        self.topic = r
+        self.client.topic_of[key] = r["id"]
+        self.msgs[key] = []          # one topic's messages at a time
+        self.older[key] = 1
+        self.open_chat_view(key)
+
+    def leave_topic(self):
+        t = self.topic
+        if t is None:
+            return
+        self.topic = None
+        if self.client.topic_of.has_key(t["key"]):
+            del self.client.topic_of[t["key"]]
+        if self.msgs.has_key(t["key"]):
+            del self.msgs[t["key"]]
+
+    def open_chat_view(self, key):
         self.chat_key = key
         self.screen = "chat"
         self.set_screen("large")
@@ -1435,16 +1516,28 @@ class App:
         m = m + [(tr(u"Load older messages"), self.load_older),
                  (tr(u"Jump to latest"), self.jump_latest),
                  (tr(u"View profile"), self.view_profile),
-                 (tr(u"Refresh"), self.reload_chat),
-                 (tr(u"Back to chats"), self.back_to_chats)]
+                 (tr(u"Refresh"), self.reload_chat)]
+        if self.topic is not None:
+            m.append((tr(u"Back to topics"), self.back_to_chats))
+        else:
+            m.append((tr(u"Back to chats"), self.back_to_chats))
         appuifw.app.menu = m
 
     def reload_chat(self):
         key = self.chat_key
         if not self.msgs.get(key):
             self.status(tr(u"Loading messages..."))
-        self.client.get_history(key, lambda msgs, self=self, key=key:
-                                self.got_history(key, msgs, 0), self.load_failed)
+        self.client.get_history(key, lambda msgs, self=self, key=key,
+                                t=self.client.topic_of.get(key, 0):
+                                self.got_page(key, t, msgs, 0), self.load_failed)
+
+    def got_page(self, key, topic, msgs, older):
+        """got_history, unless the forum topic changed while the page was loading."""
+        if self.client.topic_of.get(key, 0) != topic:
+            self.done_wait()
+            self.loading_older = 0
+            return
+        self.got_history(key, msgs, older)
 
     def load_older(self):
         key = self.chat_key
@@ -1453,8 +1546,9 @@ class App:
             return
         self.loading_older = 1
         self.status(tr(u"Loading older..."))
-        self.client.get_history(key, lambda m, self=self, key=key:
-                                self.got_history(key, m, 1), self.load_failed,
+        self.client.get_history(key, lambda m, self=self, key=key,
+                                t=self.client.topic_of.get(key, 0):
+                                self.got_page(key, t, m, 1), self.load_failed,
                                 offset_id=msgs[0]["id"])
 
     def got_history(self, key, msgs, older):
@@ -2342,6 +2436,10 @@ class App:
     def back_to_chats(self):
         self.media.drop_jobs()
         self.chat_view = None
+        if self.topic is not None and self.screen != "topics":
+            self.show_topics(self.topic["key"])     # a topic goes back to its list
+            return
+        self.leave_topic()
         self.show_chats()
         self.list_view.draw()
 
@@ -2682,6 +2780,10 @@ class App:
         msgs = self.msgs.get(key)
         if msgs is None:
             return
+        if self.client.peer(key).get("forum"):
+            t = self.client.topic_of.get(key)
+            if not t or (msg.get("topic") or 1) != t:
+                return           # another topic of this forum
         for m in msgs:
             if m["id"] == msg["id"]:
                 return

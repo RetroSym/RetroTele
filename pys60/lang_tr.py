@@ -158,4 +158,8 @@ T = {
     u"Waiting for network...": u"A\u011f bekleniyor...",
     u"Input language (pencil key)": u"Yaz\u0131 dili (kalem tu\u015fu)",
     u"Pencil key > Input language. Text typed here is added to the message.": u"Kalem tu\u015fu > Yaz\u0131 dili. Buraya yaz\u0131lan metin mesaja eklenir.",
+    u"Open topic": u"Konuyu a\u00e7",
+    u"Back to topics": u"Konulara d\u00f6n",
+    u"Loading topics...": u"Konular y\u00fckleniyor...",
+    u"closed": u"kapal\u0131",
 }

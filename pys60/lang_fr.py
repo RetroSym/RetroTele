@@ -158,4 +158,8 @@ T = {
     u"Waiting for network...": u"En attente du r\u00e9seau...",
     u"Input language (pencil key)": u"Langue de saisie (touche crayon)",
     u"Pencil key > Input language. Text typed here is added to the message.": u"Touche crayon > Langue de saisie. Le texte tap\u00e9 ici est ajout\u00e9 au message.",
+    u"Open topic": u"Ouvrir le sujet",
+    u"Back to topics": u"Retour aux sujets",
+    u"Loading topics...": u"Chargement des sujets...",
+    u"closed": u"ferm\u00e9",
 }

@@ -1334,8 +1334,13 @@ class ChatView(CanvasView):
         special = None
         if p["kind"] == "self":
             special = "saved"
-        self.header(g, w, cl.peer_name(key), cl.status_text(key), key, special,
-                    cl.is_online(key))
+        title = cl.peer_name(key)
+        sub = cl.status_text(key)
+        t = getattr(self.app, "topic", None)
+        if t is not None and t.get("key") == key:
+            title = t["title"]          # a forum topic: its name over the group's
+            sub = cl.peer_name(key)
+        self.header(g, w, title, sub, key, special, cl.is_online(key))
         self.toast(g, w, h)
 
     FILE_W = 190          # suggested width of a file card

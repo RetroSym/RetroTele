@@ -158,4 +158,8 @@ T = {
     u"Waiting for network...": u"Warte auf Netzwerk...",
     u"Input language (pencil key)": u"Eingabesprache (Stifttaste)",
     u"Pencil key > Input language. Text typed here is added to the message.": u"Stifttaste > Eingabesprache. Hier getippter Text kommt in die Nachricht.",
+    u"Open topic": u"Thema \u00f6ffnen",
+    u"Back to topics": u"Zur\u00fcck zu den Themen",
+    u"Loading topics...": u"Themen werden geladen...",
+    u"closed": u"geschlossen",
 }
