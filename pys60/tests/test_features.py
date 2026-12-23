@@ -289,6 +289,27 @@ app.pick_sticker_pack()
 assert len(calls) == n
 print "stickers OK"
 
+# ================================================================ 4. chat background
+assert tgui.mix(0x000000, 0xFFFFFF, 0, 4) == 0 and tgui.mix(0x000000, 0xFFFFFF, 4, 4) == 0xFFFFFF
+assert tgui.mix(0x102030, 0x304050, 1, 2) == 0x203040
+class G:
+    def __init__(self): self.ops = []
+    def clear(self, c): self.ops.append(("clear", c))
+    def rectangle(self, r, fill=None): self.ops.append(("rect", r, fill))
+gg = G(); tgui.paint_background(gg, 240, 320, 0)
+assert gg.ops == [("clear", tgui.BG_CHAT)]
+gg = G(); tgui.paint_background(gg, 240, 320, 1)
+assert len(gg.ops) == 24 and gg.ops[0][2] == 0xD8F0E0 and gg.ops[-1][2] == 0xA8D8B9
+assert gg.ops[-1][1][3] >= 320
+gg = G(); tgui.paint_background(gg, 240, 320, 99)   # unknown preset: the default
+assert gg.ops == [("clear", tgui.BG_CHAT)]
+app = StubApp()
+assert app.chat_bg() == 0
+popups[:] = [5]
+app.pick_background()
+assert app.chat_bg() == 5 and app.cfg.get("chat_bg") == "5"
+print "background OK"
+
 # ================================================================ every call serializes
 import tl
 W = tl.Writer(tl.Schema(os.path.join(HERE, "..", "schema.txt")))

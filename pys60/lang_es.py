@@ -171,4 +171,11 @@ T = {
     u"Send sticker": u"Enviar sticker",
     u"Loading stickers...": u"Cargando stickers...",
     u"No sticker packs installed. Add some in another Telegram app.": u"No hay paquetes de stickers. A\u00f1ade algunos en otra app de Telegram.",
+    u"Chat background": u"Fondo del chat",
+    u"Telegram blue": u"Azul Telegram",
+    u"Mint": u"Menta",
+    u"Sunset": u"Atardecer",
+    u"Lavender": u"Lavanda",
+    u"Light grey": u"Gris claro",
+    u"Night": u"Noche",
 }

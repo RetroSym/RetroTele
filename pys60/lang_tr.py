@@ -171,4 +171,11 @@ T = {
     u"Send sticker": u"\u00c7\u0131kartma g\u00f6nder",
     u"Loading stickers...": u"\u00c7\u0131kartmalar y\u00fckleniyor...",
     u"No sticker packs installed. Add some in another Telegram app.": u"Y\u00fckl\u00fc \u00e7\u0131kartma paketi yok. Ba\u015fka bir Telegram uygulamas\u0131ndan ekleyin.",
+    u"Chat background": u"Sohbet arka plan\u0131",
+    u"Telegram blue": u"Telegram mavisi",
+    u"Mint": u"Nane",
+    u"Sunset": u"G\u00fcn bat\u0131m\u0131",
+    u"Lavender": u"Lavanta",
+    u"Light grey": u"A\u00e7\u0131k gri",
+    u"Night": u"Gece",
 }

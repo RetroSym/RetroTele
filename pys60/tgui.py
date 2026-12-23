@@ -22,6 +22,39 @@ GREY = 0x707579
 GREY_LIGHT = 0xA7ABB0
 LINE = 0xE7EAED
 BG_CHAT = 0xC9DDEC       # chat background
+# Settings > Chat background: (name, top colour, bottom colour); same = solid
+CHAT_BACKGROUNDS = [(u"Telegram blue", BG_CHAT, BG_CHAT),
+                    (u"Mint", 0xD8F0E0, 0xA8D8B9),
+                    (u"Sunset", 0xFBE3C8, 0xE9A8B5),
+                    (u"Lavender", 0xE6E0F8, 0xB9AEE6),
+                    (u"Light grey", 0xE4E7EA, 0xE4E7EA),
+                    (u"Night", 0x2B3A4A, 0x121A24)]
+
+
+def mix(a, b, t, n):
+    """Colour t/n of the way from a to b."""
+    out = 0
+    for m in (65536, 256, 1):
+        x = (a / m) % 256
+        y = (b / m) % 256
+        out = out + (x + (y - x) * t / n) * m
+    return out
+
+
+def paint_background(g, w, h, preset):
+    """Solid colour, or a top-to-bottom gradient in 24 bands (fast enough per frame)."""
+    try:
+        name, a, b = CHAT_BACKGROUNDS[preset]
+    except:
+        name, a, b = CHAT_BACKGROUNDS[0]
+    if a == b:
+        g.clear(a)
+        return
+    n = 24
+    i = 0
+    while i < n:
+        g.rectangle((0, h * i / n, w, h * (i + 1) / n + 1), fill=mix(a, b, i, n - 1))
+        i = i + 1
 BUBBLE_IN = 0xFFFFFF
 BUBBLE_OUT = 0xE3FBC8
 TIME_IN = 0x8D969C
@@ -1259,7 +1292,10 @@ class ChatView(CanvasView):
         app = self.app
         cl = app.client
         key = self.key_
-        g.clear(BG_CHAT)
+        bg = 0
+        if hasattr(app, "chat_bg"):
+            bg = app.chat_bg()
+        paint_background(g, w, h, bg)
         msgs = self.messages()
         n = len(msgs)
         if self.sel < 0 or self.sel > n:

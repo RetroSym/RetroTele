@@ -171,4 +171,11 @@ T = {
     u"Send sticker": u"Envoyer un autocollant",
     u"Loading stickers...": u"Chargement des autocollants...",
     u"No sticker packs installed. Add some in another Telegram app.": u"Aucun pack d'autocollants. Ajoutez-en dans une autre app Telegram.",
+    u"Chat background": u"Fond de discussion",
+    u"Telegram blue": u"Bleu Telegram",
+    u"Mint": u"Menthe",
+    u"Sunset": u"Coucher de soleil",
+    u"Lavender": u"Lavande",
+    u"Light grey": u"Gris clair",
+    u"Night": u"Nuit",
 }

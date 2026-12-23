@@ -3749,7 +3749,7 @@ class App:
         nm = [tr(u"Notifications: off"), tr(u"Notifications: banner"),
               tr(u"Notifications: system popup")][self.notify_mode()]
         items = [tr(u"Access point"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
-                 nm, tr(u"Language"), tr(u"Clear cache")]
+                 nm, tr(u"Language"), tr(u"Clear cache"), tr(u"Chat background")]
         i = appuifw.popup_menu(items, tr(u"Settings"))
         if i == 0:
             if self.setup_ap(1):
@@ -3813,11 +3813,29 @@ class App:
             self.pick_language()
         elif i == 9:
             self.clear_cache()
+        elif i == 10:
+            self.pick_background()
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")
             else:
                 self.cfg.set("auto_photos", "1")
+            self.cfg.save()
+            self.redraw()
+
+    def chat_bg(self):
+        try:
+            return int(self.cfg.get("chat_bg", "0"))
+        except:
+            return 0
+
+    def pick_background(self):
+        names = []
+        for b in tgui.CHAT_BACKGROUNDS:
+            names.append(tr(b[0]))
+        j = appuifw.popup_menu(names, tr(u"Chat background"))
+        if j is not None and j >= 0:
+            self.cfg.set("chat_bg", str(j))
             self.cfg.save()
             self.redraw()
 

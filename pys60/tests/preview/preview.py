@@ -281,6 +281,16 @@ rv.show()
 snap("7c-react-strip")
 rv.i = 4
 snap("7d-react-strip-scrolled")
+sv = tgui.StickerView(app, "h700", {"title": "Retro cats"}, [
+    {"doc": {}, "emoji": e} for e in app.REACTION_FALLBACK[:8]])
+app.view = sv; sv.show(); sv.i = 2
+snap("7e-sticker-strip")
+app.open_chat("h700"); app.net.run()
+for _bg in (1, 5):
+    app.cfg.set("chat_bg", str(_bg))
+    app.view.draw()
+    snap("7f-background-%d" % _bg)
+app.cfg.set("chat_bg", "0")
 app.back_to_chats()
 app.open_chat("u11"); app.net.run()
 app.read_outs["u11"] = 71

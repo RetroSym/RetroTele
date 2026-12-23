@@ -61,6 +61,7 @@ If it isn't on, the install fails with **"Update error"** or **"requested applic
 - **Call** a contact's phone number as a normal phone call
 - **Telegram voice calls** with the official Telegram apps: call library 7.0.0 (current apps, for example Telegram Desktop 7.2.9) or 2.7.7 (older apps), with full-duplex audio. Calls are voice only.
 - The chat list is cached, so it appears instantly when the app starts
+- **Chat background** (Settings > Chat background): Telegram blue, Mint, Sunset, Lavender, Light grey or Night, solid or gradient
 - **Profile** of any chat (Options > View profile, or right key in a chat): big photo, status, phone, username, bio or description, members, and Mute/Unmute
 - **Fast mode** (on by default): received data is decrypted but its SHA-256 integrity hash isn't checked, which makes loading 2-3x faster on the phone. Switch it off in Settings for the full check. Big packets are decrypted in slices so keys keep working meanwhile.
 
