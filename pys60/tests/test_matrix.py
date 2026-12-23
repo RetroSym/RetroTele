@@ -62,11 +62,13 @@ class StubApp(retrotele.App):
     def __init__(self):
         self.cfg = StubCfg()
         self.net = StubNet()
+        self.pinned = {}
 
 def client():
     c = StubClient()
     c.me = 7
     c.typing = {}
+    c.topic_of = {}
     c.peers = {
         "u42": {"kind": "user", "name": "Alice B", "phone": "15550001"},
         "u43": {"kind": "user", "name": "Bob"},

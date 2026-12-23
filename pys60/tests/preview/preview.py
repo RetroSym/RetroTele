@@ -228,6 +228,8 @@ app.net = FakeNet()
 app.dir = TMP + os.sep
 app.cfg = tgclient.Store(TMP + "/s.txt")
 app.store = tgclient.Store(TMP + "/x.txt")
+import lang
+lang.load(os.environ.get("RT_LANG", "en"))   # RT_LANG=ru etc.: check that translations fit
 app.cfg.set("api_id", 1); app.cfg.set("api_hash", "a" * 32); app.cfg.set("apid", 1)
 app.setup_ap = lambda force=0: 1
 app.media = tgui.Media(app, TMP + os.sep)
@@ -282,6 +284,9 @@ if tgui.TOUCH[0]:
     app.view.scroll_by(-260)
     snap("6t-group-chat-scrolled")
     app.view.up_px = 0.0
+app.pinned[app.pinned_slot("h700")] = app.msgs["h700"][1]
+snap("6p-pinned-banner")
+app.pinned = {}
 app.view.sel = 4
 snap("7-selected")
 for _i, _m in enumerate(app.msgs["h700"]):
