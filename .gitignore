@@ -17,3 +17,5 @@ native/h264dec/build.log
 docs/tg-android-explore/
 native/call7/build/
 pys60/apikey.py
+# written by the PC tests
+*retrotele_log.txt
