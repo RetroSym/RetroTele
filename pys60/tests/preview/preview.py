@@ -271,6 +271,13 @@ snap("6-group-chat")
 app.pinned[app.pinned_slot("h700")] = app.msgs["h700"][1]
 snap("6p-pinned-banner")
 app.pinned = {}
+_m = app.msgs["h700"][-1]; _t = _m["text"]
+_m["text"] = "The hall holds more than four hundred phones, from wooden wall sets to pocket models. " * 9
+app.view.go_to(len(app.msgs["h700"]) - 1); app.view.draw()
+snap("6q-long-message")
+app.view.key("down"); app.view.key("down")
+snap("6r-long-message-scrolled")
+_m["text"] = _t; app.view.go_to(len(app.msgs["h700"])); app.view.draw()
 app.view.sel = 4
 snap("7-selected")
 for _i, _m in enumerate(app.msgs["h700"]):

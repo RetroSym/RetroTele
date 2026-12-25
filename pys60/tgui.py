@@ -753,13 +753,13 @@ class CanvasView:
         txt(g, 14, y + 17, fit(g, t[0], "smallb", w - 28), 0x8CC8FF, "smallb", "t")
         txt(g, 14, y + 34, fit(g, t[1], "small", w - 28), WHITE, "small", "t")
 
-    def scrollbar(self, g, w, y1, y2, first, shown, total):
+    def scrollbar(self, g, w, y1, y2, first, shown, total, colour=0xB9C3CC):
         if total <= shown or total <= 0:
             return
         span = y2 - y1
         th = max(span * shown / total, 12)
         ty = y1 + (span - th) * first / max(total - shown, 1)
-        rrect(g, w - 4, ty, w - 1, ty + th, 1, 0xB9C3CC)
+        rrect(g, w - 4, ty, w - 1, ty + th, 1, colour)
 
 
 # ---------------------------------------------------------------- chat list
@@ -1068,10 +1068,35 @@ class ChatView(CanvasView):
         self.key_ = key
         self.sel = -1          # index into messages; len(messages) = input bar
         self.layout_cache = {}  # (id, text, width) -> layout
-        self.scroll_to_sel = 1
+        self.scroll = 0         # pixels scrolled inside a selected message taller than the view
+        self.scroll_id = None   # the message scroll and over belong to
+        self.over = 0           # how far that message can scroll (set by paint)
 
     def messages(self):
         return self.app.chat_messages(self.key_)
+
+    STEP = 54              # one up/down press inside a tall message: three lines
+
+    def scroll_by(self, d):
+        """Scrolls inside the selected message; 0 when it has no more that way."""
+        m = self.selected()
+        if not self.over or m is None or m["id"] != self.scroll_id:
+            return 0
+        to = max(0, min(self.scroll + d, self.over))
+        if to == self.scroll:
+            return 0
+        self.scroll = to
+        return 1
+
+    def go_to(self, i, end=0):
+        """Selects message i at its first line, or at its last one (end=1)."""
+        msgs = self.messages()
+        self.sel = max(0, min(i, len(msgs)))
+        self.scroll = 0
+        self.scroll_id = None
+        if end and self.sel < len(msgs):
+            self.scroll = 1000000       # paint cuts it to the message's end
+            self.scroll_id = msgs[self.sel]["id"]
 
     def key(self, k):
         msgs = self.messages()
@@ -1079,15 +1104,14 @@ class ChatView(CanvasView):
         if self.sel < 0 or self.sel > n:
             self.sel = n
         if k == "up" or k == "2":
-            if self.sel > 0:
-                self.sel = self.sel - 1
+            if not self.scroll_by(-self.STEP):
+                if self.sel > 0:
+                    self.go_to(self.sel - 1, 1)
                 if self.sel < 3:
                     self.app.load_older()
-            else:
-                self.app.load_older()
         elif k == "down" or k == "8":
-            if self.sel < n:
-                self.sel = self.sel + 1
+            if not self.scroll_by(self.STEP):
+                self.go_to(self.sel + 1)
         elif k == "select" or k == "5":
             if self.sel >= n:
                 self.app.compose()
@@ -1095,11 +1119,11 @@ class ChatView(CanvasView):
                 self.app.message_menu(msgs[self.sel])
             return
         elif k == "left":
-            self.app.back_to_chats()
-            return
+            self.go_to(self.sel - 1)
+            if self.sel < 3:
+                self.app.load_older()
         elif k == "right":
-            self.app.view_profile()
-            return
+            self.go_to(self.sel + 1)
         elif k in "0134679*#":
             self.app.compose()
             return
@@ -1202,7 +1226,7 @@ class ChatView(CanvasView):
             for l in wrap(g, m["media"], "text", inner, 3):
                 body.append(("media", l))
         if m["text"]:
-            for l in wrap(g, m["text"], "text", inner, 120):
+            for l in wrap(g, m["text"], "text", inner, 4200):  # Telegram's limit is 4096 characters
                 body.append(("text", l))
         meta = self.app.hhmm(m["date"])
         if m.get("edited"):
@@ -1322,6 +1346,7 @@ class ChatView(CanvasView):
         view = bottom - top
         # the end of the conversation sits at the bottom; scroll to keep the
         # selection visible
+        self.over = 0
         if sel_y is None:
             off = max(total - view, 0)
         else:
@@ -1331,7 +1356,12 @@ class ChatView(CanvasView):
             if sel_y + sel_h > off + view:
                 off = sel_y + sel_h - view
             if sel_h > view:
-                off = sel_y
+                self.over = sel_h - view + 4
+                if self.scroll_id != msgs[self.sel]["id"]:
+                    self.scroll_id = msgs[self.sel]["id"]
+                    self.scroll = 0
+                self.scroll = max(0, min(self.scroll, self.over))
+                off = sel_y + self.scroll
             off = max(min(off, max(total - view, 0)), 0)
         base = top + max(view - total, 0) - off
         y = base + 4
@@ -1344,6 +1374,8 @@ class ChatView(CanvasView):
                 else:
                     self.paint_msg(g, w, y, data[0], data[1], idx == self.sel)
             y = y + ih
+        if self.over:
+            self.scrollbar(g, w, top + 2, bottom - 2, self.scroll, view, view + self.over, BLUE)
         if not msgs:
             t = app.chat_empty_text()
             tw = width(g, t, "small") + 24
@@ -1483,6 +1515,7 @@ class ChatView(CanvasView):
                 self.paint_photo(g, x1 + 3, ty - P + 3, pw, ph, m["photo"])
                 ty = ty - P + 3 + ph + 4
         first_audio = 1
+        vh = self.size()[1]
         for kind, l in lay["body"]:
             if kind == "file":
                 self.paint_file(g, x1 + P, ty, l, bg)
@@ -1509,7 +1542,8 @@ class ChatView(CanvasView):
                 colour = BLUE_DARK
                 if m["out"]:
                     colour = 0x3A8E3B
-            txt(g, x1 + P, ty + 14, l, colour, "text", bg)
+            if ty > -18 and ty < vh:       # a long message is mostly off the screen
+                txt(g, x1 + P, ty + 14, l, colour, "text", bg)
             ty = ty + 18
         mc = TIME_IN
         if m["out"]:

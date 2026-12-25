@@ -680,6 +680,39 @@ v.paint(graphics.Image.new((240, 292)), 240, 292)
 texts = [t[2] for t in graphics.drawn]
 assert u"Message" in texts and u"Only admins can post here" not in texts, texts
 
+# a message taller than the screen: up/down scroll inside it, left/right skip it
+words = u" ".join([u"w%03d" % i for i in range(800)])
+a = StubViewApp("u42", [msg(key="u42", id=1, text="first"), msg(key="u42", id=2, text=words),
+                        msg(key="u42", id=3, text="last")])
+older = []
+a.load_older = lambda: older.append(1)
+v = tgui.ChatView(a, "u42")
+v.sel = 0
+def press(k):
+    v.key(k)
+    del graphics.drawn[:]
+    v.paint(graphics.Image.new((240, 292)), 240, 292)
+    return u" ".join([t[2] for t in graphics.drawn])
+seen = press("down")
+assert v.sel == 1 and v.scroll == 0 and v.over > 0 and seen.find(u"w000") >= 0
+assert seen.find(u"w799") < 0                          # lines off the screen are not drawn
+presses = 0
+while v.scroll < v.over:
+    seen = seen + press("down")
+    presses = presses + 1
+    assert v.sel == 1 and presses < 500
+for i in range(800):
+    assert seen.find(u"w%03d" % i) >= 0, i             # every word was on the screen
+press("down"); assert v.sel == 2
+press("up"); assert v.sel == 1 and v.scroll == v.over  # entered from below: its end
+press("up"); assert v.sel == 1 and v.scroll == v.over - v.STEP
+press("right"); assert v.sel == 2
+press("left"); assert v.sel == 1 and v.scroll == 0     # skipping lands on the first line
+press("down"); assert v.sel == 1 and v.scroll == v.STEP
+press("left"); assert v.sel == 0
+press("left"); assert v.sel == 0 and older
+press("right"); press("right"); press("right"); press("right")
+assert v.sel == 3                                      # the input bar
 
 print "matrix OK: media labels, menus, chat kinds, download paths, saving files, per-kind rendering"
 shutil.rmtree(TMP)
