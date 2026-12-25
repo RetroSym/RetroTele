@@ -380,3 +380,21 @@ Add contacts	Добавить	Додати	Hinzufügen	Añadir	Ajouter	Adicionar
 Remove contacts	Убрать	Прибрати	Entfernen	Quitar	Retirer	Remover	Çıkar
 No contacts	Нет контактов	Немає контактів	Keine Kontakte	Sin contactos	Aucun contact	Sem contatos	Kişi yok
 Delay	Задержка	Затримка	Verzögerung	Retraso	Délai	Atraso	Gecikme
+Voice message	Голосовое сообщение	Голосове повідомлення	Sprachnachricht	Mensaje de voz	Message vocal	Mensagem de voz	Sesli mesaj
+Selected message	Выбранное сообщение	Вибране повідомлення	Ausgewählte Nachricht	Mensaje seleccionado	Message sélectionné	Mensagem selecionada	Seçili mesaj
+Record voice message	Записать голосовое	Записати голосове	Sprachnachricht aufnehmen	Grabar mensaje de voz	Enregistrer un vocal	Gravar mensagem de voz	Sesli mesaj kaydet
+This voice message cannot be played.	Не удалось воспроизвести голосовое.	Не вдалося відтворити голосове.	Diese Sprachnachricht kann nicht abgespielt werden.	No se puede reproducir este mensaje de voz.	Impossible de lire ce message vocal.	Não é possível reproduzir esta mensagem de voz.	Bu sesli mesaj oynatılamıyor.
+Too short, nothing was recorded.	Слишком коротко, ничего не записано.	Надто коротко, нічого не записано.	Zu kurz, nichts wurde aufgenommen.	Demasiado corto, no se grabó nada.	Trop court, rien n'a été enregistré.	Muito curto, nada foi gravado.	Çok kısa, hiçbir şey kaydedilmedi.
+The microphone is not available.	Микрофон недоступен.	Мікрофон недоступний.	Das Mikrofon ist nicht verfügbar.	El micrófono no está disponible.	Le micro n'est pas disponible.	O microfone não está disponível.	Mikrofon kullanılamıyor.
+Could not prepare the recording.	Не удалось подготовить запись.	Не вдалося підготувати запис.	Die Aufnahme konnte nicht vorbereitet werden.	No se pudo preparar la grabación.	Impossible de préparer l'enregistrement.	Não foi possível preparar a gravação.	Kayıt hazırlanamadı.
+Recording	Запись	Запис	Aufnahme	Grabando	Enregistrement	A gravar	Kaydediliyor
+Voice message to %s	Голосовое для %s	Голосове для %s	Sprachnachricht an %s	Mensaje de voz para %s	Vocal pour %s	Mensagem de voz para %s	Sesli mesaj: %s
+Centre: stop   Exit: cancel	Центр: стоп   Exit: отмена	Центр: стоп   Exit: скасувати	Mitte: Stopp   Exit: Abbrechen	Centro: parar   Exit: cancelar	Centre : stop   Exit : annuler	Centro: parar   Exit: cancelar	Orta: durdur   Exit: iptal
+Centre: send   0: listen	Центр: отправить   0: слушать	Центр: надіслати   0: слухати	Mitte: Senden   0: Anhören	Centro: enviar   0: escuchar	Centre : envoyer   0 : écouter	Centro: enviar   0: ouvir	Orta: gönder   0: dinle
+Exit: discard	Exit: удалить	Exit: видалити	Exit: Verwerfen	Exit: descartar	Exit : supprimer	Exit: descartar	Exit: sil
+Preparing...	Подготовка...	Підготовка...	Wird vorbereitet...	Preparando...	Préparation...	A preparar...	Hazırlanıyor...
+Stop	Стоп	Стоп	Stopp	Parar	Arrêter	Parar	Durdur
+Listen	Слушать	Слухати	Anhören	Escuchar	Écouter	Ouvir	Dinle
+Discard	Удалить	Видалити	Verwerfen	Descartar	Supprimer	Descartar	Sil
+Discard this voice message?	Удалить это голосовое?	Видалити це голосове?	Diese Sprachnachricht verwerfen?	¿Descartar este mensaje de voz?	Supprimer ce message vocal ?	Descartar esta mensagem de voz?	Bu sesli mesaj silinsin mi?
+Try again?	Повторить?	Повторити?	Erneut versuchen?	¿Reintentar?	Réessayer ?	Tentar de novo?	Tekrar denensin mi?

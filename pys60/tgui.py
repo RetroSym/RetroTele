@@ -10,6 +10,7 @@ import e32
 import graphics
 import key_codes
 from lang import tr
+import voice
 
 # ---------------------------------------------------------------- look
 
@@ -1062,6 +1063,7 @@ class ChatListView(CanvasView):
 
 class ChatView(CanvasView):
     INPUT_H = 38
+    VOICE_W = 110          # the position bar of a voice message
     PAD = 7
 
     def __init__(self, app, key):
@@ -1116,6 +1118,9 @@ class ChatView(CanvasView):
         elif k == "select" or k == "5":
             if self.sel >= n:
                 self.app.compose()
+            elif (msgs[self.sel].get("audio") or {}).get("voice"):
+                self.app.play_voice(msgs[self.sel])     # its menu: Options > Selected message
+                return
             else:
                 self.app.message_menu(msgs[self.sel])
             return
@@ -1201,7 +1206,10 @@ class ChatView(CanvasView):
             sub = u"%d:%02d" % (d / 60, d % 60)
             if au.get("performer"):
                 sub = to_u(au["performer"]) + u"  " + sub
-            body.append(("audio", fit(g, au.get("title", ""), "text", inner - 36)))
+            if au.get("voice"):
+                body.append(("voice", u""))      # play button and position bar
+            else:
+                body.append(("audio", fit(g, au.get("title", ""), "text", inner - 36)))
             body.append(("audio2", fit(g, sub, "small", inner - 36)))
         elif pol is not None:
             for l in wrap(g, m["media"], "text", inner, 2):
@@ -1247,7 +1255,9 @@ class ChatView(CanvasView):
                 last_w = l[3]
             else:
                 last_w = width(g, l, "text")
-                if kind == "audio" or kind == "audio2":
+                if kind == "voice":
+                    last_w = self.VOICE_W
+                if kind in ("audio", "audio2", "voice"):
                     last_w = last_w + 36
             bw = max(bw, last_w)
         h = self.PAD
@@ -1516,11 +1526,38 @@ class ChatView(CanvasView):
                 self.paint_photo(g, x1 + 3, ty - P + 3, pw, ph, m["photo"])
                 ty = ty - P + 3 + ph + 4
         first_audio = 1
+        voice = None
         vh = self.size()[1]
         for kind, l in lay["body"]:
             if kind == "file":
                 self.paint_file(g, x1 + P, ty, l, bg)
                 ty = ty + self.FILE_H
+                continue
+            if kind == "voice":
+                voice = self.app.voice_look(m["audio"]["id"]) or ("", 0, 0)
+                ac = BLUE
+                back = 0xC9DCEB
+                if m["out"]:
+                    ac = TIME_OUT
+                    back = 0xBFE3B0
+                cx = x1 + P + 15
+                cy = ty + 17
+                g.ellipse((cx - 15, cy - 15, cx + 15, cy + 15), fill=ac)
+                if voice[0] == "play":
+                    g.rectangle((cx - 6, cy - 7, cx - 2, cy + 7), fill=WHITE)
+                    g.rectangle((cx + 2, cy - 7, cx + 6, cy + 7), fill=WHITE)
+                elif voice[0] == "load":
+                    for d in (-7, 0, 7):
+                        g.ellipse((cx + d - 2, cy - 2, cx + d + 2, cy + 2), fill=WHITE)
+                else:
+                    g.polygon([(cx - 4, cy - 8), (cx + 7, cy), (cx - 4, cy + 8)], fill=WHITE)
+                bx = x1 + P + 36
+                g.rectangle((bx, ty + 9, bx + self.VOICE_W, ty + 13), fill=back)
+                total = voice[2] or m["audio"].get("duration", 0)
+                if voice[1] and total:
+                    g.rectangle((bx, ty + 9, bx + self.VOICE_W * min(voice[1], total) / total,
+                                 ty + 13), fill=ac)
+                ty = ty + 18
                 continue
             if kind == "audio":
                 if first_audio:
@@ -1535,6 +1572,8 @@ class ChatView(CanvasView):
                 ty = ty + 18
                 continue
             if kind == "audio2":
+                if voice is not None and voice[0] in ("play", "pause"):
+                    l = u"%d:%02d" % (voice[1] / 60, voice[1] % 60)
                 txt(g, x1 + P + 36, ty + 12, l, GREY, "small", bg)
                 ty = ty + 18
                 continue
@@ -2070,6 +2109,175 @@ class PlayerView(CanvasView):
             hint = self.error
         g.text((max((w - width(g, hint, "small")) / 2, 4), h - 10), fit(g, hint, "small", w - 8),
                fill=0x8CA2B5, font=font("small"))
+
+
+# ---------------------------------------------------------------- voice recorder
+
+class RecordView(CanvasView):
+    """Records a voice message, then lets you listen before it is sent."""
+
+    def __init__(self, app, key):
+        CanvasView.__init__(self, app)
+        self.chat = key
+        self.state = "rec"      # "rec", "review", "send" (still converting)
+        self.rec = None
+        self.ms = 0
+        self.peak = 0
+        self.ready = 0          # the .ogg is there
+        self.open = 1
+        base = app.media.folder + "rec_%d" % int(time.time())
+        self.wav = base + ".wav"
+        self.ogg = base + ".ogg"
+
+    def start(self):
+        """0 when the microphone does not open."""
+        try:
+            self.rec = voice.native().rec_start(to_u(self.wav), 16000)
+        except:
+            import sys
+            self.app.log("record: " + str(sys.exc_info()[1]))
+            return 0
+        self.tick()
+        return 1
+
+    def tick(self):
+        if self.rec is None:
+            return
+        state, self.ms, self.peak, err = voice.native().rec_stats(self.rec)
+        if state == 3:
+            self.app.log("record stopped by the phone: %d" % err)
+            self.finish()
+            return
+        try:
+            e32.reset_inactivity()      # the light stays on
+        except:
+            pass
+        if self.app.view is self:
+            self.draw()
+        self.app.net.later(0.5, self.tick)
+
+    def finish(self):
+        """Stop recording and get it ready to send while you listen."""
+        if self.rec is None:
+            return
+        state, self.ms, self.peak, err = voice.native().rec_stop(self.rec)
+        self.rec = None
+        if self.ms < 500:
+            self.app.close_recorder()
+            text = tr(u"Too short, nothing was recorded.")
+            if err:
+                text = tr(u"The microphone is not available.")
+            self.app.show_toast(tr(u"Voice message"), text)
+            return
+        self.state = "review"
+
+        def done(result, ms, self=self):
+            if result:
+                self.close()                # also when a call covers this screen
+                self.app.close_recorder()
+                self.app.show_toast(tr(u"Voice message"), tr(u"Could not prepare the recording."))
+                return
+            self.ready = 1
+            if self.state == "send":
+                self.app.send_voice(self)
+        try:
+            voice.convert(self.app, 1, self.wav, self.ogg, lambda self=self: self.open, done)
+        except:
+            import sys
+            self.app.log("record: " + str(sys.exc_info()[1]))
+            done(-1, 0)
+            return
+        self.app.record_menu()
+        self.draw()
+
+    def send(self):
+        if self.state != "review":
+            return
+        self.app.voice.stop()
+        self.state = "send"
+        if self.ready:
+            self.app.send_voice(self)
+        else:
+            self.draw()
+
+    def listen(self):
+        if self.state != "review":
+            return
+        p = self.app.voice
+        if p.look("rec") is None:
+            p.stop()
+            p.open("rec", self.wav)
+        elif p.state == "play":
+            p.pause()
+        else:
+            p.play()
+        self.draw()
+
+    def close(self, keep=0):
+        """Ends everything and removes the files; keep: the .ogg is being sent."""
+        self.open = 0
+        if self.rec is not None:
+            voice.native().rec_stop(self.rec)
+            self.rec = None
+        if self.app.voice.id == "rec":
+            self.app.voice.stop()
+        voice.remove(self.wav)
+        if not keep:
+            voice.remove(self.ogg)
+
+    def key(self, k):
+        if k in ("select", "5"):
+            if self.state == "rec":
+                self.finish()
+            else:
+                self.send()
+        elif k == "0":
+            self.listen()
+
+    def paint(self, g, w, h):
+        g.clear(0x17212B)
+        g.rectangle((0, 0, w, self.HEADER_H), fill=BLUE)
+        cx = w / 2
+        cy = self.HEADER_H + 70
+        now = self.app.voice.look("rec")
+        secs = self.ms / 1000
+        keys = tr(u"Centre: stop   Exit: cancel")
+        if self.state == "rec":
+            head = tr(u"Recording")
+            r = 46 + min(self.peak, 32767) * 14 / 32768     # follows your voice
+            g.ellipse((cx - r, cy - r, cx + r, cy + r), fill=0x5A2A33)
+            g.ellipse((cx - 44, cy - 44, cx + 44, cy + 44), fill=0xE5464B)
+            rrect(g, cx - 8, cy - 24, cx + 8, cy + 6, 8, WHITE)
+            g.rectangle((cx - 14, cy + 10, cx + 14, cy + 13), fill=WHITE)
+            g.rectangle((cx - 2, cy + 13, cx + 2, cy + 20), fill=WHITE)
+            g.rectangle((cx - 9, cy + 20, cx + 9, cy + 23), fill=WHITE)
+        else:
+            head = tr(u"Voice message to %s") % to_u(self.app.client.short_name(self.chat))
+            g.ellipse((cx - 44, cy - 44, cx + 44, cy + 44), fill=BLUE)
+            if now is not None and now[0] == "play":
+                g.rectangle((cx - 14, cy - 18, cx - 4, cy + 18), fill=WHITE)
+                g.rectangle((cx + 4, cy - 18, cx + 14, cy + 18), fill=WHITE)
+            else:
+                g.polygon([(cx - 10, cy - 20), (cx + 20, cy), (cx - 10, cy + 20)], fill=WHITE)
+            keys = tr(u"Centre: send   0: listen")
+            if self.state == "send":
+                keys = tr(u"Preparing...")
+            by = cy + 96
+            rrect(g, 20, by, w - 20, by + 5, 2, 0x3A4A5A)
+            if now is not None and secs:
+                rrect(g, 20, by, 20 + (w - 40) * min(now[1], secs) / secs, by + 5, 2, 0x5EB5F7)
+        g.text((12, 30), fit(g, head, "title", w - 24), fill=WHITE, font=font("title"))
+        t = u"%d:%02d" % (secs / 60, secs % 60)
+        if now is not None:
+            t = u"%d:%02d / " % (now[1] / 60, now[1] % 60) + t
+        g.text(((w - width(g, t, "title")) / 2, cy + 82), t, fill=WHITE, font=font("title"))
+        y = h - 12
+        if self.state == "review":
+            t = tr(u"Exit: discard")
+            g.text(((w - width(g, t, "small")) / 2, y), t, fill=0x8CA2B5, font=font("small"))
+            y = y - 18
+        keys = fit(g, keys, "small", w - 8)
+        g.text(((w - width(g, keys, "small")) / 2, y), keys, fill=0x8CA2B5, font=font("small"))
 
 
 # ---------------------------------------------------------------- call test

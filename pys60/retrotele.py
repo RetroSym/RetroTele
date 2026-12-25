@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.28.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.29.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -86,6 +86,7 @@ from lang import tr
 import tgui
 import fileinfo
 import filepick
+import voice
 try:
     import apikey       # built-in api_id/api_hash (not in git; see build_sis.sh)
 except ImportError:
@@ -460,6 +461,7 @@ class App:
         except:
             mdir = self.dir
         self.media = tgui.Media(self, mdir)
+        self.voice = voice.Player(self)
         self.chat_view = None
         self.list_view = tgui.ChatListView(self)
         self.view = None
@@ -1580,6 +1582,7 @@ class App:
         if self.client.can_write(key):
             m.append((tr(u"Write message"), self.compose))
         m.append((tr(u"Reply to selected"), self.reply_selected))
+        m.append((tr(u"Selected message"), self.selected_menu))
         m.append((tr(u"Read selected message"), self.read_selected))
         m.append((tr(u"Search in chat"), self.search_chat))
         if self.pinned_msg(key) is not None:
@@ -1593,6 +1596,8 @@ class App:
             m.append((tr(u"Cancel upload"), self.cancel_upload))
         elif self.client.can_write(key):
             m.append((tr(u"Attach file"), self.attach_file))
+            if voice.native() is not None:
+                m.append((tr(u"Record voice message"), self.record_voice))
             m.append((tr(u"Send voice note"), lambda self=self: self.attach_file("voice")))
             m.append((tr(u"Send video note"), lambda self=self: self.attach_file("video")))
             m.append((tr(u"Send sticker"), self.pick_sticker_pack))
@@ -1788,6 +1793,13 @@ class App:
             return
         self.show_text(m)
 
+    def selected_menu(self):
+        m = self.selected_message()
+        if m is None:
+            appuifw.note(tr(u"Select a message with up/down first."), "info")
+            return
+        self.message_menu(m)
+
     def message_menu(self, m):
         items = []
         acts = []
@@ -1801,6 +1813,9 @@ class App:
         if au and tgclient.audio_playable(au):
             items.insert(0, tr(u"Play audio"))
             acts.insert(0, lambda self=self, m=m: self.play_audio(m))
+        elif au and au.get("voice"):
+            items.insert(0, tr(u"Play voice message"))
+            acts.insert(0, lambda self=self, m=m: self.play_voice(m))
         elif au or video:
             label = tr(u"Play voice message")
             if video:
@@ -2290,8 +2305,114 @@ class App:
         self.status(tr(u"Saving..."))
         self.client.download(info, path, ok, fail, progress)
 
+    # ---------------------------------------------------------- voice messages
+
+    voice = None
+
+    def voice_look(self, id):
+        if self.voice is None:
+            return None
+        return self.voice.look(id)
+
+    def stop_voice(self):
+        if self.voice is not None:
+            self.voice.stop()
+
+    def play_voice(self, m):
+        """Play, pause or go on with a voice message, inside the chat."""
+        info = m["audio"]
+        if voice.native() is None and info["ext"] in ("ogg", "opus", "oga"):
+            self.open_media(m)           # no decoder: the phone may have a player for it
+            return
+        self.voice.toggle(info, self.media_path(info))
+
+    def fetch_voice(self, info, path):
+        """Download for the voice player."""
+        if not hasattr(self, "downloads"):
+            self.downloads = {}
+        if self.downloads.has_key(info["id"]):
+            return                       # on its way since an earlier press
+        self.downloads[info["id"]] = 1
+        self.keep_awake()
+
+        def ok(p, self=self, info=info):
+            del self.downloads[info["id"]]
+            self.voice.fetched(info, p)
+
+        def fail(e, self=self, info=info):
+            if self.downloads.has_key(info["id"]):
+                del self.downloads[info["id"]]
+            if self.voice.id == info["id"]:
+                self.voice.stop()
+            self.load_failed(e)
+        self.client.download(info, path, ok, fail, lambda done: None)
+
+    def record_voice(self):
+        key = self.chat_key
+        if key is None or not self.client.can_write(key):
+            return
+        if self.upload is not None:
+            appuifw.note(tr(u"An upload is already running."), "info")
+            return
+        self.stop_voice()
+        v = tgui.RecordView(self, key)
+        if not v.start():
+            v.close()
+            self.show_toast(tr(u"Voice message"), tr(u"The microphone is not available."))
+            return
+        self.show_recorder(v)
+
+    recorder = None              # a recording a call interrupted
+
+    def show_recorder(self, v):
+        self.recorder = None
+        if v.state == "send":
+            v.state = "review"           # a call came first: ask again
+        self.screen = "record"
+        self.set_screen("large")
+        self.view = v
+        v.show()
+        appuifw.app.exit_key_handler = self.discard_recording
+        self.record_menu()
+
+    def record_menu(self):
+        v = self.view
+        if not isinstance(v, tgui.RecordView):
+            return
+        if v.state == "rec":
+            appuifw.app.menu = [(tr(u"Stop"), v.finish), (tr(u"Cancel"), self.close_recorder)]
+        else:
+            appuifw.app.menu = [(tr(u"Send"), v.send), (tr(u"Listen"), v.listen),
+                                (tr(u"Discard"), self.discard_recording)]
+
+    def discard_recording(self):
+        v = self.view
+        if (isinstance(v, tgui.RecordView) and v.state != "rec" and
+                not appuifw.query(tr(u"Discard this voice message?"), "query")):
+            return
+        if self.view is v:               # it may have been sent while the question was open
+            self.close_recorder()
+
+    def close_recorder(self, keep=0):
+        v = self.view
+        if isinstance(v, tgui.RecordView):
+            v.close(keep)
+            self.back_to_chat()
+
+    def send_voice(self, v):
+        """The recording is ready: back to the chat, it uploads from there."""
+        if self.view is not v:
+            return
+        self.close_recorder(1)
+        name = tr(u"Voice message")
+        size = int(os.path.getsize(v.ogg))
+        self.queue = {"items": [(to_u(v.ogg), name, size)], "i": 0, "caption": u"",
+                      "key": v.chat, "sent": 0, "note": "voice", "temp": v.ogg}
+        self.next_upload()
+
     def play_audio(self, m):
         info = m["audio"]
+        self.stop_voice()
         if not tgclient.audio_playable(info):
             appuifw.note(u"This is an Opus/OGG recording, which the N79 can't play yet. "
                          u"You can still save it to the phone: Options > "
@@ -2674,6 +2795,7 @@ class App:
 
     def back_to_chats(self):
         self.media.drop_jobs()
+        self.stop_voice()
         self.chat_view = None
         if self.topic is not None and self.screen != "topics":
             self.show_topics(self.topic["key"])     # a topic goes back to its list
@@ -3016,12 +3138,18 @@ class App:
                 self.next_upload()
                 return
         self.queue = None
+        self.drop_recording(q)
         self.done_wait()
         if q is not None and q["sent"] > 1:
             self.show_toast(u"Sent %d files" % q["sent"], u"")
         else:
             self.show_toast(tr(u"Sent"), one_line(name, 40))
         self.update_menu_for_upload()
+
+    def drop_recording(self, q):
+        """The file of a recorded voice message is not needed after its upload."""
+        if q is not None and q.get("temp"):
+            voice.remove(q["temp"])
 
     def upload_failed(self, e):
         self.upload = None
@@ -3033,6 +3161,13 @@ class App:
                 self.next_upload()
                 return
             self.queue = None
+        elif q is not None and q.get("temp"):
+            # a recording exists nowhere else: offer it again before it is gone
+            if appuifw.query(tr(u"Not sent:") + u" " + err_msg(e) + u" " + tr(u"Try again?"), "query"):
+                self.next_upload()
+                return
+            self.queue = None
+            self.drop_recording(q)
         else:
             self.queue = None
             appuifw.note(tr(u"Not sent:") + u" " + err_msg(e), "error")
@@ -3045,6 +3180,7 @@ class App:
         if u["h"] is not None:
             u["h"].cancel()
         self.upload = None
+        self.drop_recording(self.queue)
         self.queue = None
         self.done_wait()
         self.show_toast(tr(u"Upload cancelled"), one_line(u["name"], 40))
@@ -3590,7 +3726,12 @@ class App:
         if self.screen != "call":
             if isinstance(self.view, tgui.PlayerView):
                 self.view.close()
+            self.stop_voice()
             self.call_return = self.screen
+            if isinstance(self.view, tgui.RecordView):
+                self.recorder = self.view        # the call needs the microphone; the
+                self.recorder.finish()           # recording waits until it is over
+                self.call_return = "record"
             self.screen = "call"
             self.set_screen("large")
             self.view = tgui.CallView(self)
@@ -3848,7 +3989,9 @@ class App:
             return
         self.call_timer = 0
         ret = self.call_return
-        if ret == "chat" and self.chat_key is not None:
+        if ret == "record" and self.recorder is not None and self.recorder.open:
+            self.show_recorder(self.recorder)
+        elif ret in ("chat", "record") and self.chat_key is not None:
             self.back_to_chat()
         elif ret == "profile" and self.chat_key is not None:
             self.view_profile()
@@ -3862,7 +4005,7 @@ class App:
         # only a chat on screen in front counts as read: in the background the message
         # stays unread and its notification is shown
         viewing = (self.focused and key == self.chat_key and
-                   self.screen in ("chat", "text", "compose", "filepick", "poll"))
+                   self.screen in ("chat", "text", "compose", "filepick", "poll", "record"))
         if viewing and not msg["out"]:
             self.client.mark_read(key, msg["id"])
         d = self.dialog_for(key)
@@ -4210,6 +4353,11 @@ class App:
         self.hash_job = None
         if isinstance(self.view, tgui.PlayerView):
             self.view.close()
+        if isinstance(self.view, tgui.RecordView):
+            self.view.close()
+        self.stop_voice()
+        if self.voice is not None:
+            self.voice.forget()
         if isinstance(self.view, tgui.CallTestView):
             self.view.stop()
         if self.client is not None and self.client.call_busy():

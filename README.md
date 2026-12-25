@@ -6,7 +6,7 @@ Modern Symbian Telegram apps such as Symbigram need Qt Quick Components (Symbian
 
 ![RetroTele screens](docs/screenshots.png)
 
-## Status (0.22.0)
+## Status (0.29.0)
 
 Tested on a real Nokia N79 (marked *N79* below; the 0.19.3 reaction, typing, presence and saving
 changes still need a run on the phone, their log lines are in `E:\retrotele_log.txt`):
@@ -14,12 +14,13 @@ changes still need a run on the phone, their log lines are in `E:\retrotele_log.
 - chats: log in (incl. two-step password), read, write, reply, edit, delete, forward, pictures, files, music, emoji (N79)
 - search in chats, polls and bot buttons (N79)
 - reactions, typing indicators, the Archived entry at the top of All, copy text (to check on 0.19.3)
+- voice messages: playing inside the chat, recording and sending (N79, 0.29.0). Not tested on S60 3rd FP1 phones (N82, N95) yet
 - Telegram voice calls with current official apps: Telegram Desktop 7.2.9 over call library 7.0.0, both directions, clear audio, handshake about 0.45 s (N79, 0.22.0). Older apps still use 2.7.7 (N79). Not tested on the N82 yet
 - sound through the **phone speaker** or the **phone earpiece**, with the **phone's own microphone**; mic boost in calls (Settings), mute, call options (N79)
 
 Not supported yet / known issues:
 
-- **Voice and video notes are sent from a file, not recorded in the app.** Python for S60 1.4.5 has no microphone recording API, so record with the phone's Recorder (or a video clip) first, then use *Send voice note* / *Send video note*. Incoming voice notes are Opus/OGG, which the N79 cannot decode.
+- **Video notes are sent from a file, not recorded in the app.** Record a clip with the phone's camera first, then use *Send video note*.
 - **Bluetooth and wired headsets in calls.** They are ignored: calls always use the phone microphone and the phone speaker or earpiece (key 2 toggles); RetroTele asks the phone to keep the call audio on its own speaker/earpiece even when a headset is connected. (Modern earbuds such as the Galaxy Buds 2 Pro connect to the N79 for music (A2DP) only. An experimental Bluetooth routing exists behind a config flag, see docs/CALL-277-SPEC.md.)
 - If call audio ever stays silent, restart the phone (the Nokia VoIP audio service can get stuck).
 
@@ -44,7 +45,8 @@ If it isn't on, the install fails with **"Update error"** or **"requested applic
 - Write messages and reply to a selected one. Any number key in a chat starts a message. To change the writing language, use Options > *Input language* in the message box and pick one of the languages installed on your phone; it applies to the whole phone.
 - **Edit**, **delete** (for you, or for everyone) and **forward** messages
 - **Pictures:** photos, GIFs and videos show a preview in the chat (a blurry one at once, then the real picture). Select a message, then *View picture* to see it full screen. Downloads can be turned off in Settings. **Language** (Settings > Language): English, Russian, Ukrainian, German, Spanish, French, Portuguese and Turkish, like the official app; a language is only offered if the phone's font can draw its letters. The chat list, chats, player, call screen, profile, file picker and error messages are translated; long labels end in … instead of running off the screen. The screen stays on by itself during a download or upload.
-- **Music and audio files** (MP3, M4A, AAC, AMR, WAV): select the message > *Play audio* (play/pause, position bar, 4/6 skip 10 s; up/down or 2/8 play the previous/next audio of the chat, and the next one starts by itself when a track ends) or *Save audio* to the media folder. Voice messages use Opus/OGG, which the N79 has no decoder for, so they are handed to the phone's own player (*Play voice message*), with *Save voice message* next to it.
+- **Music and audio files** (MP3, M4A, AAC, AMR, WAV): select the message > *Play audio* (play/pause, position bar, 4/6 skip 10 s; up/down or 2/8 play the previous/next audio of the chat, and the next one starts by itself when a track ends) or *Save audio* to the media folder.
+- **Voice messages** (new in 0.29.0): press the centre key on one and it plays inside the chat, with a position bar, while you keep reading; press it again to pause. RetroTele decodes Telegram's Opus/OGG itself, because the phone cannot. To send one, use Options > *Record voice message*: the centre key stops, then you can listen (0), send it (centre key) or discard it. Reply, forward, save and delete for a voice message are under Options > *Selected message*.
 - **Send files, voice notes and round video notes**: Options > Attach file picks one or more files (any type, with captions). *Send voice note* and *Send video note* send a recording or clip that is already on the phone as a voice message or a round video message.
 - **Save any file**: select a document, video, GIF or voice note and choose *Save video* / *Save file*: it downloads with progress, a big-file warning and resume. Saves stay organised and keep the sender's file name, also with *Open file*: pictures in `media\Pictures\`, videos in `media\Videos\`, music and voice notes in `media\Sounds\`, everything else in `media\Files\` (under `E:\RetroTele\` or `C:\Data\RetroTele\`). A file that is already there is not downloaded again. *Save picture (original)* saves a photo at its largest size instead of the 320 px chat preview, named by its date.
 - **Open files with the phone's own apps**: *Open file* downloads a PDF/zip/anything and starts the app registered for that type; *Play video* does the same with the phone's video player.
@@ -68,7 +70,7 @@ If it isn't on, the install fails with **"Update error"** or **"requested applic
 - **Profile** of any chat (Options > View profile): big photo, status, phone, username, bio or description, members, and Mute/Unmute
 - **Fast mode** (on by default): received data is decrypted but its SHA-256 integrity hash isn't checked, which makes loading 2-3x faster on the phone. Switch it off in Settings for the full check. Big packets are decrypted in slices so keys keep working meanwhile.
 
-There's no secret chats, no video or GIF **playback** (MP4/WebP/Lottie, which Python for S60 1.4.5 can't decode) and voice messages use Opus/OGG, which the N79 can't decode yet. Their files can still be downloaded with *Save file* / *Save voice message*, and photos at full size with *Save picture (original)*; the downloaded files are shown with their full path, since the phone has no generic "open with" API for the app to call.
+There's no secret chats, no video or GIF **playback** (MP4/WebP/Lottie, which Python for S60 1.4.5 can't decode) in the app. Their files can still be downloaded with *Save file*, and photos at full size with *Save picture (original)*; the downloaded files are shown with their full path, since the phone has no generic "open with" API for the app to call.
 
 ### Keys
 

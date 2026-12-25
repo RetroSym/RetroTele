@@ -7,7 +7,9 @@
 #include <mdaaudioinputstream.h>
 #include <mdaaudiooutputstream.h>
 #include <mda/common/audio.h>
+#ifndef TG_NO_ROUTING     /* S60 3rd FP1 phones may lack audiooutputrouting.dll */
 #include <audiooutput.h>
+#endif
 
 const TInt KFrameMs = 20;
 const TInt KMaxFifo = 64000;        /* bytes: 2 s at 16 kHz mono */
@@ -74,7 +76,9 @@ private:
     TBool iInOpened;
     TInt iBeepLeft;          /* beep samples still to play at start */
     TInt iBeepPos;
+#ifndef TG_NO_ROUTING
     CAudioOutput* iRoute;
+#endif
     TTime iStart;
 };
 

@@ -89,7 +89,7 @@ Legend:
 | Emoji picker | full panel with categories | emoji are drawn as images; insertion via `emoji.txt` list → `emoji_index` | 🟡 no categories/search, small set |
 | Stickers | send from packs | received stickers drawn as big emoji; **sending stickers not implemented** | 🟡 |
 | GIFs | send/search | — | ❌ |
-| Voice messages | hold mic to record | **not implemented** (records nothing; Opus/OGG playback not possible either) | ❌ |
+| Voice messages | hold mic to record | recorder screen, listen before sending; plays inside the chat (0.29.0) | ✅ |
 | Video messages (round) | yes | — | ❌ |
 | Attach photo / any file | Gallery, File | `attach_file` → `filepick` → upload with caption (`send_file`) | ✅ |
 | Send location | yes | — | ❌ |
@@ -114,7 +114,7 @@ Legend:
 | GIF playback | yes | — | ⛔ |
 | Animated stickers / Lottie | yes | static big emoji only | ⛔ |
 | Music/audio playback with bar, skip 10 s | yes | `PlayerView` (play/pause, position, 4/6 skip) | ✅ |
-| Voice message playback (Opus/OGG) | yes | no playback; the menu offers `Save voice message` instead of a Play that fails | 🟡 |
+| Voice message playback (Opus/OGG) | yes | `voice.py` + the Opus decoder in `tgcall.pyd`, in the chat bubble (0.29.0) | ✅ |
 | File download with progress and resume | yes | `download` + `.part` resume; `Save file` covers documents, videos, GIFs and voice notes | ✅ |
 | Download on/off setting | per media type and network | one `Auto-download pictures` toggle | 🟡 |
 | Save files to the phone | yes (gallery / Downloads) | `Save file` and `Save picture (original)` write into `RetroTele\media\` and show the path; no gallery hand-off | 🟡 |
@@ -240,8 +240,7 @@ calls with video in both directions plus camera self-view.
    `Mark all read` for the whole folder.
 6. **Leave / delete a chat**, **block a user**, **add to contacts**, **edit own profile** — the
    "manage my account" half of the app.
-7. **Voice messages** (record Opus + play Opus). Playback is blocked on the codec; the README says
-   the N79 can't decode Opus, so this is a hardware/work item rather than a UI one.
+7. ~~**Voice messages** (record Opus + play Opus).~~ Done in 0.29.0.
 8. **Folder badges** on tabs (already computed, just not drawn) and **drafts across restarts** (write
    them into the settings/cache file).
 9. **Media**: video playback and "open with", save-to-gallery, per-type auto-download.

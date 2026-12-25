@@ -312,6 +312,23 @@ snap("8-private")
 app.play_audio(app.msgs["u11"][-2]); app.net.run()
 snap("10-player")
 app.close_player()
+_vm = dict(app.msgs["u11"][-2])
+for _i, _out, _st in ((900, 0, ("play", 4, 11)), (901, 1, None), (902, 0, ("load", 0, 0))):
+    _m = dict(_vm); _m["id"] = _i; _m["out"] = _out; _m["text"] = ""
+    _m["audio"] = {"id": "f%d" % _i, "voice": 1, "duration": 11, "title": "Voice message", "ext": "ogg"}
+    app.msgs["u11"].append(_m)
+_look = app.voice_look
+app.voice_look = lambda i: {"f900": ("play", 4, 11), "f902": ("load", 0, 0)}.get(i)
+app.view.sel = len(app.msgs["u11"]) - 3
+app.view.draw(); app.view.draw()
+snap("10b-voice")
+app.voice_look = _look
+del app.msgs["u11"][-3:]
+import tgui as _t
+_v = _t.RecordView(app, "u11"); _v.ms = 7000; _v.peak = 20000
+_v.canvas = app.view.canvas; _old = app.view; app.view = _v; _v.draw(); snap("10c-recording")
+_v.state = "review"; _v.draw(); snap("10d-review")
+app.view = _old
 app.view_profile(); app.net.run(); app.view.draw(); app.net.run()
 snap("9-profile")
 import filepick
