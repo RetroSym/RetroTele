@@ -157,6 +157,8 @@ T = {
     u"Audio saved": u"Audio gespeichert",
     u"Waiting for network...": u"Warte auf Netzwerk...",
     u"Input language (pencil key)": u"Eingabesprache (Stifttaste)",
+    u"Input language": u"Eingabesprache",
+    u"Could not change the input language.": u"Die Eingabesprache konnte nicht ge\u00e4ndert werden.",
     u"Pencil key > Input language. Text typed here is added to the message.": u"Stifttaste > Eingabesprache. Hier getippter Text kommt in die Nachricht.",
     u"Open topic": u"Thema \u00f6ffnen",
     u"Back to topics": u"Zur\u00fcck zu den Themen",

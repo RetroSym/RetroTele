@@ -157,6 +157,8 @@ T = {
     u"Audio saved": u"Audio enregistr\u00e9",
     u"Waiting for network...": u"En attente du r\u00e9seau...",
     u"Input language (pencil key)": u"Langue de saisie (touche crayon)",
+    u"Input language": u"Langue de saisie",
+    u"Could not change the input language.": u"Impossible de changer la langue de saisie.",
     u"Pencil key > Input language. Text typed here is added to the message.": u"Touche crayon > Langue de saisie. Le texte tap\u00e9 ici est ajout\u00e9 au message.",
     u"Open topic": u"Ouvrir le sujet",
     u"Back to topics": u"Retour aux sujets",

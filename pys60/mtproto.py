@@ -83,6 +83,7 @@ class Request:
         self.content = content
         self.msg_id = None
         self.sent = 0
+        self.init = 0       # went out wrapped in initConnection
 
 
 class Session:
@@ -420,6 +421,7 @@ class Session:
         if r.content and r.name != "ping" and not self.inited and self.init_query:
             body = self.init_query(body)
             self.inited = 1
+            r.init = 1
         msgs = []
         if self.acks:
             ack = (pack_uint(ID_MSGS_ACK) + pack_uint(tl.ID_VECTOR) + pack_int(len(self.acks)))
@@ -473,6 +475,9 @@ class Session:
         del self.pending[msg_id]
         if r.name == "ping":
             return
+        if r.init:              # the server refused it, so it never saw initConnection
+            r.init = 0
+            self.inited = 0
         self.send_req(r)
 
     def fail(self, r, err):

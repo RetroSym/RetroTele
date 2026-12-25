@@ -27,6 +27,14 @@ OUT="$EPOCROOT/epoc32/release/gcce/urel/retrotele_rscfix.exe"
 cp "$OUT" "$HERE/../pys60/native/retrotele_rscfix.exe"
 ls -la "$HERE/../pys60/native/retrotele_rscfix.exe"
 
+# tglang.pyd: lists and sets the phone's writing language (message box > Input language)
+cd "$HERE/tglang/group"
+bldmake bldfiles >/dev/null 2>&1
+abld build gcce urel 2>&1 | grep -iE "error" || true
+OUT="$EPOCROOT/epoc32/release/gcce/urel/tglang.pyd"
+[ -f "$OUT" ] || { echo "tglang build failed"; exit 1; }
+cp "$OUT" "$HERE/../pys60/native/tglang.pyd"
+
 # tgopus.lib: the Opus codec (fixed point), linked into tgcall.pyd
 sh "$HERE/opus/build_opus.sh"
 

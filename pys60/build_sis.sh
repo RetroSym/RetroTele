@@ -47,6 +47,13 @@ if [ -f native/tgnative.pyd ] && [ "$NATIVE" != 0 ]; then
   EXTRAS="--extrasdir=extras"
   echo "including native/tgnative.pyd"
 fi
+# tglang.pyd: the list behind Input language in the message box; without it the old dialog is used
+if [ -f native/tglang.pyd ]; then
+  mkdir -p build/app/extras/sys/bin
+  cp native/tglang.pyd build/app/extras/sys/bin/
+  EXTRAS="--extrasdir=extras"
+  echo "including native/tglang.pyd (input language)"
+fi
 # tgcall.pyd: live audio + the Opus benchmark behind Settings > Call test. Without it the
 # device check says "tgcall module missing", so the baseline package ships it.
 if [ -f native/tgcall.pyd ]; then

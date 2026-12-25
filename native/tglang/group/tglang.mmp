@@ -1,0 +1,18 @@
+// tglang.pyd: lists and sets the phone's writing language, see tglang.cpp.
+// Loaded in the Python app process: it must not need more capabilities than the app has.
+TARGET        tglang.pyd
+TARGETTYPE    dll
+UID           0x1000008d 0xE7A3D517
+CAPABILITY    NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID      0
+
+NOSTRICTDEF
+
+SYSTEMINCLUDE \epoc32\include
+SYSTEMINCLUDE \epoc32\include\libc
+SYSTEMINCLUDE \epoc32\include\python
+
+SOURCEPATH    ..
+SOURCE        tglang.cpp
+
+LIBRARY       python222.lib euser.lib centralrepository.lib ptiengine.lib

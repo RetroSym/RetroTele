@@ -157,6 +157,8 @@ T = {
     u"Audio saved": u"Audio guardado",
     u"Waiting for network...": u"Esperando red...",
     u"Input language (pencil key)": u"Idioma de escritura (tecla l\u00e1piz)",
+    u"Input language": u"Idioma de escritura",
+    u"Could not change the input language.": u"No se pudo cambiar el idioma de escritura.",
     u"Pencil key > Input language. Text typed here is added to the message.": u"Tecla l\u00e1piz > Idioma de escritura. El texto escrito aqu\u00ed se a\u00f1ade al mensaje.",
     u"Open topic": u"Abrir tema",
     u"Back to topics": u"Volver a los temas",

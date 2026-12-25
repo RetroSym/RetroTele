@@ -382,6 +382,24 @@ assert app.editor.get() == u"Hello\u2029world", app.editor.get()
 answers.append(None)                # cancelled: nothing added
 app.typing_language()
 assert app.editor.get() == u"Hello\u2029world"
+# Input language: the menu names the current one, the list switches it, the text stays
+import tglang
+def il_item():
+    return [x for x in appuifw.app.menu if x[0].find(u"Input language") == 0][0]
+assert il_item()[0] == u"Input language: English", il_item()
+_pm = appuifw.popup_menu
+appuifw.popup_menu = lambda items, *a: items.index(u"Russian")
+il_item()[1]()
+assert tglang.state["code"] == 16 and il_item()[0] == u"Input language: Russian", il_item()
+appuifw.popup_menu = lambda items, *a: None          # cancelled
+il_item()[1]()
+assert tglang.state["code"] == 16 and app.editor.get() == u"Hello\u2029world"
+tglang.languages, _tl = None, tglang.languages         # module broken: the old dialog
+app.input_langs = None
+app.compose_menu()
+assert il_item()[0] == u"Input language (pencil key)", il_item()
+tglang.languages = _tl
+appuifw.popup_menu = _pm
 app.send_now()
 app.net.run()
 assert app.msgs["u42"][-1]["text"] == "Hello\nworld", app.msgs["u42"][-1]

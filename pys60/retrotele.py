@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.27.1"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.28.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -1009,6 +1009,8 @@ class App:
             if have.has_key(title.lower()):
                 continue
             have[title.lower()] = 1
+            if not tgui.prep(title).strip():     # only emoji we have no picture for
+                title = tr(u"Folder")
             tabs.append((title, ("folder", f)))
         for t in BUILTIN_TABS:
             if not have.has_key(t[0].lower()):
@@ -1289,8 +1291,7 @@ class App:
              (tr(u"Search chats"), self.search),
              (tr(u"New chat (@username)"), self.new_chat)]
         r = self.list_view.current()
-        if r is not None and not r.get("archived_row") and r["key"][0] == "u" and \
-                self.client.peer(r["key"]).get("phone"):
+        if r is not None and not r.get("archived_row") and self.can_phone(r["key"]):
             m.append((tr(u"Call %s") % one_line(self.client.short_name(r["key"]), 20),
                       lambda self=self, k=r["key"]: self.call_peer(k)))
         if self.upload is not None:
@@ -1383,6 +1384,13 @@ class App:
         key, top = todo[0]
         self.client.mark_read(key, top)
         self.net.later(self.MARK_GAP, lambda self=self, rest=todo[1:], n=n: self.mark_next(rest, n))
+
+    def can_phone(self, key):
+        """A person with a visible number, and not yourself (Saved Messages)."""
+        if key[0] != "u":
+            return 0
+        p = self.client.peer(key)
+        return p.get("kind") != "self" and bool(p.get("phone"))
 
     def call_peer(self, key):
         p = self.client.peer(key)
@@ -1578,7 +1586,7 @@ class App:
             m.append((tr(u"Pinned message"), self.jump_pinned))
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
             m.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
-        if key[0] == "u" and self.client.peer(key).get("phone"):
+        if self.can_phone(key):
             m.append((tr(u"Call %s") % one_line(self.client.short_name(key), 20),
                       lambda self=self, k=key: self.call_peer(k)))
         if self.upload is not None:
@@ -1833,7 +1841,10 @@ class App:
             acts.append(lambda self=self, m=m: self.save_file(m))
         items.append(tr(u"Read full message"))
         acts.append(lambda self=self, m=m: self.show_text(m))
-        if m["out"] and not m["service"] and not m["media"] and m["text"]:
+        # Telegram does not mark your own notes in Saved Messages as outgoing
+        me = "u%d" % (self.client.me or 0)
+        mine = m["out"] or (self.chat_key == me and m.get("from_key") == me and not m.get("fwd"))
+        if mine and not m["service"] and not m["media"] and m["text"]:
             items.append(tr(u"Edit"))
             acts.append(lambda self=self, m=m: self.compose(0, m))
         if not m["service"] or m["out"]:
@@ -2040,7 +2051,15 @@ class App:
             self.log("react: picked %s for message %s" % (emoji, mid))
         else:
             self.log("react: picked remove for message %s" % mid)
+        before = [r.copy() for r in m.get("reactions") or []]
         self.apply_reaction(m, emoji)
+        shown = m["reactions"]
+
+        def failed(e, self=self, m=m, before=before, shown=shown):
+            if m.get("reactions") is shown:     # not replaced by a server update since
+                m["reactions"] = before
+            self.back_to_chat()
+            self.send_failed(e)
 
         def ok(res, self=self, m=m):
             self.done_wait()
@@ -2048,7 +2067,7 @@ class App:
                      len(m.get("reactions") or []))
             self.back_to_chat()
         self.status(tr(u"Reacting..."))
-        self.client.send_reaction(key, mid, emoji, ok, self.send_failed)
+        self.client.send_reaction(key, mid, emoji, ok, failed)
 
     def typing_changed(self, key):
         """Show the typing line at once, then redraw when it expires.
@@ -2134,12 +2153,8 @@ class App:
             n = n + 1
         return path, 0
 
-    def save_file(self, m):
-        """Save a video, document or voice note to Pictures/Videos/Sounds/Files."""
-        info = m.get("file")
-        if not info:
-            appuifw.note(tr(u"This message has no file to save."), "info")
-            return
+    def file_target(self, info):
+        """save_path() for a video, document or voice note."""
         name = to_u(info.get("name") or "")
         kind = "file"
         if info.get("voice") or fileinfo.is_audio(name):
@@ -2149,7 +2164,15 @@ class App:
         elif fileinfo.is_image(name):
             kind = "image"
         fallback = "file_" + str(info.get("id")) + "." + (info.get("ext") or "bin")
-        path, saved = self.save_path(info, kind, fallback)
+        return self.save_path(info, kind, fallback)
+
+    def save_file(self, m):
+        """Save a video, document or voice note to Pictures/Videos/Sounds/Files."""
+        info = m.get("file")
+        if not info:
+            appuifw.note(tr(u"This message has no file to save."), "info")
+            return
+        path, saved = self.file_target(info)
         if saved:
             appuifw.note(tr(u"Already saved:") + u"\n" + to_u(path), "info")
             return
@@ -2166,7 +2189,8 @@ class App:
             info = dict(info)
             info["name"] = ""
         path, saved = self.save_path(info, "image",
-                                     "photo_" + str(info.get("id")) + ".jpg")
+                                     time.strftime("photo_%Y-%m-%d_%H-%M-%S.jpg",
+                                                   time.gmtime(m["date"] + self.tz)))
         if saved:
             appuifw.note(tr(u"Already saved:") + u"\n" + to_u(path), "info")
             return
@@ -2192,8 +2216,8 @@ class App:
         if not info:
             appuifw.note(tr(u"This message has nothing to open."), "info")
             return
-        path = self.media_path(info)
-        if os.path.exists(path):
+        path, saved = self.file_target(info)
+        if saved:
             self.open_in_phone(path)
             return
         self.download_to(info, path, tr(u"Saved"), self.open_in_phone)
@@ -2211,7 +2235,7 @@ class App:
         except:
             self.log("open %s: %s" % (path, str(sys.exc_info()[1])))
         appuifw.note(u"No app on this phone opens that file.\nIt is saved in:\n" +
-                     to_u(self.media.folder), "info")
+                     to_u(path), "info")
 
     def download_to(self, info, path, title, then=None):
         """Download one file to path, with progress and a guard against saving it twice.
@@ -2590,7 +2614,7 @@ class App:
         menu = [(tr(u"Send message"), self.back_to_chat)]
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
             menu.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
-        if key[0] == "u" and self.client.peer(key).get("phone"):
+        if self.can_phone(key):
             menu.append((tr(u"Call %s") % one_line(self.client.short_name(key), 20),
                          lambda self=self, k=key: self.call_peer(k)))
         d = self.dialog_for(key)
@@ -2686,12 +2710,52 @@ class App:
         if not editing:
             self.client.set_typing(key)
             self.net.later(4, self.keep_typing)
-        menu = [(tr(u"Send"), self.send_now), (tr(u"Input language (pencil key)"), self.typing_language),
-                (tr(u"Cancel"), self.cancel_compose)]
+        self.compose_menu()
+        appuifw.app.exit_key_handler = self.cancel_compose
+
+    def compose_menu(self):
+        il = (tr(u"Input language (pencil key)"), self.typing_language)
+        cur = self.input_language()
+        if cur is not None:
+            il = (tr(u"Input language") + u": " + cur, self.pick_input_language)
+        menu = [(tr(u"Send"), self.send_now), il, (tr(u"Cancel"), self.cancel_compose)]
         if self.clipboard:
             menu.insert(0, (tr(u"Paste"), self.paste))
         appuifw.app.menu = menu
-        appuifw.app.exit_key_handler = self.cancel_compose
+
+    input_langs = None
+
+    def input_language(self):
+        """Name of the phone's writing language, None without tglang.pyd (native)."""
+        try:
+            import tglang
+            if self.input_langs is None:
+                self.input_langs = tglang.languages()
+            code = tglang.get()
+        except:
+            self.log("input language: " + err_text())
+            return None
+        for c, name in self.input_langs:
+            if c == code:
+                return name
+        return u"?"
+
+    def pick_input_language(self):
+        """The input languages installed on the phone. Picking one is phone-wide, like
+        the pencil key's Input language; the message box follows at once."""
+        import tglang
+        names = []
+        for c, name in self.input_langs:
+            names.append(name)
+        i = appuifw.popup_menu(names, tr(u"Input language"))
+        if i is not None and i >= 0:
+            try:
+                tglang.set(self.input_langs[i][0])
+            except:
+                self.log("input language: " + err_text())
+                appuifw.note(tr(u"Could not change the input language."), "error")
+        appuifw.app.body = self.editor   # the list can leave the editor unfocused
+        self.compose_menu()
 
     def keep_typing(self):
         """messages.setTyping runs out after a few seconds, so renew it while the

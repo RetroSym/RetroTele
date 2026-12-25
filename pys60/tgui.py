@@ -501,7 +501,8 @@ def short_time(ts, now, tz):
         return unicode(time.strftime("%H:%M", t))
     if now - ts < 6 * 86400:
         return unicode(time.strftime("%a", t))
-    return unicode(time.strftime("%d.%m.%y", t))
+    # not strftime: the N79 gives "12" for %y whatever the year
+    return u"%02d.%02d.%02d" % (t[2], t[1], t[0] % 100)
 
 
 def day_label(ts, now, tz):

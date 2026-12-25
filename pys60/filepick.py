@@ -100,13 +100,16 @@ def drive_label(d):
 
 
 def free_space():
-    """{u'C:': bytes free} when sysinfo can tell, else {}."""
+    """{u'C:': bytes free} when sysinfo can tell, else {}. Only the phone's own small
+    drives: sysinfo wraps at 4 GB, so a big memory card would show a wrong number."""
     try:
         import sysinfo
         r = sysinfo.free_drivespace()
         out = {}
         for k in r.keys():
-            out[unicode(k).upper()] = r[k]
+            d = unicode(k).upper()
+            if d in (u"C:", u"D:"):
+                out[d] = r[k]
         return out
     except:
         return {}
