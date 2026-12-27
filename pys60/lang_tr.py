@@ -341,6 +341,7 @@ T = {
     u"The message did not change.": u"Mesaj de\u011fi\u015fmedi.",
     u"You cannot write to this person.": u"Bu ki\u015fiye yazamazs\u0131n\u0131z.",
     u"This person's privacy settings do not allow that.": u"Bu ki\u015finin gizlilik ayarlar\u0131 buna izin vermiyor.",
+    u"This needs Telegram Premium.": u"Bunun i\u00e7in Telegram Premium gerekir.",
     u"This topic is closed.": u"Bu konu kapal\u0131.",
     u"Cannot save the file. Is the memory full?": u"Dosya kaydedilemiyor. Bellek dolu mu?",
     u"Search chats and contacts": u"Sohbet ve ki\u015filerde ara",

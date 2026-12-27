@@ -804,7 +804,7 @@ class Client:
         info = {"name": name, "kind": kind, "hash": u.get("access_hash", 0),
                 "phone": u.get("phone") or "", "contact": u.get("contact", 0),
                 "username": u.get("username") or "", "photo": photo,
-                "photo_id": photo_id, "photo_dc": photo_dc,
+                "premium": u.get("premium", 0), "photo_id": photo_id, "photo_dc": photo_dc,
                 "status": status, "members": 0}
         if old is not None:
             if not info["hash"]:

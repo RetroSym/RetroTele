@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.30.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.30.1"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -198,6 +198,7 @@ ERRORS = {
     "USER_IS_BLOCKED": u"You cannot write to this person.",
     "USER_PRIVACY_RESTRICTED": u"This person's privacy settings do not allow that.",
     "TOPIC_CLOSED": u"This topic is closed.",
+    "PREMIUM_ACCOUNT_REQUIRED": u"This needs Telegram Premium.",
 }
 
 
@@ -2068,7 +2069,9 @@ class App:
         if self.chat_key and self.chat_key[0] == "h" and m["id"] > 0 and not m["service"]:
             items.append(tr(u"Copy link"))
             acts.append(lambda self=self, m=m: self.copy_link(m))
-        if m["id"] and not m["service"]:
+        # reactions in Saved Messages are tags, which only Premium accounts can add
+        if m["id"] and not m["service"] and (self.chat_key != me or
+                                             self.client.peer(me).get("premium")):
             items.append(tr(u"React"))
             acts.append(lambda self=self, m=m: self.react(m))
         i = appuifw.popup_menu(items)

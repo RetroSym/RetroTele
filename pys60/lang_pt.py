@@ -341,6 +341,7 @@ T = {
     u"The message did not change.": u"A mensagem n\u00e3o mudou.",
     u"You cannot write to this person.": u"N\u00e3o podes escrever a esta pessoa.",
     u"This person's privacy settings do not allow that.": u"As defini\u00e7\u00f5es de privacidade desta pessoa n\u00e3o o permitem.",
+    u"This needs Telegram Premium.": u"Isto requer o Telegram Premium.",
     u"This topic is closed.": u"Este t\u00f3pico est\u00e1 fechado.",
     u"Cannot save the file. Is the memory full?": u"N\u00e3o \u00e9 poss\u00edvel guardar o ficheiro. A mem\u00f3ria est\u00e1 cheia?",
     u"Search chats and contacts": u"Procurar conversas e contactos",

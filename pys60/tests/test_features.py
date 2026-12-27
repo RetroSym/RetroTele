@@ -222,6 +222,19 @@ assert u"Copy link" in items[-1], items[-1]
 app.chat_key = "u42"
 app.message_menu(dict(m, key="u42"))
 assert u"Copy link" not in items[-1]
+assert u"React" in items[-1], items[-1]
+# Saved Messages: reactions are Premium-only tags, so React shows for Premium accounts only
+old_me = app.client.me
+app.client.me = 77
+app.chat_key = "u77"
+for prem in (0, 1):
+    app.client.add_user({"_": "user", "id": 77, "self": True, "first_name": "Me", "premium": prem})
+    app.message_menu(dict(m, key="u77"))
+    assert (u"React" in items[-1]) == prem, (prem, items[-1])
+app.client.me = old_me
+app.chat_key = "u42"
+assert retrotele.err_msg(retrotele.RpcError(403, "PREMIUM_ACCOUNT_REQUIRED")) == \
+    u"This needs Telegram Premium."
 appuifw.popup_menu = popup_menu
 
 md = os.path.join(TMP, "media") + os.sep
