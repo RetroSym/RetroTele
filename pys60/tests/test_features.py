@@ -325,6 +325,19 @@ app.pick_background()
 assert app.chat_bg() == 5 and app.cfg.get("chat_bg") == "5"
 print "background OK"
 
+# ================================================================ text size
+assert app.text_size() == 0
+popups[:] = [2]
+app.pick_text_size()
+assert app.text_size() == 2 and app.cfg.get("text_size") == "2"
+popups[:] = [None]
+app.pick_text_size()
+assert app.text_size() == 2                          # cancelled: unchanged
+for bad in ("9", "-1", "x"):
+    app.cfg.set("text_size", bad)
+    assert app.text_size() == 0
+print "text size OK"
+
 # ================================================================ 5. audio playlist
 import audio
 app = StubApp()

@@ -411,4 +411,8 @@ T = {
     u"Add a backup network for when the first one fails?": u"Adicionar uma rede de reserva se a primeira falhar?",
     u"End the call first.": u"Termine primeiro a chamada.",
     u"Could not connect with this network.": u"N\u00e3o foi poss\u00edvel ligar a esta rede.",
+    u"Text size": u"Tamanho do texto",
+    u"Normal": u"Normal",
+    u"Small": u"Pequeno",
+    u"Tiny": u"Muito pequeno",
 }

@@ -613,6 +613,9 @@ class StubAvatars(object):
         pass
 
 class StubViewApp(object):
+    def text_size(self):
+        return 0
+
     busy = None
     tz = 0
     toast_text = None

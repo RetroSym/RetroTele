@@ -411,4 +411,8 @@ T = {
     u"Add a backup network for when the first one fails?": u"\u0130lki \u00e7al\u0131\u015fmazsa diye yedek a\u011f eklensin mi?",
     u"End the call first.": u"\u00d6nce aramay\u0131 bitirin.",
     u"Could not connect with this network.": u"Bu a\u011fa ba\u011flan\u0131lamad\u0131.",
+    u"Text size": u"Metin boyutu",
+    u"Normal": u"Normal",
+    u"Small": u"K\u00fc\u00e7\u00fck",
+    u"Tiny": u"\u00c7ok k\u00fc\u00e7\u00fck",
 }

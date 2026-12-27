@@ -79,6 +79,8 @@ FONTS = {
     "title": (None, 18, _BOLD | _AA),
     "name": (None, 15, _BOLD | _AA),
     "text": (None, 15, _AA),
+    "text_s": (None, 13, _AA),
+    "text_t": (None, 11, _AA),
     "small": (None, 12, _AA),
     "smallb": (None, 12, _BOLD | _AA),
     "tab": (None, 13, _BOLD | _AA),
@@ -86,7 +88,10 @@ FONTS = {
     "big": (None, 26, _BOLD | _AA),
 }
 FALLBACK = {"title": "title", "name": "title", "text": "normal", "small": "dense",
+            "text_s": "dense", "text_t": "dense",
             "smallb": "dense", "tab": "dense", "avatar": "title", "big": "title"}
+# Settings > Text size, for message text: (name, font, line height, baseline)
+TEXT_SIZES = [(u"Normal", "text", 18, 14), (u"Small", "text_s", 15, 12), (u"Tiny", "text_t", 13, 10)]
 _font_ok = [None]
 
 
@@ -1156,8 +1161,10 @@ class ChatView(CanvasView):
             psig = (pol.get("total", 0), tuple(votes))
         reacts = m.get("reactions") or []
         rsig = [(r["emoji"], r["count"]) for r in reacts]
+        size = self.app.text_size()
+        mf, mlh = TEXT_SIZES[size][1:3]
         ck = (m["id"], m["text"], m["media"], maxw, m.get("edited", 0), psig,
-              tuple(rsig), self.app.tz)
+              tuple(rsig), self.app.tz, size)
         lay = self.layout_cache.get(ck)
         if lay is not None:
             return lay
@@ -1222,7 +1229,7 @@ class ChatView(CanvasView):
                     t = u" * " + to_u(a.get("text", ""))
                 if total:
                     t = t + u"  %d%%" % (a.get("voters", 0) * 100 / total)
-                for l in wrap(g, t, "text", inner, 2):
+                for l in wrap(g, t, mf, inner, 2):
                     body.append(("text", l))
             if total:
                 body.append(("text", tr(u"%d votes") % total))
@@ -1236,7 +1243,7 @@ class ChatView(CanvasView):
             for l in wrap(g, m["media"], "text", inner, 3):
                 body.append(("media", l))
         if m["text"]:
-            for l in wrap(g, m["text"], "text", inner, 4200):  # Telegram's limit is 4096 characters
+            for l in wrap(g, m["text"], mf, inner, 4200):  # Telegram's limit is 4096 characters
                 body.append(("text", l))
         meta = self.app.hhmm(m["date"])
         if m.get("edited"):
@@ -1255,7 +1262,10 @@ class ChatView(CanvasView):
             if kind == "file":
                 last_w = l[3]
             else:
-                last_w = width(g, l, "text")
+                bf = "text"
+                if kind == "text":
+                    bf = mf
+                last_w = width(g, l, bf)
                 if kind == "voice":
                     last_w = self.VOICE_W
                 if kind in ("audio", "audio2", "voice"):
@@ -1275,6 +1285,8 @@ class ChatView(CanvasView):
         for kind, l in body:
             if kind == "file":
                 h = h + self.FILE_H
+            elif kind == "text":
+                h = h + mlh
             else:
                 h = h + 18
         # time on the last line if it fits, else on its own line
@@ -1532,6 +1544,7 @@ class ChatView(CanvasView):
         first_audio = 1
         voice = None
         vh = self.size()[1]
+        mf, mlh, mbase = TEXT_SIZES[self.app.text_size()][1:]
         for kind, l in lay["body"]:
             if kind == "file":
                 self.paint_file(g, x1 + P, ty, l, bg)
@@ -1582,13 +1595,15 @@ class ChatView(CanvasView):
                 ty = ty + 18
                 continue
             colour = TEXT
+            bf, lh, base = mf, mlh, mbase
             if kind == "media":
+                bf, lh, base = "text", 18, 14
                 colour = BLUE_DARK
                 if m["out"]:
                     colour = 0x3A8E3B
             if ty > -18 and ty < vh:       # a long message is mostly off the screen
-                txt(g, x1 + P, ty + 14, l, colour, "text", bg)
-            ty = ty + 18
+                txt(g, x1 + P, ty + base, l, colour, bf, bg)
+            ty = ty + lh
         mc = TIME_IN
         if m["out"]:
             mc = TIME_OUT

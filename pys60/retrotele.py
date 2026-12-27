@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.30.1"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.31.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -4493,7 +4493,8 @@ class App:
               tr(u"Notifications: system popup")][self.notify_mode()]
         items = [tr(u"Connection"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
                  nm, tr(u"Language"), tr(u"Clear cache"), tr(u"Chat background"),
-                 tr(u"Auto-answer calls")]
+                 tr(u"Auto-answer calls"),
+                 tr(u"Text size") + u": " + tr(tgui.TEXT_SIZES[self.text_size()][0])]
         i = appuifw.popup_menu(items, tr(u"Settings"))
         if i == 0:
             self.connection()
@@ -4560,6 +4561,8 @@ class App:
             self.pick_background()
         elif i == 11:
             self.aa_settings()
+        elif i == 12:
+            self.pick_text_size()
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")
@@ -4581,6 +4584,26 @@ class App:
         j = appuifw.popup_menu(names, tr(u"Chat background"))
         if j is not None and j >= 0:
             self.cfg.set("chat_bg", str(j))
+            self.cfg.save()
+            self.redraw()
+
+    def text_size(self):
+        """Index into tgui.TEXT_SIZES; anything unknown is Normal."""
+        try:
+            n = int(self.cfg.get("text_size", "0"))
+        except:
+            return 0
+        if 0 <= n < len(tgui.TEXT_SIZES):
+            return n
+        return 0
+
+    def pick_text_size(self):
+        names = []
+        for s in tgui.TEXT_SIZES:
+            names.append(tr(s[0]))
+        j = appuifw.popup_menu(names, tr(u"Text size"))
+        if j is not None and j >= 0:
+            self.cfg.set("text_size", str(j))
             self.cfg.save()
             self.redraw()
 
