@@ -293,7 +293,8 @@ app.avatars = retrotele.tgui.Avatars(app, TMP + "/av.jpg")
 app.cfg = tgclient.Store(TMP + "/settings.txt")
 app.store = tgclient.Store(TMP + "/session.txt")
 app.cfg.set("api_id", 12345); app.cfg.set("api_hash", "a" * 32); app.cfg.set("apid", 1)
-app.setup_ap = lambda force=0: 1
+app.setup_ap = lambda: 1
+app.cfg.set("inline", "off")      # the full-screen message box; test_inline_ap.py has the other
 answers[:] = ["+15551234567", "12345", PASSWORD]
 popups[:] = [0]
 app.start()

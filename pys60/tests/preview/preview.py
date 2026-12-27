@@ -227,7 +227,7 @@ app.store = tgclient.Store(TMP + "/x.txt")
 import lang
 lang.load(os.environ.get("RT_LANG", "en"))   # RT_LANG=ru etc.: check that translations fit
 app.cfg.set("api_id", 1); app.cfg.set("api_hash", "a" * 32); app.cfg.set("apid", 1)
-app.setup_ap = lambda force=0: 1
+app.setup_ap = lambda: 1
 app.media = tgui.Media(app, TMP + os.sep)
 tgui.set_asset_dir(os.path.join(HERE, "..", "..", "assets") + os.sep)
 
@@ -309,6 +309,16 @@ app.read_outs["u11"] = 71
 app.show_toast(u"Retro Phone Club", u"Jakob: anyone tried RetroTele yet?")
 app.net.q = []
 snap("8-private")
+app.toast_text = None
+app.compose(); app.view.edit_lines = 2    # the text itself is drawn by tgbox.pyd
+snap("8b-typing-in-chat")
+app.close_inline(); app.drafts = {}; app.back_to_chat()
+app.ap_names = lambda: {1: u"Home Wi-Fi", 2: u"SIM internet"}
+app.cfg.set("apid2", 2); app.ap_id = 1
+_cv = app.view
+app.view = tgui.ConnectionView(app); app.view.show()
+snap("8c-connection")
+app.view = _cv; app.screen = "chat"; app.view.show()
 app.play_audio(app.msgs["u11"][-2]); app.net.run()
 snap("10-player")
 app.close_player()

@@ -1074,6 +1074,7 @@ class ChatView(CanvasView):
         self.scroll = 0         # pixels scrolled inside a selected message taller than the view
         self.scroll_id = None   # the message scroll and over belong to
         self.over = 0           # how far that message can scroll (set by paint)
+        self.edit_lines = 0     # lines of the editor over the input bar, 0: not typing
 
     def messages(self):
         return self.app.chat_messages(self.key_)
@@ -1342,7 +1343,7 @@ class ChatView(CanvasView):
             pin = app.pinned_msg(key)
         if pin is not None:
             top = top + self.PIN_H
-        bottom = h - self.INPUT_H
+        bottom = h - self.INPUT_H - max(self.edit_lines - 1, 0) * 19
         items = self.items(g, w)
         # total height and position of the selected item
         total = 0
@@ -1395,7 +1396,7 @@ class ChatView(CanvasView):
         # input bar
         g.rectangle((0, bottom, w, h), fill=WHITE)
         g.line((0, bottom, w, bottom), outline=LINE)
-        focus = self.sel >= n
+        focus = self.sel >= n or self.edit_lines
         if cl.can_write(key):
             fc = 0xF1F3F5
             if focus:
@@ -1408,8 +1409,9 @@ class ChatView(CanvasView):
             if not hint:
                 hint = tr(u"Message")
                 colour = GREY_LIGHT
-            txt(g, 18, bottom + 25, fit(g, hint, "text", w - 64), colour, "text", "w")
-            plane(g, w - 24, bottom + self.INPUT_H / 2, 16, (focus and BLUE) or GREY_LIGHT)
+            if not self.edit_lines:
+                txt(g, 18, bottom + 25, fit(g, hint, "text", w - 64), colour, "text", "w")
+            plane(g, w - 24, h - self.INPUT_H / 2, 16, (focus and BLUE) or GREY_LIGHT)
         else:
             t = tr(u"Only admins can post here")
             g.text(((w - width(g, t, "small")) / 2, bottom + 24), t, fill=GREY,
@@ -1425,6 +1427,8 @@ class ChatView(CanvasView):
         if t is not None and t.get("key") == key:
             title = t["title"]          # a forum topic: its name over the group's
             sub = cl.peer_name(key)
+        if self.edit_lines:
+            sub = app.compose_title() or sub
         if pin is not None:
             self.pin_banner(g, w, pin)
         self.header(g, w, title, sub, key, special, cl.is_online(key))
@@ -2717,6 +2721,49 @@ class ProfileView(CanvasView):
         # fixed header bar
         g.rectangle((0, 0, w, H), fill=BLUE)
         g.text((12, 30), tr(u"Info"), fill=WHITE, font=font("title"))
+
+
+# ---------------------------------------------------------------- connection
+
+class ConnectionView(CanvasView):
+    """Which network RetroTele uses; the rows and what they do are in the app."""
+    ROW_H = 40
+
+    def __init__(self, app):
+        CanvasView.__init__(self, app)
+        self.sel = 0
+        self.rows = app.connection_rows()
+
+    def key(self, k):
+        n = len(self.rows)
+        if k in ("up", "2"):
+            self.sel = (self.sel + n - 1) % n
+        elif k in ("down", "8"):
+            self.sel = (self.sel + 1) % n
+        elif k in ("select", "5"):
+            self.choose()
+            return
+        self.draw()
+
+    def choose(self):
+        self.app.connection_pick(self.sel)
+        self.rows = self.app.connection_rows()
+        self.draw()
+
+    def paint(self, g, w, h):
+        g.clear(WHITE)
+        y = self.HEADER_H + 3
+        for i in range(len(self.rows)):
+            c1, c2 = TEXT, GREY
+            if i == self.sel:
+                g.rectangle((0, y, w, y + self.ROW_H), fill=BLUE)
+                c1, c2 = WHITE, WHITE
+            txt(g, 12, y + 17, fit(g, self.rows[i][0], "text", w - 24), c1, "text", "w")
+            txt(g, 12, y + 33, fit(g, self.rows[i][1], "small", w - 24), c2, "small", "w")
+            y = y + self.ROW_H
+            g.line((0, y, w, y), outline=LINE)
+        self.header(g, w, tr(u"Connection"), u"")
+        self.toast(g, w, h)
 
 
 # ---------------------------------------------------------------- Telegram call

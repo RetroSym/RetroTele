@@ -14,7 +14,6 @@ Open chat	Открыть чат	Відкрити чат	Chat öffnen	Abrir chat	
 New chat (@username)	Новый чат (@имя)	Новий чат (@ім'я)	Neuer Chat (@Name)	Nuevo chat (@usuario)	Nouveau chat (@pseudo)	Nova conversa (@utilizador)	Yeni sohbet (@kullanıcı)
 Cancel upload	Отменить отправку	Скасувати відправку	Upload abbrechen	Cancelar subida	Annuler l'envoi	Cancelar envio	Göndermeyi iptal et
 Log out	Выйти	Вийти	Abmelden	Cerrar sesión	Se déconnecter	Terminar sessão	Oturumu kapat
-Access point	Точка доступа	Точка доступу	Zugangspunkt	Punto de acceso	Point d'accès	Ponto de acesso	Erişim noktası
 Telegram API key	Ключ Telegram API	Ключ Telegram API	Telegram-API-Schlüssel	Clave API de Telegram	Clé API Telegram	Chave API do Telegram	Telegram API anahtarı
 Show data folder	Показать папку данных	Показати теку даних	Datenordner zeigen	Mostrar carpeta de datos	Afficher le dossier de données	Mostrar pasta de dados	Veri klasörünü göster
 Language	Язык	Мова	Sprache	Idioma	Langue	Idioma	Dil
@@ -398,3 +397,14 @@ Listen	Слушать	Слухати	Anhören	Escuchar	Écouter	Ouvir	Dinle
 Discard	Удалить	Видалити	Verwerfen	Descartar	Supprimer	Descartar	Sil
 Discard this voice message?	Удалить это голосовое?	Видалити це голосове?	Diese Sprachnachricht verwerfen?	¿Descartar este mensaje de voz?	Supprimer ce message vocal ?	Descartar esta mensagem de voz?	Bu sesli mesaj silinsin mi?
 Try again?	Повторить?	Повторити?	Erneut versuchen?	¿Reintentar?	Réessayer ?	Tentar de novo?	Tekrar denensin mi?
+Connection	Соединение	З'єднання	Verbindung	Conexión	Connexion	Ligação	Bağlantı
+First choice	Основная сеть	Основна мережа	Erste Wahl	Primera opción	Premier choix	Primeira escolha	İlk tercih
+Backup	Резервная сеть	Резервна мережа	Reserve	Reserva	Secours	Reserva	Yedek
+Ask every time	Спрашивать каждый раз	Питати щоразу	Immer fragen	Preguntar siempre	Toujours demander	Perguntar sempre	Her seferinde sor
+Connect now with...	Подключить сейчас...	Підключити зараз...	Jetzt verbinden mit...	Conectar ahora con...	Se connecter avec...	Ligar agora com...	Şimdi bağlan...
+Now on: %s	Сейчас: %s	Зараз: %s	Aktiv: %s	Ahora: %s	Actuel : %s	Agora: %s	Şu an: %s
+None	Нет	Немає	Keine	Ninguna	Aucun	Nenhuma	Yok
+Change	Изменить	Змінити	Ändern	Cambiar	Modifier	Alterar	Değiştir
+Add a backup network for when the first one fails?	Добавить резервную сеть на случай сбоя основной?	Додати резервну мережу на випадок збою основної?	Reservenetz hinzufügen, falls das erste ausfällt?	¿Añadir una red de reserva por si falla la primera?	Ajouter un réseau de secours si le premier échoue ?	Adicionar uma rede de reserva se a primeira falhar?	İlki çalışmazsa diye yedek ağ eklensin mi?
+End the call first.	Сначала завершите звонок.	Спочатку завершіть дзвінок.	Beenden Sie zuerst den Anruf.	Termina primero la llamada.	Terminez d'abord l'appel.	Termine primeiro a chamada.	Önce aramayı bitirin.
+Could not connect with this network.	Не удалось подключиться к этой сети.	Не вдалося підключитися до цієї мережі.	Verbindung mit diesem Netz fehlgeschlagen.	No se pudo conectar con esta red.	Connexion impossible avec ce réseau.	Não foi possível ligar a esta rede.	Bu ağa bağlanılamadı.

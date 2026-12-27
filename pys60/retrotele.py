@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.29.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.30.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -324,6 +324,7 @@ class PhoneNet:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         except:
             msg = err_text()
+            self.app.net_result(0)
             self.later(0, lambda on_err=on_err, msg=msg: on_err(msg))
             return
         self.socks.append(s)
@@ -331,6 +332,7 @@ class PhoneNet:
             del self.socks[0]
 
         def cb(res, self=self, s=s, on_ok=on_ok, on_err=on_err):
+            self.app.net_result(not is_err(res))
             if is_err(res):
                 self.app.safe(on_err, to_u(str(res[1])))
                 return
@@ -339,6 +341,7 @@ class PhoneNet:
             raw(s).connect((host, port), cb)
         except:
             msg = err_text()
+            self.app.net_result(0)
             self.later(0, lambda on_err=on_err, msg=msg: on_err(msg))
 
     def close_all(self):
@@ -357,6 +360,33 @@ class PhoneNet:
             except:
                 pass
         self.timers = []
+
+
+class InlineEditor:
+    """The message box inside the chat: tgbox.pyd's editor over ChatView's bar, with the
+    methods of appuifw.Text that the message box uses."""
+    LINE_H = 19
+
+    def __init__(self, text):
+        import tgbox
+        self.mod = tgbox
+        self.box = tgbox.open(to_u(text).replace(u"\n", u"\u2029"))
+
+    def poll(self, w, h):
+        """Places the box on a w x h canvas: (text lines shown, centre key pressed)."""
+        return self.mod.poll(self.box, 16, h - 10, w - 60, self.LINE_H)
+
+    def get(self):
+        return self.mod.get(self.box)
+
+    def add(self, text):
+        self.mod.add(self.box, to_u(text).replace(u"\n", u"\u2029"))
+
+    def close(self):
+        box = self.box
+        self.box = None
+        if box is not None:
+            self.mod.close(box)
 
 
 def local_offset(server_now):
@@ -422,12 +452,15 @@ class App:
         self.rows_cache = {}
         self.chat_key = None
         self.reply_to = 0
+        self.editing = None
         self.upload = None
         self.queue = None
         self.picker = None
         self.is_online = 0
         self.busy = u""
         self.apo = None
+        self.ap_id = None         # access point in use
+        self.net_fails = 0        # connects failed in a row, see net_result
         self.tz = local_offset(time.time())   # India: +19800, from the phone's clock
         self.note_mode = None     # None, "voice" or "video": the next pick is a note
         self.clipboard = u""        # last text copied (PyS60 has no system clipboard)
@@ -566,6 +599,7 @@ class App:
         return m
 
     def set_screen(self, mode):
+        self.close_inline(1)        # another screen (a call, say) took over: keep the text
         boot_log("screen %s (%s)" % (self.screen, mode))
         try:
             appuifw.app.screen = mode
@@ -621,30 +655,184 @@ class App:
 
     # ---------------------------------------------------------- start-up
 
-    def setup_ap(self, force=0):
-        apid = self.cfg.get("apid")
-        if force or apid is None:
-            try:
-                apid = socket.select_access_point()
-            except:
-                apid = None
-            if apid is None:
-                return 0
-            self.cfg.set("apid", int(apid))
-            self.cfg.save()
+    def ap_names(self):
+        """{access point id: name} of the phone's access points."""
+        out = {}
         try:
-            self.apo = socket.access_point(int(apid))
-            socket.set_default_access_point(self.apo)
-            try:
-                self.apo.start()
-            except:
-                boot_log("ap start: " + str(sys.exc_info()[1]))
+            for a in socket.access_points():
+                out[int(a["iapid"])] = to_u(a["name"])
+        except:
+            self.log("access points: " + str(sys.exc_info()[1]))
+        return out
+
+    def ap_name(self, apid):
+        if apid is None:
+            return tr(u"None")
+        return self.ap_names().get(apid) or u"?"
+
+    def ap_get(self, name):
+        """Access point stored as "apid" (first choice) or "apid2" (backup), or None."""
+        try:
+            return int(self.cfg.get(name))
+        except:
+            return None
+
+    def ap_set(self, name, apid):
+        self.cfg.set(name, apid)
+        self.cfg.save()
+
+    def pick_ap(self):
+        try:
+            apid = socket.select_access_point()
+        except:
+            apid = None
+        if apid is None:
+            return None
+        return int(apid)
+
+    def setup_ap(self):
+        """At start: the first choice, or the backup when that one does not start."""
+        first = self.ap_get("apid")
+        names = self.ap_names()
+        if first is not None and names and not names.has_key(first):
+            first = None                    # it was deleted on the phone
+        if first is None:
+            first = self.pick_ap()
+            if first is None:
+                return 0
+            self.ap_set("apid", first)
+            if self.ap_get("apid2") is None and appuifw.query(
+                    tr(u"Add a backup network for when the first one fails?"), "query"):
+                self.ap_set("apid2", self.pick_ap())
+        elif self.cfg.get("ap_ask") == "1":
+            first = self.pick_ap() or first
+        if self.start_ap(first):
             return 1
+        other = self.ap_other(first)
+        if other is not None:
+            self.start_ap(other)
+        return self.apo is not None         # connecting is tried again later either way
+
+    def ap_other(self, apid):
+        """The access point to try after apid failed, None without a backup."""
+        for name in ("apid", "apid2"):
+            other = self.ap_get(name)
+            if other is not None and other != apid:
+                if name == "apid" and self.ap_get("apid2") is None:
+                    return None             # one network only: never leave it by itself
+                return other
+        return None
+
+    def start_ap(self, apid):
+        """Makes apid the network of all new sockets; 1 when it started (blocks 1-2 s)."""
+        try:
+            apo = socket.access_point(apid)
+            socket.set_default_access_point(apo)
         except:
             self.log("access point: " + str(sys.exc_info()[1]))
-            self.cfg.set("apid", None)
-            self.cfg.save()
             return 0
+        self.apo = apo
+        self.ap_id = apid
+        self.net_fails = 0
+        try:
+            apo.start()
+        except:
+            boot_log("ap %d start: %s" % (apid, sys.exc_info()[1]))
+            return 0
+        boot_log("ap %d started" % apid)
+        return 1
+
+    def switch_ap(self, apid):
+        """Moves the running app to another access point, no restart needed."""
+        if self.client is not None and self.client.call_busy():
+            return 0
+        old = self.apo
+        live = []
+        if self.client is not None:
+            for sess in self.client.sessions.values():
+                if sess.state in ("connecting", "dh", "ready"):
+                    sess.backoff = 1
+                    live.append(sess)
+        for sess in live:
+            sess.drop("network changed")    # connects again by itself in 1 s
+        if old is not None:
+            try:
+                old.stop()
+            except:
+                boot_log("ap stop: " + str(sys.exc_info()[1]))
+        ok = self.start_ap(apid)
+        if ok:
+            self.show_toast(tr(u"Connection"), tr(u"Now on: %s") % self.ap_name(apid))
+        return ok
+
+    def net_result(self, ok):
+        """Every connect reports here: after 3 failures in a row the other access point
+        (first choice or backup) is used."""
+        if ok:
+            self.net_fails = 0
+            return
+        self.net_fails = self.net_fails + 1
+        if self.net_fails == 3:
+            self.net.later(0, self.ap_failed)
+
+    def ap_failed(self):
+        self.net_fails = 0
+        other = self.ap_other(self.ap_id)
+        if other is not None:
+            self.log("network: ap %s fails, trying ap %d" % (self.ap_id, other))
+            self.switch_ap(other)
+
+    def connection(self):
+        """Options > Connection: first choice, backup, ask at start, switch now."""
+        self.screen = "connection"
+        self.set_screen("large")
+        self.view = tgui.ConnectionView(self)
+        self.view.show()
+        appuifw.app.menu = [(tr(u"Change"), self.view.choose), (tr(u"Back"), self.close_connection)]
+        appuifw.app.exit_key_handler = self.close_connection
+
+    def close_connection(self):
+        if self.client is not None and self.client.logged_in():
+            self.show_chats()
+        else:
+            self.show_welcome()
+
+    def connection_rows(self):
+        ask = tr(u"Off")
+        if self.cfg.get("ap_ask") == "1":
+            ask = tr(u"On")
+        return [(tr(u"First choice"), self.ap_name(self.ap_get("apid"))),
+                (tr(u"Backup"), self.ap_name(self.ap_get("apid2"))),
+                (tr(u"Ask every time"), ask),
+                (tr(u"Connect now with..."), tr(u"Now on: %s") % self.ap_name(self.ap_id))]
+
+    def connection_pick(self, i):
+        if i == 2:
+            if self.cfg.get("ap_ask") == "1":
+                self.ap_set("ap_ask", "0")
+            else:
+                self.ap_set("ap_ask", "1")
+            return
+        if i == 1 and self.ap_get("apid2") is not None:
+            j = appuifw.popup_menu([tr(u"Change"), tr(u"None")], tr(u"Backup"))
+            if j == 1:
+                self.ap_set("apid2", None)
+            if j != 0:
+                return
+        apid = self.pick_ap()
+        if apid is None:
+            return
+        if i == 1:
+            self.ap_set("apid2", apid)
+            return
+        if i == 0:
+            self.ap_set("apid", apid)
+        if apid == self.ap_id:
+            return
+        if self.client is not None and self.client.call_busy():
+            appuifw.note(tr(u"End the call first."), "info")
+        elif not self.switch_ap(apid):
+            appuifw.note(tr(u"Could not connect with this network."), "error")
 
     def api_key(self):
         """(api_id, api_hash): your own key from Settings, else the built-in one."""
@@ -695,6 +883,10 @@ class App:
             boot_log("focus: handler installed")
         except:
             self.log("focus handler: " + str(sys.exc_info()[1]))
+        if self.cfg.get("inline") == "try":
+            self.log("inline editor: the last run ended while opening it, using the old box")
+            self.cfg.set("inline", "off")
+            self.cfg.save()
         while not self.api_key()[0]:
             if not self.ask_api():
                 if appuifw.query(u"RetroTele cannot work without api_id. Exit?", "query"):
@@ -702,7 +894,7 @@ class App:
                     return
         self.status(tr(u"Connecting to the network..."))
         if not self.setup_ap():
-            appuifw.note(u"No access point chosen. Options > Settings > Access point.",
+            appuifw.note(u"No access point chosen. Options > Settings > Connection.",
                          "error")
         self.client = tgclient.Client(self.net, self.schema, self, self.store,
                                       self.api_key()[0], self.api_key()[1], to_b(VERSION))
@@ -1300,6 +1492,7 @@ class App:
             m.append((tr(u"Cancel upload"), self.cancel_upload))
         m = m + [(tr(u"Mark all read"), self.mark_tab_read),
                  (tr(u"Refresh"), self.refresh_all),
+                 (tr(u"Connection"), self.connection),
                  (tr(u"Settings"), self.settings),
                  (tr(u"About"), self.about),
                  (tr(u"Exit"), self.exit)]
@@ -2811,6 +3004,11 @@ class App:
         self.reply_to = reply_to
         self.editing = editing
         self.screen = "compose"
+        text = self.drafts.get(key, u"")
+        if editing is not None:
+            text = to_u(editing["text"])
+        if self.open_inline(text):
+            return
         self.set_screen("normal")
         title = u"To " + one_line(self.client.short_name(key), 24)
         if reply_to:
@@ -2834,6 +3032,84 @@ class App:
             self.net.later(4, self.keep_typing)
         self.compose_menu()
         appuifw.app.exit_key_handler = self.cancel_compose
+
+    inline = None        # InlineEditor while typing inside the chat
+
+    def open_inline(self, text):
+        """Types inside the chat; 0 when tgbox.pyd is missing or does not work here."""
+        cv = self.view
+        if not isinstance(cv, tgui.ChatView) or self.cfg.get("inline") == "off":
+            return 0
+        self.set_screen("large")
+        proven = self.cfg.get("inline") == "ok"
+        if not proven:
+            self.cfg.set("inline", "try")   # still "try" at the next start: it crashed
+            self.cfg.save()
+        ed = None
+        try:
+            ed = InlineEditor(text)
+            w, h = cv.size()
+            cv.edit_lines = ed.poll(w, h)[0]
+        except:
+            self.log("inline editor: " + err_text())
+            cv.edit_lines = 0
+            if ed is not None:
+                ed.close()
+            self.cfg.set("inline", None)
+            self.cfg.save()
+            return 0
+        self.inline = ed
+        self.editor = ed
+        cv.draw()
+        if self.editing is None:
+            self.client.set_typing(self.chat_key)
+            self.net.later(4, self.keep_typing)
+        self.compose_menu()
+        appuifw.app.exit_key_handler = self.cancel_compose
+        self.net.later(0.2, lambda self=self, ed=ed, p=proven: self.poll_inline(ed, p))
+        return 1
+
+    def poll_inline(self, ed, proven):
+        """Five times a second while typing: grows the bar and sees the centre key."""
+        if self.inline is not ed:
+            return
+        cv = self.view
+        w, h = cv.size()
+        lines, send = ed.poll(w, h)
+        if not proven:
+            self.cfg.set("inline", "ok")
+            self.cfg.save()
+        if lines != cv.edit_lines:
+            cv.edit_lines = lines
+            cv.draw()
+        self.net.later(0.2, lambda self=self, ed=ed: self.poll_inline(ed, 1))
+        if send:
+            self.send_now()
+
+    def close_inline(self, keep=0):
+        """Removes the box from the chat; keep=1 stores an unsent text as the draft."""
+        ed = self.inline
+        if ed is None:
+            return
+        self.inline = None
+        if keep and self.editing is None and self.chat_key is not None:
+            text = ed.get().strip()
+            if text:
+                self.drafts[self.chat_key] = text
+        if self.chat_view is not None:
+            self.chat_view.edit_lines = 0
+        if self.view is not None:
+            self.view.edit_lines = 0
+        ed.close()
+
+    def compose_title(self):
+        """What the chat header says under the name while typing, u"" for nothing special."""
+        if self.editing is not None:
+            return tr(u"Edit message")
+        if self.reply_to:
+            q = self.quote_for(self.chat_key, self.reply_to)
+            return tr(u"Reply to %s") % one_line(q[0], 20)
+        return u""
 
     def compose_menu(self):
         il = (tr(u"Input language (pencil key)"), self.typing_language)
@@ -2876,7 +3152,8 @@ class App:
             except:
                 self.log("input language: " + err_text())
                 appuifw.note(tr(u"Could not change the input language."), "error")
-        appuifw.app.body = self.editor   # the list can leave the editor unfocused
+        if self.inline is None:
+            appuifw.app.body = self.editor   # the list can leave the editor unfocused
         self.compose_menu()
 
     def keep_typing(self):
@@ -2900,6 +3177,9 @@ class App:
             cur = self.editor.get()
         except:
             cur = u""
+        if self.inline is not None:
+            self.editor.add(self.clipboard)
+            return
         self.editor.set(cur + self.clipboard)
 
     def typing_language(self):
@@ -2918,7 +3198,8 @@ class App:
             except:
                 pass
         try:
-            appuifw.app.body = self.editor   # the dialog can leave the editor unfocused
+            if self.inline is None:
+                appuifw.app.body = self.editor   # the dialog can leave the editor unfocused
         except:
             pass
 
@@ -2926,6 +3207,7 @@ class App:
         if self.chat_key is not None:
             self.client.set_typing(self.chat_key, 1)
         text = self.editor.get().strip()
+        self.close_inline()
         if getattr(self, "editing", None) is not None:
             self.editing = None
             self.back_to_chat()
@@ -2943,6 +3225,7 @@ class App:
         if not text:
             appuifw.note(tr(u"Type a message first."), "info")
             return
+        self.close_inline()
         key = self.chat_key
         reply_to = self.reply_to
         editing = getattr(self, "editing", None)
@@ -3335,7 +3618,7 @@ class App:
         self.pending_sig = []
         iap = 0
         try:
-            iap = int(self.cfg.get("apid") or 0)
+            iap = int(self.ap_id or self.cfg.get("apid") or 0)
         except:
             iap = 0
         if self.client.call_version == "7.0.0":
@@ -3991,7 +4274,7 @@ class App:
         ret = self.call_return
         if ret == "record" and self.recorder is not None and self.recorder.open:
             self.show_recorder(self.recorder)
-        elif ret in ("chat", "record") and self.chat_key is not None:
+        elif ret in ("chat", "record", "compose") and self.chat_key is not None:
             self.back_to_chat()
         elif ret == "profile" and self.chat_key is not None:
             self.view_profile()
@@ -4205,13 +4488,12 @@ class App:
         mb = [u"Mic boost in calls: off", u"Mic boost in calls: normal", u"Mic boost in calls: high"][self.mic_boost()]
         nm = [tr(u"Notifications: off"), tr(u"Notifications: banner"),
               tr(u"Notifications: system popup")][self.notify_mode()]
-        items = [tr(u"Access point"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
+        items = [tr(u"Connection"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
                  nm, tr(u"Language"), tr(u"Clear cache"), tr(u"Chat background"),
                  tr(u"Auto-answer calls")]
         i = appuifw.popup_menu(items, tr(u"Settings"))
         if i == 0:
-            if self.setup_ap(1):
-                appuifw.note(u"Saved. Restart RetroTele to use the new access point.", "info")
+            self.connection()
         elif i == 1:
             j = 0
             if apikey is not None:
@@ -4346,6 +4628,7 @@ class App:
 
     def exit(self):
         boot_log("exit requested")
+        self.close_inline()
         if self.upload is not None:
             if not appuifw.query(tr(u"Cancel the upload and exit?"), "query"):
                 return

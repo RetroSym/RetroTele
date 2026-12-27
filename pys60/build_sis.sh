@@ -54,6 +54,13 @@ if [ -f native/tglang.pyd ]; then
   EXTRAS="--extrasdir=extras"
   echo "including native/tglang.pyd (input language)"
 fi
+# tgbox.pyd: typing inside the chat; without it the message box fills the screen
+if [ -f native/tgbox.pyd ]; then
+  mkdir -p build/app/extras/sys/bin
+  cp native/tgbox.pyd build/app/extras/sys/bin/
+  EXTRAS="--extrasdir=extras"
+  echo "including native/tgbox.pyd (typing inside the chat)"
+fi
 # tgcall.pyd: live audio + the Opus benchmark behind Settings > Call test. Without it the
 # device check says "tgcall module missing", so the baseline package ships it.
 if [ -f native/tgcall.pyd ]; then
