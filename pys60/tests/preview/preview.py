@@ -306,7 +306,7 @@ app.cfg.set("chat_bg", "0")
 _m = app.msgs["h700"][-1]; _t = _m["text"]
 _m["text"] = "Two \xf0\x9f\x98\x8a lines \xf0\x9f\x98\x8a of text. The hall holds more than four hundred phones. " * 5
 app.view.go_to(len(app.msgs["h700"]) - 1)
-for _ts in (0, 1, 2):       # one view: a cached layout must not survive the change
+for _ts in range(5):       # one view: a cached layout must not survive the change
     app.cfg.set("text_size", str(_ts))
     app.view.draw()
     snap("7g-text-size-%d" % _ts)

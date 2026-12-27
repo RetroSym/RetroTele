@@ -81,6 +81,8 @@ FONTS = {
     "text": (None, 15, _AA),
     "text_s": (None, 13, _AA),
     "text_t": (None, 11, _AA),
+    "text_9": (None, 9, _AA),
+    "text_8": (None, 8, _AA),
     "small": (None, 12, _AA),
     "smallb": (None, 12, _BOLD | _AA),
     "tab": (None, 13, _BOLD | _AA),
@@ -89,9 +91,11 @@ FONTS = {
 }
 FALLBACK = {"title": "title", "name": "title", "text": "normal", "small": "dense",
             "text_s": "dense", "text_t": "dense",
+            "text_9": "dense", "text_8": "dense",
             "smallb": "dense", "tab": "dense", "avatar": "title", "big": "title"}
 # Settings > Text size, for message text: (name, font, line height, baseline)
-TEXT_SIZES = [(u"Normal", "text", 18, 14), (u"Small", "text_s", 15, 12), (u"Tiny", "text_t", 13, 10)]
+TEXT_SIZES = [(u"Normal", "text", 18, 14), (u"Small", "text_s", 15, 12), (u"Tiny", "text_t", 13, 10),
+              (u"", "text_9", 11, 9), (u"", "text_8", 10, 8)]
 _font_ok = [None]
 
 
@@ -289,6 +293,14 @@ def _split(t):
     if cur:
         runs.append((0, u"".join(cur)))
     return runs
+
+
+def text_line(l, size):
+    """(height, baseline) of one line of message text: emoji are 16 px tall at every size."""
+    lh, base = TEXT_SIZES[size][2:]
+    if lh < 13 and has_emoji(l):
+        return 16, 13
+    return lh, base
 
 
 def txt(g, x, y, t, fill, f, bg="w"):
@@ -1162,7 +1174,7 @@ class ChatView(CanvasView):
         reacts = m.get("reactions") or []
         rsig = [(r["emoji"], r["count"]) for r in reacts]
         size = self.app.text_size()
-        mf, mlh = TEXT_SIZES[size][1:3]
+        mf = TEXT_SIZES[size][1]
         ck = (m["id"], m["text"], m["media"], maxw, m.get("edited", 0), psig,
               tuple(rsig), self.app.tz, size)
         lay = self.layout_cache.get(ck)
@@ -1286,7 +1298,7 @@ class ChatView(CanvasView):
             if kind == "file":
                 h = h + self.FILE_H
             elif kind == "text":
-                h = h + mlh
+                h = h + text_line(l, size)[0]
             else:
                 h = h + 18
         # time on the last line if it fits, else on its own line
@@ -1544,7 +1556,7 @@ class ChatView(CanvasView):
         first_audio = 1
         voice = None
         vh = self.size()[1]
-        mf, mlh, mbase = TEXT_SIZES[self.app.text_size()][1:]
+        size = self.app.text_size()
         for kind, l in lay["body"]:
             if kind == "file":
                 self.paint_file(g, x1 + P, ty, l, bg)
@@ -1595,7 +1607,8 @@ class ChatView(CanvasView):
                 ty = ty + 18
                 continue
             colour = TEXT
-            bf, lh, base = mf, mlh, mbase
+            bf = TEXT_SIZES[size][1]
+            lh, base = text_line(l, size)
             if kind == "media":
                 bf, lh, base = "text", 18, 14
                 colour = BLUE_DARK

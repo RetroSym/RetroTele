@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.31.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.32.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -4494,7 +4494,7 @@ class App:
         items = [tr(u"Connection"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
                  nm, tr(u"Language"), tr(u"Clear cache"), tr(u"Chat background"),
                  tr(u"Auto-answer calls"),
-                 tr(u"Text size") + u": " + tr(tgui.TEXT_SIZES[self.text_size()][0])]
+                 tr(u"Text size") + u": " + self.text_size_name(self.text_size())]
         i = appuifw.popup_menu(items, tr(u"Settings"))
         if i == 0:
             self.connection()
@@ -4597,10 +4597,18 @@ class App:
             return n
         return 0
 
+    def text_size_name(self, i):
+        """"15 (Normal)", or only the number for the smallest sizes."""
+        name, f = tgui.TEXT_SIZES[i][:2]
+        n = u"%d" % tgui.FONTS[f][1]
+        if name:
+            n = n + u" (" + tr(name) + u")"
+        return n
+
     def pick_text_size(self):
         names = []
-        for s in tgui.TEXT_SIZES:
-            names.append(tr(s[0]))
+        for i in range(len(tgui.TEXT_SIZES)):
+            names.append(self.text_size_name(i))
         j = appuifw.popup_menu(names, tr(u"Text size"))
         if j is not None and j >= 0:
             self.cfg.set("text_size", str(j))

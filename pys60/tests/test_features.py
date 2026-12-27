@@ -333,6 +333,9 @@ assert app.text_size() == 2 and app.cfg.get("text_size") == "2"
 popups[:] = [None]
 app.pick_text_size()
 assert app.text_size() == 2                          # cancelled: unchanged
+assert app.text_size_name(0) == u"15 (Normal)" and app.text_size_name(4) == u"8"
+assert tgui.text_line(u"abc", 4) == (10, 8)
+assert tgui.text_line(u"a " + unichr(tgui.SENT), 4) == (16, 13)     # room for the emoji
 for bad in ("9", "-1", "x"):
     app.cfg.set("text_size", bad)
     assert app.text_size() == 0

@@ -6,7 +6,7 @@ REG = "/usr/share/fonts/noto/NotoSans-Regular.ttf"
 BOLD = "/usr/share/fonts/noto/NotoSans-Bold.ttf"
 out = {}
 for bold in (0, 1):
-    for size in range(10, 30):
+    for size in range(8, 30):
         f = ImageFont.truetype((REG, BOLD)[bold], size)
         out["%d-%d" % (bold, size)] = {chr(c): f.getlength(chr(c)) for c in range(32, 0x2030)
                                        if c < 127 or 0xa0 <= c < 0x250 or 0x400 <= c < 0x460

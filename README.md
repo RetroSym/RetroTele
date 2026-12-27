@@ -6,7 +6,7 @@ Modern Symbian Telegram apps such as Symbigram need Qt Quick Components (Symbian
 
 ![RetroTele screens](docs/screenshots.png)
 
-## Status (0.31.0)
+## Status (0.32.0)
 
 Tested on a real Nokia N79 (marked *N79* below; the 0.19.3 reaction, typing, presence and saving
 changes still need a run on the phone, their log lines are in `E:\retrotele_log.txt`):
@@ -68,7 +68,7 @@ If it isn't on, the install fails with **"Update error"** or **"requested applic
 - **Call** a contact's phone number as a normal phone call
 - **Telegram voice calls** with the official Telegram apps: call library 7.0.0 (current apps, for example Telegram Desktop 7.2.9) or 2.7.7 (older apps), with full-duplex audio. Calls are voice only.
 - The chat list is cached, so it appears instantly when the app starts
-- **Text size** (Settings > Text size, new in 0.31.0): Normal, Small or Tiny message text, so more of a chat fits on the screen
+- **Text size** (Settings > Text size, new in 0.32.0): message text at 15 (Normal), 13 (Small), 11 (Tiny), 9 or 8, so more of a chat fits on the screen
 - **Chat background** (Settings > Chat background): Telegram blue, Mint, Sunset, Lavender, Light grey or Night, solid or gradient
 - **Profile** of any chat (Options > View profile): big photo, status, phone, username, bio or description, members, and Mute/Unmute
 - **Fast mode** (on by default): received data is decrypted but its SHA-256 integrity hash isn't checked, which makes loading 2-3x faster on the phone. Switch it off in Settings for the full check. Big packets are decrypted in slices so keys keep working meanwhile.
