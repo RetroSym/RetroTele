@@ -6,7 +6,7 @@ Modern Symbian Telegram apps such as Symbigram need Qt Quick Components (Symbian
 
 ![RetroTele screens](docs/screenshots.png)
 
-## Status (0.32.2)
+## Status (0.33.0)
 
 Tested on a real Nokia N79 (marked *N79* below; the 0.19.3 reaction, typing, presence and saving
 changes still need a run on the phone, their log lines are in `E:\retrotele_log.txt`):
@@ -114,7 +114,7 @@ This is needed only once, at login.
 
 `native/tgnative/tgnative.c` is a small compiled extension (AES-256-IGE, SHA-1, SHA-256, PBKDF2-SHA512) that replaces the pure-Python crypto when it's installed. It's hundreds of times faster: chats, pictures and music download quickly, the integrity check stays on, and two-step login takes seconds. The `.sis` installs it as `C:\sys\bin\tgnative.pyd`. If it's missing or fails its self-test, RetroTele falls back to Python automatically. **About** shows which one is in use.
 
-A prebuilt `pys60/native/tgnative.pyd` is in the repo. To rebuild it, set up a GnuPoc toolchain for S60 3rd Edition FP2 (CodeSourcery GCCE 3.4.3, the S60 3.2 SDK and the PyS60 1.4.5 SDK plugin), then run `SYMBIAN_SDK=/path/to/it sh native/build_native.sh`.
+A prebuilt `pys60/native/tgnative.pyd` is in the repo. To rebuild it, set up a GnuPoc toolchain for S60 3rd Edition FP2 (CodeSourcery GCCE 3.4.3, the S60 3.2 SDK and the PyS60 1.4.5 SDK plugin), then run `SYMBIAN_SDK=/path/to/it sh native/build_native.sh`. With `GCC14` set to the `gcc` folder of [GCC 14.2 for Symbian](https://github.com/klaxons1/gcc-symbian), Opus is built with it and runs about twice as fast.
 
 ## Build and test (Linux)
 
