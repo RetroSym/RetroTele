@@ -47,7 +47,9 @@ def paint_background(g, w, h, preset):
     try:
         name, a, b = CHAT_BACKGROUNDS[preset]
     except:
-        name, a, b = CHAT_BACKGROUNDS[0]
+        preset = 0
+    if preset == 0:
+        a = b = BG_CHAT          # follows the theme
     if a == b:
         g.clear(a)
         return
@@ -74,6 +76,37 @@ try:
 except:
     _AA = 0
     _BOLD = 0
+
+# Settings > Theme. The names above are the light theme; these are the colours by role, and what
+# dark changes. "SHEET" maps the bg letter of txt() to the emoji sheet blended on that colour.
+LIGHT = {"DARK": 0, "PAPER": WHITE, "HEAD": BLUE, "SEL": BLUE, "ON_SEL": WHITE, "SEL_SUB": WHITE,
+         "FIELD": 0xF1F3F5, "CARD": 0xEDF1F5, "CHIP": 0x8FA9BE, "TICK": TIME_OUT,
+         "VBAR_IN": 0xC9DCEB, "VBAR_OUT": 0xBFE3B0, "ON_OUT": WHITE, "SUB_OUT": GREY,
+         "FWD_OUT": BLUE, "AUDIO_OUT": BLUE_DARK, "MEDIA_OUT": 0x3A8E3B, "REACT": 0xE8F1FC,
+         "REACT_ON": 0xCFE3FA, "REACT_ON_T": BLUE_DARK, "PLAY_BG": 0x17212B, "BIG_SHEET": "40_c",
+         "SHEET": {"w": "w", "i": "w", "h": "b", "s": "b", "b": "b", "o": "o", "r": "w", "t": "t"}}
+for _k in ("TEXT", "GREY", "GREY_LIGHT", "LINE", "BLUE_DARK", "BLUE_SOFT", "BG_CHAT", "BUBBLE_IN",
+           "BUBBLE_OUT", "TIME_IN", "TIME_OUT", "MUTED", "HEADER_SUB", "NAME_COLOURS"):
+    LIGHT[_k] = globals()[_k]
+DARK_THEME = {
+    "DARK": 1, "PAPER": 0x101113, "HEAD": 0x101113, "SEL": 0x23272C, "ON_SEL": 0xF2F3F4,
+    "SEL_SUB": 0x9AA1A8, "FIELD": 0x23272C, "CARD": 0x17191C, "CHIP": 0x23272C, "TICK": 0x5DB0FF,
+    "VBAR_IN": 0x444B53, "VBAR_OUT": 0x4581BC, "ON_OUT": 0x1F5F9F, "SUB_OUT": 0xB5D6F5,
+    "FWD_OUT": 0xD5E9FF, "AUDIO_OUT": WHITE, "MEDIA_OUT": 0xD5E9FF, "REACT": 0x101113,
+    "REACT_ON": 0x1F5F9F, "REACT_ON_T": WHITE, "PLAY_BG": 0x101113, "BIG_SHEET": "40_d",
+    "SHEET": {"w": "p", "i": "s", "h": "p", "s": "s", "b": "b", "o": "n", "r": "n", "t": "t"},
+    "TEXT": 0xF2F3F4, "GREY": 0x9AA1A8, "GREY_LIGHT": 0x7B828A, "LINE": 0x24282D,
+    "BLUE_DARK": 0x64B5FF, "BLUE_SOFT": 0x1E2E3F, "BG_CHAT": 0x0B0C0D, "BUBBLE_IN": 0x23272C,
+    "BUBBLE_OUT": 0x1F5F9F, "TIME_IN": 0x9AA1A8, "TIME_OUT": 0xB5D6F5, "MUTED": 0x3A4047,
+    "HEADER_SUB": 0x9AA1A8,
+    "NAME_COLOURS": [0xFF7B80, 0xF0A94A, 0xB99AF2, 0x6CCB6E, 0x45C4CE, 0x64B5FF, 0xE57CAB]}
+
+
+def set_theme(dark):
+    globals().update((dark and DARK_THEME) or LIGHT)
+
+
+set_theme(0)
 
 FONTS = {
     "title": (None, 18, _BOLD | _AA),
@@ -319,7 +352,7 @@ def txt(g, x, y, t, fill, f, bg="w"):
     if not has_emoji(t):
         g.text((x, y), t, fill=fill, font=font(f))
         return
-    sheet = emoji_sheet("16_" + bg)
+    sheet = emoji_sheet("16_" + SHEET[bg])
     for is_e, v in _split(t):
         if is_e:
             if sheet is not None:
@@ -336,7 +369,7 @@ def txt(g, x, y, t, fill, f, bg="w"):
 
 
 def big_emoji(g, x, y, k):
-    sheet = emoji_sheet("40_c")
+    sheet = emoji_sheet(BIG_SHEET)
     if sheet is None:
         return 0
     sx = (k % 20) * 40
@@ -756,23 +789,23 @@ class CanvasView:
 
     def header(self, g, w, title, sub, key=None, special=None, online=0):
         H = self.HEADER_H
-        g.rectangle((0, 0, w, H), fill=BLUE)
+        g.rectangle((0, 0, w, H), fill=HEAD)
         x = 10
         if key is not None:
             self.app.avatars.draw(g, key, title, self.app.client.peer(key).get("photo"),
                                   8, 7, 32, special)
             if online:
-                g.ellipse((31, 30, 41, 40), fill=BLUE)
+                g.ellipse((31, 30, 41, 40), fill=HEAD)
                 g.ellipse((33, 32, 39, 38), fill=GREEN)
             x = 48
         busy = self.app.busy
         if busy:
             sub = busy
         if sub:
-            txt(g, x, 21, fit(g, title, "name", w - x - 8), WHITE, "name", "b")
-            txt(g, x, 38, fit(g, sub, "small", w - x - 8), HEADER_SUB, "small", "b")
+            txt(g, x, 21, fit(g, title, "name", w - x - 8), WHITE, "name", "h")
+            txt(g, x, 38, fit(g, sub, "small", w - x - 8), HEADER_SUB, "small", "h")
         else:
-            txt(g, x, 30, fit(g, title, "title", w - x - 8), WHITE, "title", "b")
+            txt(g, x, 30, fit(g, title, "title", w - x - 8), WHITE, "title", "h")
 
     def toast(self, g, w, h):
         t = self.app.toast_text
@@ -881,7 +914,10 @@ class ChatListView(CanvasView):
 
     def paint(self, g, w, h):
         app = self.app
-        g.clear(WHITE)
+        g.clear(PAPER)
+        if DARK:
+            self.paint_dark(g, w, h)
+            return
         sub = None
         if not app.is_online:
             sub = tr(u"Waiting for network...")
@@ -958,6 +994,165 @@ class ChatListView(CanvasView):
             i = i + 1
         self.scrollbar(g, w, y0, h, self.top, visible, len(rows))
         self.toast(g, w, h)
+
+    DARK_HEAD = 34
+    DARK_TABS = 28
+    DARK_ROW = 45
+
+    def paint_dark(self, g, w, h):
+        """The dark look: pill tabs, a rounded card on the selected row, no divider lines."""
+        app = self.app
+        rows = self.rows()
+        if self.archived:
+            title = tr(u"Archived")
+            sub = u"%d chats" % len(rows)
+        else:
+            title = u"RetroTele"
+            sub = u""
+            if not app.is_online:
+                sub = tr(u"Waiting for network...")
+        sub = app.busy or sub
+        g.text((12, 24), title, fill=TEXT, font=font("title"))
+        if sub:
+            tw = width(g, title, "title")
+            sub = fit(g, sub, "small", w - tw - 32)
+            g.text((w - 10 - width(g, sub, "small"), 23), sub, fill=GREY, font=font("small"))
+        y0 = self.DARK_HEAD
+        if not self.archived:
+            self.paint_pills(g, w, y0)
+            y0 = y0 + self.DARK_TABS
+        visible = max((h - y0) / self.DARK_ROW, 1)
+        if self.cur >= len(rows):
+            self.cur = max(len(rows) - 1, 0)
+        if self.cur < self.top:
+            self.top = self.cur
+        if self.cur >= self.top + visible:
+            self.top = self.cur - visible + 1
+        if not rows:
+            msg = tr(u"No archived chats")
+            if not self.archived:
+                msg = app.empty_text(self.tab)
+            g.text(((w - width(g, msg, "text")) / 2, y0 + 60), msg, fill=GREY, font=font("text"))
+        y = y0
+        i = self.top
+        while i < len(rows) and y < h:
+            self.paint_dark_row(g, w, y, rows[i], i == self.cur)
+            y = y + self.DARK_ROW
+            i = i + 1
+        self.scrollbar(g, w, y0, h, self.top, visible, len(rows), MUTED)
+        self.toast(g, w, h)
+
+    def paint_pills(self, g, w, y):
+        tabs = self.app.tabs()
+        try:
+            badges = self.app.tab_badges()
+        except:
+            badges = []
+        if self.tab >= len(tabs):
+            self.tab = 0
+        pills = []
+        x = 8
+        for i in range(len(tabs)):
+            label = prep(to_u(tabs[i][0]))
+            if i < len(badges) and badges[i]:
+                label = label + u" %d" % badges[i]
+            label = fit(g, label, "smallb", w - 40)
+            pw = width(g, label, "smallb") + 20
+            pills.append((x, pw, label))
+            x = x + pw + 5
+        sx, sw = pills[self.tab][:2]
+        if sx - 8 < self.tab_scroll:
+            self.tab_scroll = sx - 8
+        if sx + sw + 8 - self.tab_scroll > w:
+            self.tab_scroll = sx + sw + 8 - w
+        for i in range(len(pills)):
+            x, pw, label = pills[i]
+            x = x - self.tab_scroll
+            if x + pw < 0 or x > w:
+                continue
+            if i == self.tab:
+                rrect(g, x, y, x + pw, y + 22, 11, BLUE)
+                txt(g, x + 10, y + 15, label, WHITE, "smallb", "b")
+            else:
+                rrect(g, x, y, x + pw, y + 22, 11, FIELD)
+                txt(g, x + 10, y + 15, label, GREY, "smallb", "s")
+
+    def paint_dark_row(self, g, w, y, r, sel):
+        app = self.app
+        cl = app.client
+        bg = "w"
+        paper = PAPER
+        if sel:
+            bg = "s"
+            paper = SEL
+            rrect(g, 5, y, w - 6, y + self.DARK_ROW - 1, 9, SEL)
+        right = w - 13
+        x = 56
+        if r.get("archived_row"):
+            rrect(g, 11, y + 4, 47, y + 40, 18, MUTED)
+            g.rectangle((22, y + 18, 36, y + 29), outline=WHITE)
+            g.line((20, y + 15, 38, y + 15), outline=WHITE)
+            g.line((27, y + 22, 31, y + 22), outline=WHITE)
+            name = tr(u"Archived")
+            nr = right
+            nx = x
+        else:
+            key = r["key"]
+            p = cl.peer(key)
+            name = cl.peer_name(key)
+            special = None
+            if p["kind"] == "self":
+                special = "saved"
+            app.avatars.draw(g, key, name, p.get("photo"), 11, y + 4, 36, special)
+            if r.get("online"):
+                g.ellipse((37, y + 30, 49, y + 42), fill=paper)
+                g.ellipse((39, y + 32, 47, y + 40), fill=GREEN)
+            rt = r.get("time", u"")
+            tw = width(g, rt, "small")
+            g.text((right - tw, y + 17), rt, fill=GREY, font=font("small"))
+            nr = right - tw - 6
+            if r.get("out") and r.get("read_out") is not None and not r.get("contact_row"):
+                tick(g, nr - 12, y + 8, TICK, r["top"] <= r.get("read_out", 0))
+                nr = nr - 18
+            nx = x
+            if p["kind"] in ("group", "supergroup", "channel") and not r.get("contact_row"):
+                self.kind_mark(g, nx, y - 4, p["kind"], GREY)
+                nx = nx + 13
+        txt(g, nx, y + 18, fit(g, name, "name", nr - nx), TEXT, "name", bg)
+        badge = u""
+        if r.get("unread"):
+            badge = unicode(str(r["unread"]))
+        elif r.get("mark"):
+            badge = u" "
+        maxw = right - x
+        if badge:
+            bw = max(width(g, badge, "smallb") + 12, 20)
+            bc = BLUE
+            if r.get("muted"):
+                bc = MUTED
+            rrect(g, right - bw, y + 23, right, y + 40, 8, bc)
+            g.text((right - bw + (bw - width(g, badge, "smallb")) / 2, y + 36), badge, fill=WHITE,
+                   font=font("smallb"))
+            maxw = maxw - bw - 6
+        s = prep(r.get("sender", u""))
+        if s:
+            s = s + u": "
+            sw = width(g, s, "text_s")
+            if sw < maxw / 2:
+                txt(g, x, y + 36, s, BLUE_DARK, "text_s", bg)
+                x = x + sw
+                maxw = maxw - sw
+        txt(g, x, y + 36, fit(g, r.get("preview", u""), "text_s", maxw), GREY, "text_s", bg)
+
+    def kind_mark(self, g, nx, y, kind, ic):
+        """A small group / channel marker before the name."""
+        if kind == "channel":
+            g.polygon([(nx, y + 13), (nx + 4, y + 13), (nx + 9, y + 9), (nx + 9, y + 21),
+                       (nx + 4, y + 17), (nx, y + 17)], fill=ic)
+        else:
+            g.ellipse((nx + 1, y + 9, nx + 6, y + 14), fill=ic)
+            g.ellipse((nx, y + 15, nx + 7, y + 22), fill=ic)
+            g.ellipse((nx + 6, y + 10, nx + 10, y + 14), fill=ic)
 
     def paint_row(self, g, w, y, r, sel):
         app = self.app
@@ -1040,13 +1235,7 @@ class ChatListView(CanvasView):
             ic = GREY
             if sel:
                 ic = WHITE
-            if kind == "channel":
-                g.polygon([(nx, y + 13), (nx + 4, y + 13), (nx + 9, y + 9), (nx + 9, y + 21),
-                           (nx + 4, y + 17), (nx, y + 17)], fill=ic)
-            else:
-                g.ellipse((nx + 1, y + 9, nx + 6, y + 14), fill=ic)
-                g.ellipse((nx, y + 15, nx + 7, y + 22), fill=ic)
-                g.ellipse((nx + 6, y + 10, nx + 10, y + 14), fill=ic)
+            self.kind_mark(g, nx, y, kind, ic)
             nx = nx + 13
         bg = "w"
         if sel:
@@ -1096,6 +1285,7 @@ class ChatView(CanvasView):
 
     def __init__(self, app, key):
         CanvasView.__init__(self, app)
+        self.sheet = None         # (labels, actions) while the message menu is open
         self.key_ = key
         self.sel = -1          # index into messages; len(messages) = input bar
         self.layout_cache = {}  # (id, text, width) -> layout
@@ -1130,7 +1320,65 @@ class ChatView(CanvasView):
             self.scroll = 1000000       # paint cuts it to the message's end
             self.scroll_id = msgs[self.sel]["id"]
 
+    SHEET_ROW = 26
+
+    def open_sheet(self, items, acts):
+        """A menu drawn over the chat: up/down and centre, or the number beside a row."""
+        self.sheet = (items, acts)
+        self.sheet_cur = 0
+        self.sheet_top = 0
+        self.draw()
+
+    def close_sheet(self):
+        self.sheet = None
+        self.draw()
+
+    def sheet_key(self, k):
+        items, acts = self.sheet
+        n = len(items)
+        if k == "up":
+            self.sheet_cur = (self.sheet_cur - 1) % n
+        elif k == "down":
+            self.sheet_cur = (self.sheet_cur + 1) % n
+        elif k == "select" or (len(k) == 1 and k in "123456789" and int(k) <= n):
+            i = self.sheet_cur
+            if k != "select":
+                i = int(k) - 1
+            self.close_sheet()
+            acts[i]()
+            return
+        else:
+            return
+        self.draw()
+
+    def paint_sheet(self, g, w, h):
+        items = self.sheet[0]
+        n = len(items)
+        rh = self.SHEET_ROW
+        shown = min(n, (h - 24) / rh)
+        if self.sheet_cur < self.sheet_top:
+            self.sheet_top = self.sheet_cur
+        if self.sheet_cur >= self.sheet_top + shown:
+            self.sheet_top = self.sheet_cur - shown + 1
+        y0 = h - 6 - shown * rh - 10
+        rrect(g, 5, y0 - 1, w - 5, h - 5, 13, MUTED)
+        rrect(g, 6, y0, w - 6, h - 6, 12, SEL)
+        for i in range(shown):
+            j = self.sheet_top + i
+            y = y0 + 5 + i * rh
+            c, bg, nc = TEXT, "s", GREY
+            if j == self.sheet_cur:
+                rrect(g, 11, y, w - 11, y + rh, 8, BLUE)
+                c, bg, nc = WHITE, "b", WHITE
+            txt(g, 20, y + 18, fit(g, items[j], "text", w - 60), c, "text", bg)
+            if j < 9:
+                g.text((w - 26, y + 18), unicode(str(j + 1)), fill=nc, font=font("small"))
+        self.scrollbar(g, w - 6, y0 + 8, h - 14, self.sheet_top, shown, n, GREY)
+
     def key(self, k):
+        if self.sheet is not None:
+            self.sheet_key(k)
+            return
         msgs = self.messages()
         n = len(msgs)
         if self.sel < 0 or self.sel > n:
@@ -1416,7 +1664,7 @@ class ChatView(CanvasView):
             if y + ih >= top and y <= bottom:
                 if kind == "day":
                     tw = width(g, data, "smallb") + 20
-                    rrect(g, (w - tw) / 2, y + 6, (w + tw) / 2, y + 24, 9, 0x8FA9BE)
+                    rrect(g, (w - tw) / 2, y + 6, (w + tw) / 2, y + 24, 9, CHIP)
                     g.text(((w - tw) / 2 + 10, y + 20), data, fill=WHITE, font=font("smallb"))
                 else:
                     self.paint_msg(g, w, y, data[0], data[1], idx == self.sel)
@@ -1426,17 +1674,17 @@ class ChatView(CanvasView):
         if not msgs:
             t = app.chat_empty_text()
             tw = width(g, t, "small") + 24
-            rrect(g, (w - tw) / 2, top + 60, (w + tw) / 2, top + 84, 12, 0x8FA9BE)
+            rrect(g, (w - tw) / 2, top + 60, (w + tw) / 2, top + 84, 12, CHIP)
             g.text(((w - tw) / 2 + 12, top + 77), t, fill=WHITE, font=font("small"))
         # input bar
-        g.rectangle((0, bottom, w, h), fill=WHITE)
+        g.rectangle((0, bottom, w, h), fill=PAPER)
         g.line((0, bottom, w, bottom), outline=LINE)
         focus = self.sel >= n or self.edit_lines
         if cl.can_write(key):
-            fc = 0xF1F3F5
+            fc = FIELD
             if focus:
                 rrect(g, 5, bottom + 4, w - 5, h - 4, 15, BLUE)
-                rrect(g, 7, bottom + 6, w - 7, h - 6, 13, WHITE)
+                rrect(g, 7, bottom + 6, w - 7, h - 6, 13, PAPER)
             else:
                 rrect(g, 6, bottom + 5, w - 6, h - 5, 14, fc)
             hint = app.draft_preview(key)
@@ -1445,7 +1693,8 @@ class ChatView(CanvasView):
                 hint = tr(u"Message")
                 colour = GREY_LIGHT
             if not self.edit_lines:
-                txt(g, 18, bottom + 25, fit(g, hint, "text", w - 64), colour, "text", "w")
+                txt(g, 18, bottom + 25, fit(g, hint, "text", w - 64), colour, "text",
+                    (focus and "w") or "s")
             plane(g, w - 24, h - self.INPUT_H / 2, 16, (focus and BLUE) or GREY_LIGHT)
         else:
             t = tr(u"Only admins can post here")
@@ -1467,6 +1716,8 @@ class ChatView(CanvasView):
         if pin is not None:
             self.pin_banner(g, w, pin)
         self.header(g, w, title, sub, key, special, cl.is_online(key))
+        if self.sheet is not None:
+            self.paint_sheet(g, w, h)
         self.toast(g, w, h)
 
     PIN_H = 22
@@ -1474,7 +1725,7 @@ class ChatView(CanvasView):
     def pin_banner(self, g, w, m):
         """One line under the header: the pinned message (Options > Pinned message jumps)."""
         y = self.HEADER_H
-        g.rectangle((0, y, w, y + self.PIN_H), fill=WHITE)
+        g.rectangle((0, y, w, y + self.PIN_H), fill=PAPER)
         g.line((0, y + self.PIN_H - 1, w, y + self.PIN_H - 1), outline=LINE)
         g.rectangle((6, y + 4, 8, y + self.PIN_H - 5), fill=BLUE)
         lab = tr(u"Pinned") + u" "
@@ -1492,7 +1743,7 @@ class ChatView(CanvasView):
         label = badge[0]
         col = badge[1]
         cw = card[3]
-        rrect(g, x, y + 2, x + cw, y + 44, 8, 0xEDF1F5)
+        rrect(g, x, y + 2, x + cw, y + 44, 8, CARD)
         g.line((x + 1, y + 2, x + cw - 1, y + 2), outline=LINE)
         rrect(g, x + 6, y + 8, x + 36, y + 38, 5, col)
         lab = fit(g, label, "smallb", 26)
@@ -1505,7 +1756,7 @@ class ChatView(CanvasView):
         if lay["service"]:
             bw = lay["w"]
             x1 = (w - bw) / 2
-            bg = 0x8FA9BE
+            bg = CHIP
             if sel:
                 bg = BLUE
             rrect(g, x1, y + 2, x1 + bw, y + 2 + lay["h"], 9, bg)
@@ -1519,8 +1770,10 @@ class ChatView(CanvasView):
         if lay.get("sticker") is not None:
             self.paint_sticker(g, w, y, m, lay, sel)
             return
-        bg = "w"
+        bg = "i"
+        grey = GREY
         if m["out"]:
+            grey = SUB_OUT
             x1 = w - 8 - bw
             fill = BUBBLE_OUT
             bg = "o"
@@ -1546,7 +1799,7 @@ class ChatView(CanvasView):
                     "smallb", bg)
                 ty = ty + 15
             elif kind == "fwd":
-                txt(g, x1 + P, ty + 11, l, BLUE, "small", bg)
+                txt(g, x1 + P, ty + 11, l, (m["out"] and FWD_OUT) or BLUE, "small", bg)
                 ty = ty + 15
             else:
                 qc = BLUE
@@ -1554,7 +1807,7 @@ class ChatView(CanvasView):
                     qc = TIME_OUT
                 g.rectangle((x1 + P, ty + 2, x1 + P + 2, ty + 31), fill=qc)
                 txt(g, x1 + P + 7, ty + 13, l[0], qc, "smallb", bg)
-                txt(g, x1 + P + 7, ty + 28, l[1], GREY, "small", bg)
+                txt(g, x1 + P + 7, ty + 28, l[1], grey, "small", bg)
                 ty = ty + 34
         if lay.get("photo"):
             pw, ph = lay["photo"]
@@ -1576,21 +1829,23 @@ class ChatView(CanvasView):
             if kind == "voice":
                 voice = self.app.voice_look(m["audio"]["id"]) or ("", 0, 0)
                 ac = BLUE
-                back = 0xC9DCEB
+                back = VBAR_IN
+                ink = WHITE
                 if m["out"]:
                     ac = TIME_OUT
-                    back = 0xBFE3B0
+                    back = VBAR_OUT
+                    ink = ON_OUT
                 cx = x1 + P + 15
                 cy = ty + 17
                 g.ellipse((cx - 15, cy - 15, cx + 15, cy + 15), fill=ac)
                 if voice[0] == "play":
-                    g.rectangle((cx - 6, cy - 7, cx - 2, cy + 7), fill=WHITE)
-                    g.rectangle((cx + 2, cy - 7, cx + 6, cy + 7), fill=WHITE)
+                    g.rectangle((cx - 6, cy - 7, cx - 2, cy + 7), fill=ink)
+                    g.rectangle((cx + 2, cy - 7, cx + 6, cy + 7), fill=ink)
                 elif voice[0] == "load":
                     for d in (-7, 0, 7):
-                        g.ellipse((cx + d - 2, cy - 2, cx + d + 2, cy + 2), fill=WHITE)
+                        g.ellipse((cx + d - 2, cy - 2, cx + d + 2, cy + 2), fill=ink)
                 else:
-                    g.polygon([(cx - 4, cy - 8), (cx + 7, cy), (cx - 4, cy + 8)], fill=WHITE)
+                    g.polygon([(cx - 4, cy - 8), (cx + 7, cy), (cx - 4, cy + 8)], fill=ink)
                 bx = x1 + P + 36
                 g.rectangle((bx, ty + 9, bx + self.VOICE_W, ty + 13), fill=back)
                 total = voice[2] or m["audio"].get("duration", 0)
@@ -1602,19 +1857,21 @@ class ChatView(CanvasView):
             if kind == "audio":
                 if first_audio:
                     ac = BLUE
+                    ink = WHITE
                     if m["out"]:
                         ac = TIME_OUT
+                        ink = ON_OUT
                     g.ellipse((x1 + P, ty + 2, x1 + P + 30, ty + 32), fill=ac)
                     g.polygon([(x1 + P + 11, ty + 9), (x1 + P + 22, ty + 17),
-                               (x1 + P + 11, ty + 25)], fill=WHITE)
+                               (x1 + P + 11, ty + 25)], fill=ink)
                     first_audio = 0
-                txt(g, x1 + P + 36, ty + 14, l, BLUE_DARK, "text", bg)
+                txt(g, x1 + P + 36, ty + 14, l, (m["out"] and AUDIO_OUT) or BLUE_DARK, "text", bg)
                 ty = ty + 18
                 continue
             if kind == "audio2":
                 if voice is not None and voice[0] in ("play", "pause"):
                     l = u"%d:%02d" % (voice[1] / 60, voice[1] % 60)
-                txt(g, x1 + P + 36, ty + 12, l, GREY, "small", bg)
+                txt(g, x1 + P + 36, ty + 12, l, grey, "small", bg)
                 ty = ty + 18
                 continue
             colour = TEXT
@@ -1624,7 +1881,7 @@ class ChatView(CanvasView):
                 bf, lh, base = "text", 18, 14
                 colour = BLUE_DARK
                 if m["out"]:
-                    colour = 0x3A8E3B
+                    colour = MEDIA_OUT
             if ty > -18 and ty < vh:       # a long message is mostly off the screen
                 txt(g, x1 + P, ty + base, l, colour, bf, bg)
             ty = ty + lh
@@ -1650,11 +1907,15 @@ class ChatView(CanvasView):
                 wd = width(g, lab, "small") + 10
                 if rx + wd > x2 - 5:
                     break
-                bg = 0xE8F1FC
+                bg = REACT
+                rc = BLUE_DARK
+                sheet = "w"
                 if r.get("chosen"):
-                    bg = 0xCFE3FA
+                    bg = REACT_ON
+                    rc = REACT_ON_T
+                    sheet = "r"
                 rrect(g, rx, ry, rx + wd, ry + 15, 7, bg)
-                txt(g, rx + 5, ry + 11, lab, BLUE_DARK, "small", "w")
+                txt(g, rx + 5, ry + 11, lab, rc, "small", sheet)
                 rx = rx + wd + 4
                 k = k + 1
 
@@ -1725,13 +1986,13 @@ class ReactView(CanvasView):
             self.app.send_reaction(self.msg, self.emojis[self.i])
 
     def paint(self, g, w, h):
-        g.clear(WHITE)
+        g.clear(PAPER)
         self.header(g, w, self.title(), self.app.client.peer_name(self.key_))
         y = self.HEADER_H + 20
         g.text((12, y), fit(g, tr(u"Left / right to scroll, Select to send"), "small", w - 24),
                fill=GREY, font=font("small"))
         top = y + 12
-        g.rectangle((0, top, w, top + 72), fill=0xF1F3F5)
+        g.rectangle((0, top, w, top + 72), fill=((DARK and BG_CHAT) or FIELD))
         want = self.i * self.STEP + self.STEP / 2 - w / 2
         self.scroll = max(0, min(want, max(self.slots * self.STEP - w, 0)))
         i = 0
@@ -1739,7 +2000,7 @@ class ReactView(CanvasView):
             x = i * self.STEP - self.scroll + 5
             if x > -self.STEP and x < w:
                 if i == self.i:
-                    rrect(g, x - 4, top + 8, x + self.BOX + 4, top + 64, 9, 0xCFE3FA)
+                    rrect(g, x - 4, top + 8, x + self.BOX + 4, top + 64, 9, REACT_ON)
                 if i < len(self.emojis):
                     k = emoji_k(self.emojis[i])
                     if k >= 0:
@@ -1752,9 +2013,9 @@ class ReactView(CanvasView):
                         g.text((x + self.BOX - width(g, t, "small"), top + 62), t,
                                fill=GREY, font=font("small"))
                 else:
-                    g.ellipse((x + 5, top + 17, x + 35, top + 47), fill=0xDDE3E8)
-                    g.line((x + 14, top + 26, x + 26, top + 38), outline=0x6B7680)
-                    g.line((x + 26, top + 26, x + 14, top + 38), outline=0x6B7680)
+                    g.ellipse((x + 5, top + 17, x + 35, top + 47), fill=((DARK and MUTED) or 0xDDE3E8))
+                    g.line((x + 14, top + 26, x + 26, top + 38), outline=((DARK and WHITE) or 0x6B7680))
+                    g.line((x + 26, top + 26, x + 14, top + 38), outline=((DARK and WHITE) or 0x6B7680))
             i = i + 1
         ly = top + 98
         g.text((12, ly), fit(g, self.label(), "text", w - 24), fill=TEXT, font=font("text"))
@@ -1833,7 +2094,7 @@ def _photo_methods():
             g.text((x, y + 30), tr(u"Sticker"), fill=GREY, font=font("small"))
         meta = lay["meta"]
         mw = lay["mw"]
-        rrect(g, x + 46 - mw, y + 48, x + 46, y + 63, 7, 0x8FA9BE)
+        rrect(g, x + 46 - mw, y + 48, x + 46, y + 63, 7, CHIP)
         g.text((x + 52 - mw, y + 60), meta, fill=WHITE, font=font("small"))
 
     ChatView.paint_photo = paint_photo
@@ -2098,10 +2359,10 @@ class PlayerView(CanvasView):
             self.app.play_step(1)
 
     def paint(self, g, w, h):
-        g.clear(0x17212B)
+        g.clear(PLAY_BG)
         info = self.info
         H = self.HEADER_H
-        g.rectangle((0, 0, w, H), fill=BLUE)
+        g.rectangle((0, 0, w, H), fill=HEAD)
         head = tr(u"Now playing")
         if self.track[1] > 1:
             head = head + u"  %d/%d" % (self.track[0] + 1, self.track[1])
@@ -2278,8 +2539,8 @@ class RecordView(CanvasView):
             self.listen()
 
     def paint(self, g, w, h):
-        g.clear(0x17212B)
-        g.rectangle((0, 0, w, self.HEADER_H), fill=BLUE)
+        g.clear(PLAY_BG)
+        g.rectangle((0, 0, w, self.HEADER_H), fill=HEAD)
         cx = w / 2
         cy = self.HEADER_H + 70
         now = self.app.voice.look("rec")
@@ -2604,9 +2865,9 @@ class CallTestView(CanvasView):
         self.app.net.later(1, self.tick)
 
     def paint(self, g, w, h):
-        g.clear(WHITE)
+        g.clear(PAPER)
         H = self.HEADER_H
-        g.rectangle((0, 0, w, H), fill=BLUE)
+        g.rectangle((0, 0, w, H), fill=HEAD)
         g.text((12, 30), u"Call test", fill=WHITE, font=font("title"))
         y = H + 22
         if not self.running and self.stats is None and not self.lines:
@@ -2716,12 +2977,12 @@ class ProfileView(CanvasView):
         app = self.app
         cl = app.client
         key = self.key_
-        g.clear(WHITE)
+        g.clear(PAPER)
         H = self.HEADER_H
         # blue top area with the photo and name
         top = H + 8 - self.scroll
         PH = self.PHOTO
-        g.rectangle((0, 0, w, top + PH + 58), fill=BLUE)
+        g.rectangle((0, 0, w, top + PH + 58), fill=HEAD)
         info = cl.profile_photo(key)
         img = None
         if info is not None:
@@ -2739,9 +3000,9 @@ class ProfileView(CanvasView):
             app.avatars.draw(g, key, cl.peer_name(key), cl.peer(key).get("photo"),
                              x, top, PH, special)
         name = fit(g, cl.peer_name(key), "title", w - 20)
-        txt(g, (w - width(g, name, "title")) / 2, top + PH + 26, name, WHITE, "title", "b")
+        txt(g, (w - width(g, name, "title")) / 2, top + PH + 26, name, WHITE, "title", "h")
         sub = fit(g, cl.status_text(key), "small", w - 20)
-        txt(g, (w - width(g, sub, "small")) / 2, top + PH + 46, sub, HEADER_SUB, "small", "b")
+        txt(g, (w - width(g, sub, "small")) / 2, top + PH + 46, sub, HEADER_SUB, "small", "h")
         y = top + PH + 66
         for label, value in self.rows():
             lines = wrap(g, value, "text", w - 28, 12)
@@ -2758,7 +3019,7 @@ class ProfileView(CanvasView):
         if self.scroll > 0 and y < h - 20:
             self.scroll = max(self.total - h + 20, 0)
         # fixed header bar
-        g.rectangle((0, 0, w, H), fill=BLUE)
+        g.rectangle((0, 0, w, H), fill=HEAD)
         g.text((12, 30), tr(u"Info"), fill=WHITE, font=font("title"))
 
 
@@ -2790,17 +3051,21 @@ class ConnectionView(CanvasView):
         self.draw()
 
     def paint(self, g, w, h):
-        g.clear(WHITE)
+        g.clear(PAPER)
         y = self.HEADER_H + 3
         for i in range(len(self.rows)):
             c1, c2 = TEXT, GREY
             if i == self.sel:
-                g.rectangle((0, y, w, y + self.ROW_H), fill=BLUE)
-                c1, c2 = WHITE, WHITE
+                if DARK:
+                    rrect(g, 5, y + 1, w - 5, y + self.ROW_H - 1, 9, SEL)
+                else:
+                    g.rectangle((0, y, w, y + self.ROW_H), fill=SEL)
+                c1, c2 = ON_SEL, SEL_SUB
             txt(g, 12, y + 17, fit(g, self.rows[i][0], "text", w - 24), c1, "text", "w")
             txt(g, 12, y + 33, fit(g, self.rows[i][1], "small", w - 24), c2, "small", "w")
             y = y + self.ROW_H
-            g.line((0, y, w, y), outline=LINE)
+            if not DARK:
+                g.line((0, y, w, y), outline=LINE)
         self.header(g, w, tr(u"Connection"), u"")
         self.toast(g, w, h)
 
@@ -3193,7 +3458,7 @@ class QrView(CanvasView):
         g.clear(WHITE)
         cx = w / 2
         t = tr(u"Scan to log in")
-        g.text((cx - width(g, t, "big") / 2, 28), t, fill=TEXT, font=font("big"))
+        g.text((cx - width(g, t, "big") / 2, 28), t, fill=0x101418, font=font("big"))
         y = 40
         if self.rows is not None:
             n = len(self.rows)
@@ -3225,7 +3490,7 @@ class QrView(CanvasView):
                           u"Link Desktop Device, then scan this code."), "small", w - 20, 4):
             if y > h - 8:
                 break
-            g.text((10, y + 12), ll, fill=GREY, font=font("small"))
+            g.text((10, y + 12), ll, fill=0x707579, font=font("small"))
             y = y + 16
 
 
@@ -3239,7 +3504,7 @@ class WelcomeView(CanvasView):
             self.app.login_qr()
 
     def paint(self, g, w, h):
-        g.clear(WHITE)
+        g.clear(PAPER)
         cx = w / 2
         r = 36
         top = max((h - 250) / 2, 8)

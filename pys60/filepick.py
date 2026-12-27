@@ -456,10 +456,10 @@ def make_view(*a):
 
         def paint(self, g, w, h):
             T = tgui
-            g.clear(T.WHITE)
+            g.clear(T.PAPER)
             H = self.HEADER_H
-            g.rectangle((0, 0, w, H), fill=T.BLUE)
-            T.txt(g, 10, 22, T.fit(g, self.title(), "name", w - 20), T.WHITE, "name", "b")
+            g.rectangle((0, 0, w, H), fill=T.HEAD)
+            T.txt(g, 10, 22, T.fit(g, self.title(), "name", w - 20), T.WHITE, "name", "h")
             path = T.to_u(self.path)
             if self.marks:
                 path = tr(u"%d selected") % len(self.marks)
@@ -519,9 +519,9 @@ def make_view(*a):
             kind, name, full = ent
             RH = self.ROW_H
             if sel:
-                g.rectangle((0, y, w, y + RH), fill=T.BLUE)
-                c1 = T.WHITE
-                c2 = T.WHITE
+                g.rectangle((0, y, w, y + RH), fill=T.SEL)
+                c1 = T.ON_SEL
+                c2 = T.SEL_SUB
                 bg = "b"
             else:
                 c1 = T.TEXT

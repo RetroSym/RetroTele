@@ -2,7 +2,7 @@
 state = {"open": 0, "send": 0, "fail": 0, "place": None}
 
 
-def open(text):
+def open(text, paper=0xFFFFFF, ink=0x101418):
     if state["fail"]:
         raise RuntimeError(-5)
     state["open"] = state["open"] + 1

@@ -6,7 +6,7 @@ Modern Symbian Telegram apps such as Symbigram need Qt Quick Components (Symbian
 
 ![RetroTele screens](docs/screenshots.png)
 
-## Status (0.33.0)
+## Status (0.34.0)
 
 Tested on a real Nokia N79 (marked *N79* below; the 0.19.3 reaction, typing, presence and saving
 changes still need a run on the phone, their log lines are in `E:\retrotele_log.txt`):
@@ -17,6 +17,7 @@ changes still need a run on the phone, their log lines are in `E:\retrotele_log.
 - voice messages: playing inside the chat, recording and sending (N79, 0.29.0). Not tested on S60 3rd FP1 phones (N82, N95) yet
 - Telegram voice calls with current official apps: Telegram Desktop 7.2.9 over call library 7.0.0, both directions, clear audio, handshake about 0.45 s (N79, 0.22.0). Older apps still use 2.7.7 (N79). Not tested on the N82 yet
 - sound through the **phone speaker** or the **phone earpiece**, with the **phone's own microphone**; mic boost in calls (Settings), mute, call options (N79)
+- the dark theme and its message menu: new in 0.34.0, checked in the PC preview, not yet on a phone
 
 Not supported yet / known issues:
 
@@ -38,7 +39,7 @@ If it isn't on, the install fails with **"Update error"** or **"requested applic
 
 ## Features
 
-- Telegram-style look: blue header, round avatars (initials or the chat's photo thumbnail), unread badges, online dots, chat bubbles, read ticks
+- Telegram-style look, dark by default (Settings > *Theme* switches to the light one with the blue header): round avatars (initials or the chat's photo thumbnail), unread badges, online dots, chat bubbles, read ticks
 - Tabs in the same order as Telegram for Android: **All**, then your own folders, then **Unread, Personal, Groups, Channels, Archived** and **Contacts**. Switch with left/right.
 - Log in with your phone number and the code Telegram sends you, including the two-step verification password
 - Read chats and load older messages automatically by scrolling up. Replies, forwards and media show as labels such as `Photo`, `Voice message 0:04` and `Sticker`.

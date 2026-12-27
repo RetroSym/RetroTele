@@ -415,4 +415,7 @@ T = {
     u"Normal": u"Normale",
     u"Small": u"Petite",
     u"Tiny": u"Tr\u00e8s petite",
+    u"Theme": u"Th\u00e8me",
+    u"Dark": u"Sombre",
+    u"Light": u"Clair",
 }

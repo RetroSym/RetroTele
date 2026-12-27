@@ -230,6 +230,7 @@ app.cfg.set("api_id", 1); app.cfg.set("api_hash", "a" * 32); app.cfg.set("apid",
 app.setup_ap = lambda: 1
 app.media = tgui.Media(app, TMP + os.sep)
 tgui.set_asset_dir(os.path.join(HERE, "..", "..", "assets") + os.sep)
+tgui.set_theme(os.environ.get("RT_THEME", "dark") != "light")     # RT_THEME=light: the other look
 
 
 def snap(name):
@@ -317,6 +318,12 @@ app.read_outs["u11"] = 71
 app.show_toast(u"Retro Phone Club", u"Jakob: anyone tried RetroTele yet?")
 app.net.q = []
 snap("8-private")
+if tgui.DARK:
+    app.toast_text = None
+    app.view.go_to(len(app.msgs["u11"]) - 1)
+    app.view.key("select")
+    snap("8a-message-menu")
+    app.view.close_sheet()
 app.toast_text = None
 app.compose(); app.view.edit_lines = 2    # the text itself is drawn by tgbox.pyd
 snap("8b-typing-in-chat")

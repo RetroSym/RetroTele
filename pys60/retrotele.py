@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.33.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.34.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -371,7 +371,7 @@ class InlineEditor:
     def __init__(self, text):
         import tgbox
         self.mod = tgbox
-        self.box = tgbox.open(to_u(text).replace(u"\n", u"\u2029"))
+        self.box = tgbox.open(to_u(text).replace(u"\n", u"\u2029"), tgui.PAPER, tgui.TEXT)
 
     def poll(self, w, h):
         """Places the box on a w x h canvas: (text lines shown, centre key pressed)."""
@@ -434,6 +434,7 @@ class App:
         tgcrypto.load_seed(self.dir + "seed.bin")
         self.cfg = tgclient.Store(self.dir + "settings.txt")
         lang.load(self.cfg.get("lang", "en"))
+        tgui.set_theme(self.cfg.get("theme", "dark") != "light")
         self.store = tgclient.Store(self.dir + "session.txt")
         self.schema = None
         self.client = None
@@ -1734,7 +1735,7 @@ class App:
         self.chat_view = self.view
         self.view.show()
         self.update_chat_menu()
-        tgui.right_key(self.back_to_chats)
+        tgui.right_key(self.chat_back)
         self.reload_chat()
         self.load_pinned(key)
 
@@ -2084,6 +2085,9 @@ class App:
                                              self.client.peer(me).get("premium")):
             items.append(tr(u"React"))
             acts.append(lambda self=self, m=m: self.react(m))
+        if tgui.DARK and isinstance(self.view, tgui.ChatView):
+            self.view.open_sheet(items, acts)
+            return
         i = appuifw.popup_menu(items)
         if i is not None:
             acts[i]()
@@ -2994,10 +2998,18 @@ class App:
         if cv is None or cv.key_ != self.chat_key:
             cv = tgui.ChatView(self, self.chat_key)
             self.chat_view = cv
+        cv.sheet = None
         self.view = cv
         self.view.show()
         self.update_chat_menu()
-        tgui.right_key(self.back_to_chats)
+        tgui.right_key(self.chat_back)
+
+    def chat_back(self):
+        """The right key in a chat: closes the message menu first."""
+        if isinstance(self.view, tgui.ChatView) and self.view.sheet is not None:
+            self.view.close_sheet()
+            return
+        self.back_to_chats()
 
     def back_to_chats(self):
         self.media.drop_jobs()
@@ -4504,7 +4516,8 @@ class App:
         items = [tr(u"Connection"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
                  nm, tr(u"Language"), tr(u"Clear cache"), tr(u"Chat background"),
                  tr(u"Auto-answer calls"),
-                 tr(u"Text size") + u": " + self.text_size_name(self.text_size())]
+                 tr(u"Text size") + u": " + self.text_size_name(self.text_size()),
+                 tr(u"Theme") + u": " + tr((tgui.DARK and u"Dark") or u"Light")]
         i = appuifw.popup_menu(items, tr(u"Settings"))
         if i == 0:
             self.connection()
@@ -4573,6 +4586,13 @@ class App:
             self.aa_settings()
         elif i == 12:
             self.pick_text_size()
+        elif i == 13:
+            j = appuifw.popup_menu([tr(u"Dark"), tr(u"Light")], tr(u"Theme"))
+            if j is not None and j >= 0:
+                self.cfg.set("theme", ("dark", "light")[j])
+                self.cfg.save()
+                tgui.set_theme(j == 0)
+                self.redraw()
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")
@@ -4591,6 +4611,8 @@ class App:
         names = []
         for b in tgui.CHAT_BACKGROUNDS:
             names.append(tr(b[0]))
+        if tgui.DARK:
+            names[0] = tr(u"Dark")
         j = appuifw.popup_menu(names, tr(u"Chat background"))
         if j is not None and j >= 0:
             self.cfg.set("chat_bg", str(j))

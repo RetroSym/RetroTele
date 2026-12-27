@@ -14,6 +14,7 @@ python3 tools/check_ints.py *.py
 "$PY2" tests/test_right_key.py
 "$PY2" tests/test_inline_ap.py
 "$PY2" tests/test_lang.py
+"$PY2" tests/test_theme.py
 "$PY2" tests/test_features.py
 "$PY2" tests/test_voice.py
 "$PY2" tests/test_matrix.py

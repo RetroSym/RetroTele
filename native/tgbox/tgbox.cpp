@@ -3,7 +3,7 @@
  * chat's message bar, so the chat stays visible while typing. appuifw.Text can only fill
  * the whole app body.
  *
- *   open(text)                             -> box
+ *   open(text[, paper, ink])               -> box; colours are 0xRRGGBB
  *   poll(box, left, bottom, width, line_h) -> (lines, send): places the box (canvas pixels,
  *                     at most 3 lines, grows upwards); send is 1 once after the centre key
  *   right_key(text)                        -> the label of the app's right softkey
@@ -34,7 +34,7 @@ const TInt KLinePixels = 19;
 class CBox : public CCoeControl
 {
 public:
-    void ConstructL(CEikAppUi* aUi, const TDesC& aText);
+    void ConstructL(CEikAppUi* aUi, const TDesC& aText, TRgb aPaper, TRgb aInk);
     ~CBox();
     TInt PlaceL(TInt aLeft, TInt aBottom, TInt aWidth, TInt aLineH);
     TKeyResponse OfferKeyEventL(const TKeyEvent& aKey, TEventCode aType);
@@ -47,10 +47,12 @@ private:
     void Draw(const TRect&) const;
     CEikAppUi* iUi;
     TBool iStacked;
+    TRgb iPaper;
 };
 
-void CBox::ConstructL(CEikAppUi* aUi, const TDesC& aText)
+void CBox::ConstructL(CEikAppUi* aUi, const TDesC& aText, TRgb aPaper, TRgb aInk)
 {
+    iPaper = aPaper;
     iUi = aUi;
     CreateWindowL();
     SetMopParent(aUi);              // without it the pencil key finds no menu bar
@@ -59,7 +61,7 @@ void CBox::ConstructL(CEikAppUi* aUi, const TDesC& aText)
     iEdwin->SetMopParent(this);
     iEdwin->ConstructL(EEikEdwinNoHorizScrolling | EEikEdwinNoAutoSelection |
                        EEikEdwinInclusiveSizeFixed, 0, KTextLimit, KMaxLines);
-    iEdwin->SetBackgroundColorL(KRgbWhite);
+    iEdwin->SetBackgroundColorL(iPaper);
     iEdwin->SetAknEditorAllowedInputModes(EAknEditorAllInputModes);
     iEdwin->SetAknEditorCase(EAknEditorTextCase);
 
@@ -69,7 +71,7 @@ void CBox::ConstructL(CEikAppUi* aUi, const TDesC& aText)
     cf.iFontSpec = CEikonEnv::Static()->NormalFont()->FontSpecInTwips();
     cf.iFontSpec.iHeight = dev->VerticalPixelsToTwips(KFontPixels);
     cf.iFontSpec.iFontStyle.SetStrokeWeight(EStrokeWeightNormal);
-    cf.iFontPresentation.iTextColor = TRgb(16, 20, 24);
+    cf.iFontPresentation.iTextColor = aInk;
     cm.SetAttrib(EAttFontHeight);
     cm.SetAttrib(EAttFontStrokeWeight);
     cm.SetAttrib(EAttColor);
@@ -100,7 +102,7 @@ void CBox::Draw(const TRect&) const
     CWindowGc& gc = SystemGc();
     gc.SetPenStyle(CGraphicsContext::ENullPen);
     gc.SetBrushStyle(CGraphicsContext::ESolidBrush);
-    gc.SetBrushColor(KRgbWhite);
+    gc.SetBrushColor(iPaper);
     gc.DrawRect(Rect());
 }
 
@@ -150,13 +152,13 @@ static PyObject* None()
     return Py_None;
 }
 
-static CBox* NewBoxL(const TDesC& aText)
+static CBox* NewBoxL(const TDesC& aText, TRgb aPaper, TRgb aInk)
 {
     CEikonEnv* env = CEikonEnv::Static();
     if (!env || !env->EikAppUi()) User::Leave(KErrNotReady);
     CBox* b = new (ELeave) CBox;
     CleanupStack::PushL(b);
-    b->ConstructL(env->EikAppUi(), aText);
+    b->ConstructL(env->EikAppUi(), aText, aPaper, aInk);
     CleanupStack::Pop(b);
     return b;
 }
@@ -169,14 +171,19 @@ static void AddL(CEikEdwin* aEd, const TDesC& aText)
     aEd->SetCursorPosL(pos + aText.Length(), EFalse);
 }
 
+static TRgb Rgb(int c)            // TRgb's own one-number form is 0xBBGGRR
+{
+    return TRgb((c >> 16) & 255, (c >> 8) & 255, c & 255);
+}
+
 static PyObject* tb_open(PyObject* /*self*/, PyObject* args)
 {
     Py_UNICODE* s;
-    int n;
-    if (!PyArg_ParseTuple(args, "u#", &s, &n)) return NULL;
+    int n, paper = 0xFFFFFF, ink = 0x101418;
+    if (!PyArg_ParseTuple(args, "u#|ii", &s, &n, &paper, &ink)) return NULL;
     CBox* b = NULL;
     TPtrC text((const TUint16*)s, n);
-    TRAPD(err, b = NewBoxL(text));
+    TRAPD(err, b = NewBoxL(text, Rgb(paper), Rgb(ink)));
     if (err) return Fail(err);
     PyObject* o = PyCObject_FromVoidPtr(b, NULL);
     if (!o) delete b;
