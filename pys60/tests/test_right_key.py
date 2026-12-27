@@ -21,5 +21,5 @@ for name, label in re.findall(r'tgui\.right_key\(self\.([\w.]+)(?:, u"([^"]*)")?
     assert (label == "Exit") == (name == "exit"), (name, label)
 menu = src[src.index("def update_chat_menu"):src.index("def reload_chat")]
 assert 'tr(u"Text size"), self.pick_text_size' in menu
-assert "Made by Manoj Anasuri" in src[src.index("def about"):src.index("def exit(self)")]
+assert "Made by\\nManoj Anasuri\\n" in src[src.index("def about"):src.index("def exit(self)")]
 print "right key OK"

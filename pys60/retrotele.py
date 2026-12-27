@@ -4663,8 +4663,8 @@ class App:
         self.show_chats()
 
     def about(self):
-        # a query stays until a key is pressed; a note is gone in a second
-        appuifw.query(u"RetroTele " + VERSION + u"\nMade by Manoj Anasuri\n"
+        # a query stays until a key is pressed; its icon leaves no room for "Made by" + the name
+        appuifw.query(u"RetroTele " + VERSION + u"\nMade by\nManoj Anasuri\n"
                       u"github.com/RetroSym/RetroTele", "query")
 
     def exit(self):
