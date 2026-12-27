@@ -337,7 +337,7 @@ def photo_full(ph):
 
 def audio_playable(info):
     """Can the phone play this? MP3, M4A/AAC, WAV and AMR yes; voice notes are
-    Opus/OGG and there is no Opus decoder on the N79 yet."""
+    Opus/OGG and there is no Opus decoder on the phone yet."""
     if info is None:
         return 0
     if info.get("voice"):
@@ -441,6 +441,32 @@ def poll_info(media):
     return d
 
 
+# product code in the firmware text -> phone; other codes are sent as "Nokia RM-xxx"
+MODEL_BY_RM = {
+    "RM-348": "Nokia N79", "RM-313": "Nokia N82", "RM-159": "Nokia N95",
+    "RM-320": "Nokia N95 8GB", "RM-346": "Nokia E71", "RM-235": "Nokia N78",
+    "RM-333": "Nokia N85", "RM-247": "Nokia N96", "RM-133": "Nokia N73",
+    "RM-244": "Nokia E51", "RM-243": "Nokia 6120 classic",
+    "RM-807": "Nokia 808 PureView",
+}
+
+
+def phone_model():
+    """The phone's name for Telegram's list of devices."""
+    try:
+        import sysinfo
+        text = str(sysinfo.sw_version())
+    except:
+        text = ""
+    at = text.find("RM-")
+    end = at + 3
+    while at >= 0 and end < len(text) and text[end] in "0123456789":
+        end = end + 1
+    if at < 0 or end == at + 3:
+        return "Symbian phone"
+    return MODEL_BY_RM.get(text[at:end], "Nokia " + text[at:end])
+
+
 class Client:
     def __init__(self, net, schema, ui, store, api_id, api_hash, version="1.0.0"):
         self.net = net
@@ -451,6 +477,7 @@ class Client:
         self.api_id = int(api_id)
         self.api_hash = api_hash
         self.version = version
+        self.device_model = phone_model()
         self.sessions = {}
         self.main_dc = int(store.get("main_dc", "2"))
         self.peers = {}        # key -> info dict (see peer_info)
@@ -474,7 +501,7 @@ class Client:
     def init_query(self, inner):
         w = self.w
         conn = w.obj({"_": "initConnection", "api_id": self.api_id,
-                      "device_model": "Nokia N79", "system_version": "S60 3rd Edition FP2",
+                      "device_model": self.device_model, "system_version": "Symbian S60",
                       "app_version": "RetroTele " + self.version, "system_lang_code": "en",
                       "lang_pack": "", "lang_code": "en", "query": tl.Raw(inner)})
         return w.obj({"_": "invokeWithLayer", "layer": self.schema.layer,

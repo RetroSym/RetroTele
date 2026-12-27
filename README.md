@@ -6,7 +6,7 @@ Modern Symbian Telegram apps such as Symbigram need Qt Quick Components (Symbian
 
 ![RetroTele screens](docs/screenshots.png)
 
-## Status (0.32.1)
+## Status (0.32.2)
 
 Tested on a real Nokia N79 (marked *N79* below; the 0.19.3 reaction, typing, presence and saving
 changes still need a run on the phone, their log lines are in `E:\retrotele_log.txt`):
@@ -103,7 +103,7 @@ The first connection creates a secure key with Telegram, which takes a few secon
 
 ### Two-step verification
 
-If your account has a cloud password, Telegram wants a hash made with 100,000 rounds of PBKDF2-SHA512. In pure Python on an N79, that takes roughly an hour. You have two options:
+If your account has a cloud password, Telegram wants a hash made with 100,000 rounds of PBKDF2-SHA512. In pure Python on the phone, that takes roughly an hour. You have two options:
 
 - **Enter password (phone)**: keep RetroTele open on the charger and watch the progress in the title bar.
 - **Use hash from PC helper**: RetroTele writes `RetroTele\2fa_salts.txt` to the memory card. Connect the phone as mass storage and run `python3 tools/tg2fa.py /path/to/card/RetroTele`, then type the password. Back on the phone, select **Continue**.
@@ -129,7 +129,7 @@ sh pys60/build_sis.sh          # -> pys60/dist/RetroTele.sis
 
 The PyS60 networking pitfalls (main-thread sockets, never `close()`) are the same as in [RetroSend](https://github.com/RetroSym/RetroSend/blob/main/docs/PYS60-NOTES.md). Crypto code follows the Python 2.2 integer rules described at the top of `pys60/tgcrypto.py`, which `tools/check_ints.py` enforces.
 
-## More apps for the Nokia N79
+## More apps for S60v3 phones
 
 - **[RetroTorch](https://github.com/RetroSym/RetroTorch)**: a torch app: the camera's LED flash as a steady light, plus the screen, keypad and extra lights.
 - **[RetroSend](https://github.com/RetroSym/RetroSend)**: send and receive files and text with the LocalSend app on phones and computers, over Wi-Fi.

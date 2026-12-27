@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.32.1"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.32.2"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -2620,7 +2620,7 @@ class App:
         info = m["audio"]
         self.stop_voice()
         if not tgclient.audio_playable(info):
-            appuifw.note(u"This is an Opus/OGG recording, which the N79 can't play yet. "
+            appuifw.note(u"This is an Opus/OGG recording, which this phone can't play yet. "
                          u"You can still save it to the phone: Options > "
                          u"Save voice message.", "info")
             return

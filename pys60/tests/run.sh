@@ -10,6 +10,7 @@ python3 tools/check_ints.py *.py
 "$PY2" tests/test_crypto.py
 "$PY2" tests/test_tl.py
 "$PY2" tests/test_flow.py
+"$PY2" tests/test_device.py
 "$PY2" tests/test_right_key.py
 "$PY2" tests/test_inline_ap.py
 "$PY2" tests/test_lang.py
