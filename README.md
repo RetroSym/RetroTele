@@ -1,12 +1,12 @@
 # RetroTele
 
-A small Telegram client for **Nokia S60 3rd Edition** phones (S60v3; tested on the Nokia N79, N82, N95 and E72), in Python for S60 1.4.5.
+A small Telegram client for **Nokia S60 3rd Edition** phones (S60v3; tested on the Nokia N79, N82, E72, E71 and N95), in Python for S60 1.4.5.
 
 Modern Symbian Telegram apps such as Symbigram need Qt Quick Components (Symbian^3/Anna/Belle), so they don't install on S60 3rd Edition. RetroTele speaks Telegram's MTProto 2.0 protocol itself, so it doesn't need a PC, a bridge or a proxy. SHA-1, SHA-256, SHA-512, AES-IGE, Diffie-Hellman and the TL serializer are all pure Python 2.2.
 
 ![RetroTele screens](docs/screenshots.png)
 
-## Status (0.29.0)
+## Status (0.30.0)
 
 Tested on a real Nokia N79 (marked *N79* below; the 0.19.3 reaction, typing, presence and saving
 changes still need a run on the phone, their log lines are in `E:\retrotele_log.txt`):
