@@ -295,6 +295,17 @@ def _split(t):
     return runs
 
 
+def right_key(handler, label=u"Back"):
+    """Sets what the right softkey does and what it says. Python for S60 1.4.5 always
+    writes Exit there, so the label needs tgbox.pyd."""
+    appuifw.app.exit_key_handler = handler
+    try:
+        import tgbox
+        tgbox.right_key(tr(label))
+    except:
+        pass
+
+
 def text_line(l, size):
     """(height, baseline) of one line of message text: emoji are 16 px tall at every size."""
     lh, base = TEXT_SIZES[size][2:]

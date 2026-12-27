@@ -297,8 +297,13 @@ app.setup_ap = lambda: 1
 app.cfg.set("inline", "off")      # the full-screen message box; test_inline_ap.py has the other
 answers[:] = ["+15551234567", "12345", PASSWORD]
 popups[:] = [0]
+import tgbox
+app.client = None                 # centre key on "Starting...": nothing may open
+app.login_qr(); app.login_phone()
+assert app.screen not in ("qr", "login") and len(answers) == 3
 app.start()
 app.net.run()
+assert tgbox.state["right"] == u"Exit"
 assert app.screen == "welcome", app.screen
 print "welcome:", screen_text()
 app.login_qr()
@@ -312,6 +317,13 @@ app.net.run()
 assert app.client.main_dc == 4, app.client.main_dc
 assert app.client.me == 7
 assert app.screen == "chats", app.screen
+assert tgbox.state["right"] == u"Exit"
+_n = len(calls)                   # logged in: a late key must not ask for a new login
+app.store.set("dc4_key", "00")     # the fake session does not save one
+app.login_qr(); app.login_phone(); app.net.run()
+assert app.screen == "chats"
+assert "auth.sendCode" not in calls[_n:] and "auth.exportLoginToken" not in calls[_n:]
+app.store.set("dc4_key", None)
 txt = screen_text()
 print "chats:", txt
 assert txt.find(u"Alice B") >= 0 and txt.find(u"hey there") >= 0 and txt.find(u"Book club") >= 0, txt

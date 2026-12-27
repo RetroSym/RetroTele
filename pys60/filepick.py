@@ -312,7 +312,7 @@ def make_view(*a):
             import appuifw
             tgui.CanvasView.show(self)
             self.set_menu()
-            appuifw.app.exit_key_handler = self.up
+            tgui.right_key(self.up)
 
         def set_menu(self):
             import appuifw

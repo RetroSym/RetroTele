@@ -6,6 +6,7 @@
  *   open(text)                             -> box
  *   poll(box, left, bottom, width, line_h) -> (lines, send): places the box (canvas pixels,
  *                     at most 3 lines, grows upwards); send is 1 once after the centre key
+ *   right_key(text)                        -> the label of the app's right softkey
  *   get(box) -> text     add(box, text) at the cursor     close(box): box is invalid afterwards
  *
  * Paragraphs are separated by U+2029. Errors raise RuntimeError(<Symbian error>).
@@ -16,6 +17,9 @@
 #include <eikappui.h>
 #include <eikedwin.h>
 #include <eikon.hrh>
+#include <eikbtgpc.h>
+#include <eikaufty.h>
+#include <avkon.hrh>
 #include <frmtlay.h>
 #include <txtfrmat.h>
 #include <gdi.h>
@@ -237,7 +241,33 @@ static PyObject* tb_close(PyObject* /*self*/, PyObject* args)
     return None();
 }
 
+// The app's own softkeys (popups bring their own on top). The command stays the one that
+// appuifw turns into exit_key_handler, only the text changes.
+static void RightKeyL(const TDesC& aText)
+{
+    CEikonEnv* env = CEikonEnv::Static();
+    if (!env || !env->AppUiFactory()) User::Leave(KErrNotReady);
+    CEikButtonGroupContainer* cba = env->AppUiFactory()->Cba();
+    if (!cba) User::Leave(KErrNotReady);
+    TInt pos = cba->PositionById(EAknSoftkeyExit);
+    if (pos < 0) User::Leave(KErrNotFound);
+    cba->SetCommandL(pos, EAknSoftkeyExit, aText);
+    cba->DrawDeferred();
+}
+
+static PyObject* tb_right_key(PyObject* /*self*/, PyObject* args)
+{
+    Py_UNICODE* s;
+    int n;
+    if (!PyArg_ParseTuple(args, "u#", &s, &n)) return NULL;
+    TPtrC text((const TUint16*)s, n);
+    TRAPD(err, RightKeyL(text));
+    if (err) return Fail(err);
+    return None();
+}
+
 static const PyMethodDef tb_methods[] = {
+    {"right_key", (PyCFunction)tb_right_key, METH_VARARGS, NULL},
     {"open", (PyCFunction)tb_open, METH_VARARGS, NULL},
     {"poll", (PyCFunction)tb_poll, METH_VARARGS, NULL},
     {"get", (PyCFunction)tb_get, METH_VARARGS, NULL},

@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.32.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.32.1"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -790,7 +790,7 @@ class App:
         self.view = tgui.ConnectionView(self)
         self.view.show()
         appuifw.app.menu = [(tr(u"Change"), self.view.choose), (tr(u"Back"), self.close_connection)]
-        appuifw.app.exit_key_handler = self.close_connection
+        tgui.right_key(self.close_connection)
 
     def close_connection(self):
         if self.client is not None and self.client.logged_in():
@@ -933,12 +933,14 @@ class App:
                             (tr(u"Log in with phone number"), self.login_phone),
                             (tr(u"Settings"), self.settings),
                             (tr(u"Exit"), self.exit)]
-        appuifw.app.exit_key_handler = self.exit
+        tgui.right_key(self.exit, u"Exit")
         self.done_wait()
 
     def login_qr(self):
         """Shows a QR code; scan it in the official app: Settings > Devices >
         Link Desktop Device. No code to type, but the 2FA password is still asked."""
+        if not self.may_log_in():
+            return
         self.qr_gen = self.qr_gen + 1
         self.screen = "qr"
         self.set_screen("large")
@@ -946,7 +948,7 @@ class App:
         self.view.show()
         appuifw.app.menu = [(tr(u"Log in with phone number"), self.login_phone),
                             (tr(u"Back"), self.show_welcome)]
-        appuifw.app.exit_key_handler = self.show_welcome
+        tgui.right_key(self.show_welcome)
         self.qr_fetch()
 
     def qr_fetch(self):
@@ -990,7 +992,14 @@ class App:
         self.view.set_code(None, err_msg(e))
         self.qr_next(5)
 
+    def may_log_in(self):
+        """Not while starting (the start screen takes keys too) and not when logged in:
+        Telegram drops the session of a phone that asks for a new login."""
+        return self.client is not None and not self.client.logged_in()
+
     def login_phone(self):
+        if not self.may_log_in():
+            return
         self.qr_gen = self.qr_gen + 1
         self.screen = "login"
         phone = appuifw.query(tr(u"Phone number with country code"), "text",
@@ -1359,13 +1368,13 @@ class App:
 
     def archived_opened(self):
         self.update_list_menu()
-        appuifw.app.exit_key_handler = self.list_view.close_archived
+        tgui.right_key(self.list_view.close_archived)
         if self.archived is None:
             self.client.get_dialogs(self.got_archived, self.load_failed, 25, None, 1)
 
     def archived_closed(self):
         self.update_list_menu()
-        appuifw.app.exit_key_handler = self.exit
+        tgui.right_key(self.exit, u"Exit")
 
     def dialogs_changed(self):
         self.rows_cache = {}
@@ -1477,7 +1486,7 @@ class App:
         self.view = self.list_view
         self.view.show()
         self.update_list_menu()
-        appuifw.app.exit_key_handler = self.exit
+        tgui.right_key(self.exit, u"Exit")
 
     def update_list_menu(self):
         if self.screen != "chats":
@@ -1656,7 +1665,7 @@ class App:
         appuifw.app.menu = [(tr(u"Open topic"), self.open_topic_selected),
                             (tr(u"Refresh"), lambda self=self, k=key: self.show_topics(k)),
                             (tr(u"Back to chats"), self.back_to_chats)]
-        appuifw.app.exit_key_handler = self.back_to_chats
+        tgui.right_key(self.back_to_chats)
         if self.topic_rows and self.topic_rows[0].get("key") == key:
             self.topics_listbox()
         self.status(tr(u"Loading topics..."))
@@ -1725,7 +1734,7 @@ class App:
         self.chat_view = self.view
         self.view.show()
         self.update_chat_menu()
-        appuifw.app.exit_key_handler = self.back_to_chats
+        tgui.right_key(self.back_to_chats)
         self.reload_chat()
         self.load_pinned(key)
 
@@ -1798,6 +1807,7 @@ class App:
         m = m + [(tr(u"Load older messages"), self.load_older),
                  (tr(u"Jump to latest"), self.jump_latest),
                  (tr(u"View profile"), self.view_profile),
+                 (tr(u"Text size"), self.pick_text_size),
                  (tr(u"Refresh"), self.reload_chat)]
         if self.topic is not None:
             m.append((tr(u"Back to topics"), self.back_to_chats))
@@ -2172,7 +2182,7 @@ class App:
             self.view = v
             v.show()
             appuifw.app.menu = [(u"Send reaction", v.choose), (tr(u"Back"), self.close_react)]
-            appuifw.app.exit_key_handler = self.close_react
+            tgui.right_key(self.close_react)
             self.log("react: strip shown, %d emoji" % len(v.emojis))
         except:
             self.log("react: " + err_text())
@@ -2218,7 +2228,7 @@ class App:
         self.view = v
         v.show()
         appuifw.app.menu = [(tr(u"Send sticker"), v.choose), (tr(u"Back"), self.close_react)]
-        appuifw.app.exit_key_handler = self.close_react
+        tgui.right_key(self.close_react)
 
     def send_sticker(self, sticker):
         key = self.chat_key
@@ -2568,7 +2578,7 @@ class App:
         self.set_screen("large")
         self.view = v
         v.show()
-        appuifw.app.exit_key_handler = self.discard_recording
+        tgui.right_key(self.discard_recording, u"Discard")
         self.record_menu()
 
     def record_menu(self):
@@ -2681,7 +2691,7 @@ class App:
             menu = menu + [(tr(u"Next track"), lambda self=self: self.play_step(1)),
                            (tr(u"Previous track"), lambda self=self: self.play_step(-1))]
         appuifw.app.menu = menu + [(tr(u"Back"), self.close_player)]
-        appuifw.app.exit_key_handler = self.close_player
+        tgui.right_key(self.close_player)
         v.start()
 
     def playlist(self):
@@ -2721,7 +2731,7 @@ class App:
         self.view = tgui.PhotoView(self, info)
         self.view.show()
         appuifw.app.menu = [(tr(u"Back"), self.back_to_chat)]
-        appuifw.app.exit_key_handler = self.back_to_chat
+        tgui.right_key(self.back_to_chat)
         if not os.path.exists(self.media.path(info)):
             def ok(path, self=self, info=info):
                 v = self.view
@@ -2770,7 +2780,7 @@ class App:
             menu.append((tr(u"Reply"), lambda self=self, m=m: self.compose(m["id"])))
         menu.append((tr(u"Back"), self.back_to_chat))
         appuifw.app.menu = menu
-        appuifw.app.exit_key_handler = self.back_to_chat
+        tgui.right_key(self.back_to_chat)
 
     # ---------------------------------------------------------- polls and bot buttons
 
@@ -2818,7 +2828,7 @@ class App:
             menu.append((tr(u"Vote"), lambda self=self, m=m: self.vote_poll(m)))
         menu.append((tr(u"Back"), self.back_to_chat))
         appuifw.app.menu = menu
-        appuifw.app.exit_key_handler = self.back_to_chat
+        tgui.right_key(self.back_to_chat)
 
     def vote_poll(self, m):
         p = m["poll"]
@@ -2942,7 +2952,7 @@ class App:
                 menu.append((tr(u"Mute"), lambda self=self, k=key: self.mute(k, 1)))
         menu.append((tr(u"Back"), self.back_to_chat))
         appuifw.app.menu = menu
-        appuifw.app.exit_key_handler = self.back_to_chat
+        tgui.right_key(self.back_to_chat)
 
         def got(full, self=self, v=v):
             v.full = full
@@ -2987,7 +2997,7 @@ class App:
         self.view = cv
         self.view.show()
         self.update_chat_menu()
-        appuifw.app.exit_key_handler = self.back_to_chats
+        tgui.right_key(self.back_to_chats)
 
     def back_to_chats(self):
         self.media.drop_jobs()
@@ -3034,7 +3044,7 @@ class App:
             self.client.set_typing(key)
             self.net.later(4, self.keep_typing)
         self.compose_menu()
-        appuifw.app.exit_key_handler = self.cancel_compose
+        tgui.right_key(self.cancel_compose)
 
     inline = None        # InlineEditor while typing inside the chat
 
@@ -3068,7 +3078,7 @@ class App:
             self.client.set_typing(self.chat_key)
             self.net.later(4, self.keep_typing)
         self.compose_menu()
-        appuifw.app.exit_key_handler = self.cancel_compose
+        tgui.right_key(self.cancel_compose)
         self.net.later(0.2, lambda self=self, ed=ed, p=proven: self.poll_inline(ed, p))
         return 1
 
@@ -4052,10 +4062,10 @@ class App:
         st = cs["state"]
         if st == "incoming":
             appuifw.app.menu = [(tr(u"Accept"), self.call_primary), (tr(u"Decline"), self.call_hangup)]
-            appuifw.app.exit_key_handler = self.call_hangup
+            tgui.right_key(self.call_hangup, u"Decline")
         elif st == "ended":
             appuifw.app.menu = [(tr(u"Close"), self.close_call)]
-            appuifw.app.exit_key_handler = self.close_call
+            tgui.right_key(self.close_call)
         else:
             m = []
             if st == "connected" and self.call_audio is not None:
@@ -4087,7 +4097,7 @@ class App:
                         m.append((tr(u"Turn video on"), self.call_toggle_video))
             m.append((tr(u"Hang up"), self.call_hangup))
             appuifw.app.menu = m
-            appuifw.app.exit_key_handler = self.call_exit_key
+            tgui.right_key(self.call_exit_key, u"Hang up")
 
     def call_exit_key(self):
         """Right softkey during a connected call. On some S60 builds it also fires when Cancel/Back
@@ -4644,7 +4654,7 @@ class App:
                             (u"Echo test via VoIP (unlocked phones)", v.voip_test),
                             (u"Echo via call audio", v.echo_call_audio),
                             (tr(u"Back"), self.close_call_test)]
-        appuifw.app.exit_key_handler = self.close_call_test
+        tgui.right_key(self.close_call_test)
 
     def close_call_test(self):
         v = self.view
@@ -4704,7 +4714,7 @@ class App:
 
     def run(self):
         appuifw.app.title = APP
-        appuifw.app.exit_key_handler = self.exit
+        tgui.right_key(self.exit, u"Exit")
         try:
             appuifw.app.focus = self.app_focus
         except:

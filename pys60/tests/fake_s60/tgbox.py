@@ -26,3 +26,7 @@ def add(box, text):
 
 def close(box):
     state["open"] = state["open"] - 1
+
+
+def right_key(text):
+    state["right"] = text
