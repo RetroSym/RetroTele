@@ -4663,12 +4663,9 @@ class App:
         self.show_chats()
 
     def about(self):
-        engine = u"Python crypto"
-        if tgcrypto.NATIVE:
-            engine = u"native crypto"
-        appuifw.note(u"RetroTele " + VERSION + u" (" + engine + u")\nTelegram for S60 3rd Edition, written in "
-                     u"Python. Left/right: switch tabs. Any number key in a chat: "
-                     u"write a message.", "info")
+        # a query stays until a key is pressed; a note is gone in a second
+        appuifw.query(u"RetroTele " + VERSION + u"\nMade by Manoj Anasuri\n"
+                      u"github.com/RetroSym/RetroTele", "query")
 
     def exit(self):
         boot_log("exit requested")
