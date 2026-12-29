@@ -298,9 +298,24 @@ class CallVideo:
         if st is not None:
             self.hstate = st
             if st == 1 and self.state == S_RUNNING:
+                self.follow(data)
                 sts = parse_stats(data)
                 if sts is not None:
                     self.judge(sts)
+
+    refused = 0                    # 1: the camera asked for is busy, the other one goes on
+
+    def follow(self, data):
+        """The helper goes back to the old camera when the new one stays busy."""
+        try:
+            cam = int(data.split()[2])
+        except:
+            return
+        if cam in (0, 1) and cam != self.cam and self.ticks - self.t_switch > 10:
+            self.log("camera %d is busy, camera %d goes on" % (self.cam, cam))
+            self.cam = cam
+            self.refused = 1
+            self.changed()
 
     def peer_loss(self):
         """RTCP loss fraction (0..255) the peer last reported for our video."""
@@ -608,6 +623,7 @@ class CallVideo:
             return 0
         self.cam = 1 - self.cam
         self.t_switch = self.ticks
+        self.refused = 0
         self.log("switch camera -> %d" % self.cam)
         self.send("C %d" % self.cam)
         self.changed()

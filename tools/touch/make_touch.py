@@ -53,6 +53,18 @@ ICONS = {
     "back10": ("replay_10", 30),
     "on10": ("forward_10", 30), "loud": ("volume_up", 22), "gallery": ("photo_library", 24),
     "turn": ("fullscreen", 30), "play40": ("play_arrow", 40), "pause40": ("pause", 40), "check": ("check", 18), "play20": ("play_arrow", 20), "video20": ("videocam", 20),
+    "up": ("expand_less", 30), "sun": ("wb_sunny", 24), "moon": ("nights_stay", 24), "groupadd": ("group_add", 24),
+    "personadd": ("person_add", 24), "horn24": ("campaign", 24), "devices": ("devices", 24),
+    "phone": ("smartphone", 24), "pc": ("computer", 24), "folder": ("folder", 24),
+    "disk": ("storage", 24), "key": ("vpn_key", 24), "block": ("block", 24),
+    "at": ("alternate_email", 24), "cake": ("cake", 24), "timer": ("timer", 24),
+    "share": ("share", 24), "newfolder": ("create_new_folder", 24),
+    "addphoto": ("add_a_photo", 26), "broom": ("delete_sweep", 24),
+    "unread": ("mark_chat_unread", 24), "read": ("mark_chat_read", 24),
+    "unarch": ("unarchive", 24), "logout": ("logout", 24), "minus": ("remove_circle_outline", 24),
+    "ron": ("radio_button_checked", 24), "roff": ("radio_button_unchecked", 24),
+    "star": ("star", 24), "history": ("history", 24), "trend": ("trending_up", 24),
+    "flash": ("flash_on", 26), "done": ("check", 28), "camera30": ("photo_camera", 30),
 }
 
 

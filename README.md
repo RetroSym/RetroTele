@@ -21,11 +21,11 @@ changes still need a run on the phone, their log lines are in `E:\retrotele_log.
 
 Not supported yet / known issues:
 
-- **Video notes are sent from a file, not recorded in the app** (the Nokia 808 version records them). Record a clip with the phone's camera first, then use *Send video note*.
+- **Video notes are sent from a file, not recorded in the app** (the Symbian^3 version records them). Record a clip with the phone's camera first, then use *Send video note*.
 - **Bluetooth and wired headsets in calls.** They are ignored: calls always use the phone microphone and the phone speaker or earpiece (key 2 toggles); RetroTele asks the phone to keep the call audio on its own speaker/earpiece even when a headset is connected. (Modern earbuds such as the Galaxy Buds 2 Pro connect to the N79 for music (A2DP) only. An experimental Bluetooth routing exists behind a config flag, see docs/CALL-277-SPEC.md.)
 - If call audio ever stays silent, restart the phone (the Nokia VoIP audio service can get stuck).
 
-## Nokia 808 PureView (Symbian Belle, touch): 0.37.0, pre-release
+## Symbian^3, Anna and Belle phones (touch): 0.38.0, pre-release
 
 <p>
 <img src="docs/screens/808-chat.jpg" width="180" alt="A chat with a picture, voice messages and a file">
@@ -33,6 +33,9 @@ Not supported yet / known issues:
 <img src="docs/screens/808-settings.jpg" width="180" alt="Settings in the dark theme">
 <img src="docs/screens/808-light.jpg" width="180" alt="The same chat in the light theme">
 </p>
+
+Made for all Symbian^3, Anna and Belle phones: N8, C7, C6-01, E7, E6, X7, 500, 603, 700, 701 and 808.
+So far it was tested on the 808 only; reports from other phones are welcome.
 
 `pys60/build_sis_808.sh` builds RetroTele for touch phones on **Python for S60 2.0.0**. The build for
 S60v3 phones is separate and still uses 1.4.5. The touch screens (`pys60/tgdroid.py`) follow
@@ -47,6 +50,20 @@ S60v3 phones is separate and still uses 1.4.5. The touch screens (`pys60/tgdroid
 - voice and video calls: front and rear camera, tap the small picture to swap it with the big one
 - a gallery of the phone's photos and videos to pick from (up to 10 at once, with a caption); other
   files go through the file list
+- stickers as in Telegram for Android: still, animated and video stickers show and move in the chat;
+  behind the smiley are the emoji and the stickers with recent ones, favourites and your packs. Tap a
+  sticker in a chat to see its pack and add or remove it, hold one for the menu. *Settings > Stickers*
+  has your packs (move, archive, remove), trending packs with a search through all of Telegram, and the
+  archived ones. `t.me/addstickers/...` works in the search as well
+- a camera button in the message field: take a photo or a video with either camera, look at it, add a
+  caption, send it
+- the picture viewer zooms (double tap or two fingers) and has forward, save and delete
+- downloads show how much is there, on the file itself; a tap stops them
+- hold the message field to paste
+- a pen button for new messages, groups, channels and contacts; edit your name, bio, username, birthday
+  and photo; shared media of a chat; a sun or moon beside the title changes between light and dark
+- Settings as in Telegram for Android: notifications, privacy and security, data and storage, chat
+  settings, chat folders, devices, language
 - round video messages: record up to a minute with either camera, look at it, send it; they play in
   the chat, in their own circle
 - voice messages and music (MP3, M4A, AAC, WMA, WAV, FLAC, Ogg Vorbis and Opus) play in the chat, in
@@ -55,36 +72,45 @@ S60v3 phones is separate and still uses 1.4.5. The touch screens (`pys60/tgdroid
   jump 10 seconds, turn button, swipe up or down to close
 - the volume keys work in music, videos, voice messages and calls
 - the screens are drawn by the phone's graphics chip (OpenGL ES 2.0). A phone without that chip gets
-  the same screens, drawn by the processor
+  the same screens, drawn by the processor, and so does one where the chip turns out to be too slow
+- phones with 256 MB of memory keep fewer pictures ready; when the graphics memory is full, RetroTele makes
+  room and goes on; without a front camera the rear one is used; on the E6 the screen stays wide
 - voice recorder, picture viewer, profile, topics and Settings in the same look, dark or light
   (Settings > Theme)
 
 The softkeys are hidden so the chat gets their space; the phone's status bar stays. Sign-in,
 Connection and the phone's own questions still use the older look.
 
-**Tested on a Nokia 808** (28 to 29 December 2026), with 0.37.0: chat list, chats, side menu, Settings, both
-themes, typing, emoji, the long-press and attach menus, pictures, sending a video from the gallery;
-voice messages and music in the chat with the seek line; recording, looking at, sending and playing a
-video message; full-screen video with its controls, turned, and after leaving the app and coming back.
-With 0.36.1, not repeated since: voice and video calls to a current official Telegram app with both
-cameras, recording voice messages, sending photos from the gallery, sending and playing FLAC, M4A, MP3, Ogg, Opus,
-WAV and WMA.
-Measured on the phone: lists, page slides and menus move at 60 to 68 frames a second in the dark theme
-and 44 to 57 in the light one.
-**Not tested with this version:** calls, incoming calls, sending stickers or a recorded voice message,
-sending a reaction, forum topics, a new sign-in, drawing without the graphics chip on a phone (only on
-a PC), other Symbian^3 / Anna / Belle phones.
-Known limits: videos in the gallery show an icon and their length, no picture; the loudspeaker button is
-missing while your own camera is on; a video takes one to two seconds to start.
+**Tested on a Nokia 808** (29 December 2026), with 0.38.0: photos and a video with the in-chat camera,
+taking, sending and showing them; the picture viewer with double tap and dragging; download progress and
+stopping a download; copy and paste; shared media and the jump to a file; the light theme.
+Stickers: still, animated and video ones in the panel, in the preview and in a chat, sending, the pack
+of a sticker, trending packs, the settings page.
+With 0.36.1 and 0.37.0, not repeated since: voice and video calls to a current official Telegram app with
+both cameras; voice messages and music in the chat (FLAC, M4A, MP3, Ogg, Opus, WAV, WMA); video
+messages; full-screen video; sending from the gallery.
+Measured on the 808 in 0.38.0: lists 60 to 61 frames a second, page slides 59 to 63, menus 55 to 66. Also
+run on the 808 with the limits for 256 MB phones (lists still 60 to 61) and with the graphics chip turned
+off (about 24 ms for a picture).
+**Not tested:** any phone other than the 808 (the E6's wide screen was only drawn on a PC); a call that is answered
+in this version (one rang and was ended); adding, removing or archiving sticker packs, favourites, the pack
+search; zooming with two fingers; saving changes to the profile, privacy, folders or devices; incoming
+calls; a new sign-in; sending a reaction; forum topics.
+Known limits: one account; no emoji-to-sticker suggestions; stickers in the panel stand still; custom
+(Premium) emoji show as ordinary emoji; an animated or video sticker takes one to four seconds the first time, until then its
+small picture shows; without the graphics chip a sticker is its emoji; videos in the gallery show an icon
+and their length, no picture; the loudspeaker button is missing while your own camera is on; a video
+takes one to two seconds to start; after a jump to an old message the ones between it and the newest are
+not loaded.
 
-Install on the 808:
+Install:
 
 1. The phone must be hacked, with Open4All on (see below): the call helpers need capabilities a
    self-signed package can't get.
 2. Install `pips.sis`, then `Python_2.0.0.sis` (Python for S60 2.0.0).
 3. If *RetroTele S^3* 0.35.0 is installed, uninstall it. This version has another UID (0xE7A3D5B8) and
    would sit beside it. The login in `RetroTele\` is kept.
-4. Install `RetroTele-808-0.37.0.sis`, on E: or the drive you like.
+4. Install `RetroTele-Symbian3-0.38.0.sis`, on E: or the drive you like.
 
 Sign in with a **QR code** (Telegram > Settings > Devices > Link Desktop Device). The phone-number
 login stays as a fallback.
@@ -218,7 +244,11 @@ Emoji images: [Twemoji](https://github.com/twitter/twemoji) by Twitter, Inc and 
 
 Touch icons: [Material icons](https://github.com/google/material-design-icons) by Google, licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The ones used are in `tools/touch/svg/`; `tools/touch/make_touch.py` builds `pys60/assets/touch.png` from them.
 
+Letters on touch phones: [Roboto](https://github.com/googlefonts/roboto) by Google; its licence is in `tools/font/LICENSE.Roboto.txt`.
+
 Sound on the 808: the decoders of [RetroYTM](https://github.com/RetroSym/RetroYTM), published as [audio-decoders-cpp](https://github.com/RetroSym/audio-decoders-cpp). They include [minimp3](https://github.com/lieff/minimp3) (CC0), [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett (public domain / MIT) and [Opus](https://opus-codec.org/) (BSD). `native/tgplay/build.sh` copies them from a RetroYTM checkout next to this one.
+
+Stickers on the 808 (`native/tgstick`): [rlottie](https://github.com/Samsung/rlottie) by Samsung (MIT, with parts under other licences), [libvpx](https://chromium.googlesource.com/webm/libvpx) and [libwebp](https://chromium.googlesource.com/webm/libwebp) by the WebM project (BSD). Their licences are in `native/tgstick/licenses/` and `native/tgstick/webp/COPYING`. `native/tgstick/build.sh` fetches the first two.
 
 RetroTele is an independent client. It is not made or endorsed by Telegram.
 

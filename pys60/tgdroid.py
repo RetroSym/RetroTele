@@ -11,6 +11,7 @@
 # position changed. Python 2.2 syntax like the rest of the app.
 
 import math
+import os
 import time
 import appuifw
 import e32
@@ -52,8 +53,6 @@ OldAvatars = tgui.Avatars
 OldChatListView = tgui.ChatListView
 OldChatView = tgui.ChatView
 OldProfileView = tgui.ProfileView
-OldSettingsView = tgui.SettingsView
-OldPhotoView = tgui.PhotoView
 OldMedia = tgui.Media
 OldRecordView = tgui.RecordView
 OldCallView = tgui.CallView
@@ -217,6 +216,17 @@ class Cache:
         e[1] = self.n
         return e[0]
 
+    def trim(self):
+        """The half that was painted longest ago goes."""
+        ages = []
+        for q in self.d.keys():
+            ages.append((self.d[q][1], q))
+        ages.sort()
+        for n, q in ages[:len(ages) / 2]:
+            s = self.d[q][0].size
+            self.size = self.size - s[0] * s[1] * 2
+            del self.d[q]
+
     def put(self, k, im):
         self.n = self.n + 1
         old = self.d.get(k)
@@ -238,6 +248,9 @@ class Cache:
 
 
 CACHE = Cache()
+if glview.SMALL[0]:
+    CACHE.LIMIT = 5000000
+glview.STAGE.trims.append(CACHE.trim)
 BEST = {}              # the same for rows with a picture: 1 its blurry preview, 2 the real one
 
 
@@ -587,7 +600,7 @@ ICONS = [(u"Gallery", "gallery"), (u"File", "file"), (u"Reply", "reply"), (u"For
          (u"Delete", "del"), (u"Edit", "pen"), (u"React", "smile"), (u"Save file", "save"),
          (u"Save video", "save"), (u"Save voice message", "save"), (u"Save audio", "save"),
          (u"Save picture (original)", "save"), (u"View picture", "photo"),
-         (u"Read full message", "text"), (u"Open file", "file"), (u"Play video", "play"),
+         (u"Open file", "file"), (u"Play video", "play"),
          (u"Play audio", "play"), (u"Play voice message", "play"), (u"Poll results", "eye"),
          (u"Vote in poll", "eye"), (u"Bot buttons", "apps"), (u"Search in chat", "search"),
          (u"Pinned message", "pin"), (u"Telegram call", "call"), (u"Video call", "video"),
@@ -598,7 +611,16 @@ ICONS = [(u"Gallery", "gallery"), (u"File", "file"), (u"Reply", "reply"), (u"For
          (u"Unmute", "bell"), (u"Send message", "text"), (u"Discard", "del"), (u"Listen", "play"),
          (u"Stop", "stop"), (u"Leave channel", "exit"), (u"Leave group", "exit"),
          (u"Photo or file", "photo"), (u"Voice file", "mic"),
-         (u"Video message", "video"), (u"Sticker", "sticker"), (u"Join channel", "plus"), (u"Join group", "plus")]
+         (u"Video message", "video"), (u"Sticker", "sticker"), (u"Join channel", "plus"), (u"Join group", "plus"),
+         (u"Pin", "pin"), (u"Unpin", "pin"), (u"Archive", "archive"), (u"Unarchive", "unarch"),
+         (u"Mark as read", "read"), (u"Mark as unread", "unread"), (u"Clear history", "broom"),
+         (u"Delete chat", "del"), (u"Move up", "up"), (u"Move down", "down"),
+         (u"Members", "group"), (u"Add members", "personadd"), (u"Invite link", "link"),
+         (u"Add to contacts", "personadd"), (u"Edit contact", "pen"), (u"Delete contact", "del"),
+         (u"Block", "block"), (u"Unblock", "person"), (u"Set photo", "camera"),
+         (u"Shared media", "gallery"), (u"Add to favourites", "star"),
+         (u"Remove from favourites", "star"), (u"View sticker pack", "sticker"),
+         (u"Move to top", "up")]
 
 
 # what a closed screen lets go of, and what stands there then
@@ -1021,6 +1043,7 @@ class View:
             if self.pop.SIDE and self.on_chip():       # the drawer follows the finger
                 self.pulled = max(0.0, min(1.0, self.pulled - d / float(self.pop.W)))
                 S.lib.set(glview.POP, self.pulled)
+            self.pop.sideways(self, x0, y0, d)
             return 0
         if self.body_hscroll(x0, y0, d):
             return 1
@@ -1072,6 +1095,8 @@ class View:
     def long_press(self, x, y, a):
         if self.pop is None:
             self.body_long(x, y, a)
+        else:
+            self.pop.hold(self, x, y, a)
 
     def body_long(self, x, y, a):
         pass
@@ -1145,6 +1170,24 @@ class View:
         else:
             txt(g, x, 35, fit(g, title, "title", rx - x - 6), P["title"], "title")
 
+    def find_bar(self, g, w, text, back, again):
+        """The bar while searching: an arrow, what was typed, the cursor."""
+        P = pal()
+        g.rectangle((0, 0, w, 56), fill=P["head"])
+        icon(g, "back", 27, 28, WHITE)
+        self.hit(0, 0, 54, 56, back)
+        t = prep(text)
+        if t:
+            t = t[-60:]
+            while width(g, t, "name") > w - 90:
+                t = t[1:]
+            txt(g, 66, 34, t, WHITE, "name")
+        else:
+            txt(g, 68, 34, tr(u"Search"), P["sub"], "name")
+        x = 66 + width(g, t, "name")
+        g.rectangle((x, 17, x + 2, 40), fill=WHITE)
+        self.hit(54, 0, w, 56, again)
+
     def round_press(self, g, cx, cy, act):
         if self.pressed(act):
             veil(g, cx - 21, cy - 21, cx + 21, cy + 21, 21, WHITE, 36)
@@ -1174,6 +1217,12 @@ class Pop:
 
     def opened(self, v):
         pass
+
+    def hold(self, v, x, y, a):
+        """A long press on a."""
+
+    def sideways(self, v, x0, y0, d):
+        """A finger that started there moves sideways."""
 
     def scroll_by(self, d):
         old = self.off
@@ -1284,7 +1333,8 @@ class Grid(Pop):
 
     def paint(self, v, g, w, h):
         P = pal()
-        rows = (len(self.cells) + 6) / 7
+        N = w / 50
+        rows = (len(self.cells) + N - 1) / N
         full = rows * 50 + 8
         view = min(full, 300, h - 110)
         self.max_off = full - view
@@ -1300,8 +1350,8 @@ class Grid(Pop):
         top = y0 + 44
         i = 0
         for e, act in self.cells:
-            y = top + (i / 7) * 50 - self.off
-            x = 5 + (i % 7) * 50
+            y = top + (i / N) * 50 - self.off
+            x = 5 + (i % N) * 50
             if y > top - 25 and y < h - 10:
                 if type(e) is type(0):
                     k = e
@@ -1317,17 +1367,23 @@ class Grid(Pop):
 
 
 class ListPop(Pop):
-    """A titled list to choose from, in the middle of the screen: [(label, callback)]."""
+    """A titled list to choose from, in the middle of the screen: [(label, callback)].
+    on: the line that holds now, marked with a filled ring."""
 
-    def __init__(self, title, items):
+    def __init__(self, title, items, on=None):
         self.title = title
         self.items = items
+        self.on = on
+        if on is not None and on > 4:
+            self.off = (on - 4) * 48
+
 
     def paint(self, v, g, w, h):
         P = pal()
         full = len(self.items) * 48
         view = min(full, h - 170)
         self.max_off = full - view
+        self.off = min(self.off, self.max_off)
         y0 = (h - view - 64) / 2
         rr(g, 20, y0, w - 20, y0 + view + 64, 12, P["menu"])
         txt(g, 40, y0 + 34, fit(g, self.title, "head", w - 80), P["text"], "head")
@@ -1339,7 +1395,14 @@ class ListPop(Pop):
                 k = Tap((self, i), lambda v=v, act=act: v.choose(act))
                 if v.pressed(k):
                     veil(g, 20, y, w - 20, y + 48, 0, P["press"], 22)
-                txt(g, 40, y + 30, fit(g, label, "text", w - 80), P["text"], "text")
+                x = 40
+                if self.on is not None:
+                    if i == self.on:
+                        icon(g, "ron", 52, y + 24, P["link"])
+                    else:
+                        icon(g, "roff", 52, y + 24, P["icon"])
+                    x = 78
+                txt(g, x, y + 30, fit(g, label, "text", w - 40 - x), P["text"], "text")
                 v.hit(20, y, w - 20, y + 48, k)
             i = i + 1
 
@@ -1355,6 +1418,7 @@ class Drawer(Pop):
         self.app = app
         self.items = items
         self.img = None
+        self.look = None           # what the picture shows
         self.x = -self.W
         self.t0 = None
 
@@ -1363,15 +1427,17 @@ class Drawer(Pop):
 
     def paint(self, v, g, w, h):
         P = pal()
-        if self.img is None or self.img.size[1] != h:
+        cl = self.app.client
+        me = "u%d" % (cl.me or 0)
+        p = cl.peer(me)
+        look = (h, self.app.avatars.state(me, p.get("photo_id") or 0, 60))
+        if self.look != look:
+            self.look = look
             im = graphics.Image.new((self.W, h))
             im.clear(P["drawer"])
             d = SafeDraw(im)
             d.rectangle((0, 0, self.W, 140), fill=P["head"])
-            cl = self.app.client
-            me = "u%d" % (cl.me or 0)
-            p = cl.peer(me)
-            name = u" ".join([to_u(p.get("first") or p.get("name") or cl.peer_name(me))])
+            name = to_u(p.get("name") or cl.peer_name(me))
             sub = u""
             if p.get("phone"):
                 sub = u"+" + to_u(p["phone"])
@@ -1632,7 +1698,7 @@ class ChatList(View, OldChatListView):
             icon(g, "edit", w - 42, h - 42, WHITE)
             self.hit(w - 74, h - 74, w, h, self.app.new_chat)
         if self.find is not None:
-            self.search_bar(g, w)
+            self.find_bar(g, w, self.find, self.go_back, self.refocus)
         elif self.archived:
             self.bar(g, w, tr(u"Archived chats"))
         else:
@@ -1651,7 +1717,12 @@ class ChatList(View, OldChatListView):
         self.round_press(g, 27, 28, self.drawer)
         icon(g, "menu", 27, 28, WHITE)
         self.hit(0, 0, 54, 56, self.drawer)
-        txt(g, 70, 35, fit(g, title, "title", w - 126), P["title"], "title")
+        title = fit(g, title, "title", w - 174)
+        txt(g, 70, 35, title, P["title"], "title")
+        x = 70 + width(g, title, "title") + 28         # sun or moon, right after the name
+        self.round_press(g, x, 28, self.theme)
+        icon(g, tgui.DARK and "sun" or "moon", x, 28, WHITE)
+        self.hit(x - 24, 0, x + 24, 56, self.theme)
         self.round_press(g, w - 27, 28, self.search)
         icon(g, "search", w - 27, 28, WHITE)
         self.hit(w - 54, 0, w, 56, self.search)
@@ -1897,6 +1968,9 @@ class ChatList(View, OldChatListView):
             else:
                 self.draw()
 
+    def theme(self):
+        self.app.set_dark(not tgui.DARK)
+
     def show_archived(self):
         self.pos["all"] = self.px
         OldChatListView.show_archived(self)
@@ -1918,25 +1992,18 @@ class ChatList(View, OldChatListView):
         app = self.app
         key = r["key"]
         self.cur = a[1]
-        items = [(tr(u"Open chat"), lambda app=app, r=r: app.open_row(r))]
-        if app.dialog_for(key) is not None:
-            if r.get("muted"):
-                items.append((tr(u"Unmute"), lambda app=app, k=key: app.mute(k, 0)))
-            else:
-                items.append((tr(u"Mute"), lambda app=app, k=key: app.mute(k, 1)))
-            if r.get("unread") or r.get("mark"):
-                items.append((tr(u"Mark as read"), lambda app=app, r=r: app.mark_one(r)))
-        if app.can_phone(key):
-            items.append((tr(u"Call %s") % app.client.short_name(key),
-                          lambda app=app, k=key: app.call_peer(k)))
+        import tgsets
+        items = tgsets.chat_items(app, r)
         self.open_pop(Menu(items, (x, y)))
 
     # ------------------------------------------------ side menu
 
     def drawer(self, follow=0):
+        import tgsets
         app = self.app
         me = "u%d" % (app.client.me or 0)
-        items = [(tr(u"New chat"), "edit", app.new_chat),
+        items = [(tr(u"New group"), "group", lambda app=app: tgsets.new_group(app)),
+                 (tr(u"New channel"), "horn24", lambda app=app: tgsets.new_channel(app)),
                  (tr(u"Contacts"), "person", self.contacts),
                  (tr(u"Saved Messages"), "bookmark", lambda app=app, me=me: app.open_chat(me)),
                  (tr(u"Archived chats"), "archive", self.show_archived),
@@ -1944,8 +2011,6 @@ class ChatList(View, OldChatListView):
                  (tr(u"Settings"), "gear", app.settings),
                  (tr(u"Mark all read"), "readall", app.mark_tab_read),
                  (tr(u"Refresh"), "refresh", app.refresh_all),
-                 (tr(u"Connection"), "wifi", app.connection),
-                 (tr(u"About"), "info", app.about),
                  (tr(u"Exit"), "exit", app.exit)]
         self.open_pop(Drawer(app, items), follow)
 
@@ -2009,23 +2074,6 @@ class ChatList(View, OldChatListView):
         tgui.right_key(self.app.exit, u"Exit")
         if self.app.view is self:
             self.draw()
-
-    def search_bar(self, g, w):
-        P = pal()
-        g.rectangle((0, 0, w, 56), fill=P["head"])
-        icon(g, "back", 27, 28, WHITE)
-        self.hit(0, 0, 54, 56, self.go_back)
-        t = prep(self.find)
-        if t:
-            t = t[-60:]
-            while width(g, t, "name") > w - 90:
-                t = t[1:]
-            txt(g, 66, 34, t, WHITE, "name")
-        else:
-            txt(g, 68, 34, tr(u"Search"), P["sub"], "name")
-        x = 66 + width(g, t, "name")
-        g.rectangle((x, 17, x + 2, 40), fill=WHITE)
-        self.hit(54, 0, w, 56, self.refocus)
 
     def refocus(self):
         """The keyboard was closed: open it again on the same text."""
@@ -2224,7 +2272,7 @@ class Chat(View, OldChatView):
         if m.get("reply_to"):
             q = app.quote_for(self.key_, m["reply_to"])
         k = (m["id"], m["text"], m["media"], m.get("edited"), tuple(rs), ps, q, size, face,
-             first, last, w, app.tz, self.mine(m), m.get("from"))
+             first, last, w, app.tz, self.mine(m), m.get("from"), app.shop() is not None)
         lay = self.lays.get(k)
         if lay is None:
             if len(self.lays) > 900:
@@ -2254,7 +2302,10 @@ class Chat(View, OldChatView):
         if self.mine(m):
             mw = mw + 23
         parts = []         # (kind, height, width, data)
-        if face and first:
+        st = None
+        if self.app.shop() is not None:
+            st = m.get("st")                 # its picture; else a sticker is its emoji
+        if face and first and st is None:
             t = fit(g, m["from"], "smallb", inner)
             parts.append(("name", 20, width(g, t, "smallb"), t))
         if m.get("fwd"):
@@ -2267,7 +2318,9 @@ class Chat(View, OldChatView):
                           (a, b)))
         big = None
         body = prep(m["text"])
-        if m.get("sticker") is not None:
+        if st is not None:
+            pass
+        elif m.get("sticker") is not None:
             big = prep(m["sticker"])[:1]
         elif body and not m["media"] and len(body) <= 3:
             big = body
@@ -2276,7 +2329,11 @@ class Chat(View, OldChatView):
                 if not SENT <= ord(c) <= tgui.SENT_END:
                     big = None
                     break
-        if big:
+        if st is not None:
+            big = u" "
+            n = max(st["w"], st["h"], 1)
+            parts.append(("stick", 176 * st["h"] / n, 176 * st["w"] / n, st))
+        elif big:
             parts.append(("big", 50, len(big) * 48, big))
         elif self.app.tune(m) is not None:
             if self.app.tune(m).get("voice"):
@@ -2333,7 +2390,7 @@ class Chat(View, OldChatView):
             top = 3
         over = 0                # the time lies on the picture
         own = 1
-        if parts and parts[-1][0] in ("photo", "big") and not rs:
+        if parts and parts[-1][0] in ("photo", "big", "stick") and not rs:
             over = 1
             own = 0
         elif parts and parts[-1][0] in ("audio", "file"):
@@ -2378,7 +2435,7 @@ class Chat(View, OldChatView):
                 bottom = 20
         bare = is_round(m) and len(parts) == 1 and not rows      # a circle needs no bubble
         return {"service": 0, "bare": bare, "parts": parts, "w": min(bw + 2 * P, room), "h": top + h + bottom,
-                "top": top, "meta": meta, "mw": mw, "over": over, "big": big, "rows": rows,
+                "top": top, "meta": meta, "mw": mw, "over": over, "big": big, "rows": rows, "st": st,
                 "face": face, "first": first, "last": last}
 
     # ------------------------------------------------ one message
@@ -2403,6 +2460,8 @@ class Chat(View, OldChatView):
                 for a in (m.get("audio"), m.get("file")):
                     if a and a["id"] == v.id:
                         look = v.state
+            if self.coming(m) is not None:
+                look = "load"
             face = None
             if lay.get("face") and lay["last"]:
                 fk = m.get("from_key") or "u0"
@@ -2537,9 +2596,10 @@ class Chat(View, OldChatView):
                 self.paint_audio(g, x, ty, x2 - pad, m, look, acc, text, grey, fill)
             elif kind == "file":
                 disc(g, x, ty + 3, 44, acc)
-                icon(g, "file", x + 22, ty + 25, fill)
+                icon(g, look and "close" or "file", x + 22, ty + 25, fill)
                 txt(g, x + 55, ty + 22, d[0], text, "name")
-                txt(g, x + 55, ty + 42, d[1], grey, "small")
+                if not look:
+                    txt(g, x + 55, ty + 42, d[1], grey, "small")
             elif kind == "answer":
                 total = m["poll"].get("total") or 0
                 pc = 0
@@ -2576,7 +2636,8 @@ class Chat(View, OldChatView):
                 emoji(g, x + rx + 6, ty + 6, k)
                 txt(g, x + rx + 29, ty + 21, t, tc, "smallb")
             ty = ty + 31
-        if not (lay["over"] and m.get("photo") and look in ("play", "pause")):      # clip() does
+        if lay["st"] is None and not (lay["over"] and m.get("photo") and
+                                      look in ("play", "pause")):      # clip() does
             self.paint_time(g, w, y2, m, lay)
 
     def paint_time(self, g, w, y2, m, lay):
@@ -2738,13 +2799,70 @@ class Chat(View, OldChatView):
 
     def now(self, g, w, y2, m, lay):
         """What changes while a message plays, over its strip. y2: the message's lower end."""
+        st = lay["st"]
+        if st is not None:
+            y, part = self.above(lay, "stick")
+            x = self.colours(m, lay, w)[0] + self.PAD
+            self.app.shop().paint(g, st, x - (176 - part[2]) / 2, y2 - lay["h"] + y -
+                                  (176 - part[1]) / 2, 176, 1, self.app.auto_photos())
+            self.paint_time(g, w, y2, m, lay)
+            return
         v = self.app.voice
         fi = m.get("file")
         t = self.app.tune(m)
-        if t is not None and v.id == t["id"]:
+        d = self.coming(m)
+        if d is not None:
+            self.loading(g, w, y2, m, lay, d)
+        elif t is not None and v.id == t["id"]:
             self.tune(g, w, y2, m, lay, t)
         elif fi and m.get("photo") and v.id == fi["id"]:
             self.clip(g, w, y2, m, lay)
+
+    def coming(self, m):
+        """The download of this message's file, None when it does not load."""
+        have = self.app.downloads
+        for a in (m.get("audio"), m.get("file")):
+            if have and a and have.has_key(a["id"]):
+                return have[a["id"]]
+        return None
+
+    def loading(self, g, w, y2, m, lay, d):
+        """How much of a file is there; a tap on the message ends the download."""
+        x, fill, acc, grey = self.colours(m, lay, w)
+        n = int(min(d["done"] * 100.0 / max(d["size"], 1), 100))
+        t = u"%d%%" % n
+        if d["size"]:
+            t = t + u" / " + fileinfo.human_size(d["size"])
+        y, part = self.above(lay, "photo")
+        if part is not None:
+            y = y2 - lay["h"] + y
+            pw, ph = part[3]
+            bw = width(g, t, "tiny") + 12
+            veil(g, x + 10, y + 7, x + 10 + bw, y + 26, 9, 0, 150)
+            g.text((x + 16, y + 21), t, fill=WHITE, font=font("tiny"))
+            cx = x + 3 + pw / 2
+            cy = y + ph / 2 + 34
+            rr(g, cx - 40, cy - 2, cx + 40, cy + 2, 2, 0x808080)
+            if n > 4:
+                rr(g, cx - 40, cy - 2, cx - 40 + 80 * n / 100, cy + 2, 2, WHITE)
+            if lay["over"] and is_round(m):
+                self.paint_time(g, w, y2, m, lay)
+            return
+        by = 31
+        y, part = self.above(lay, "file")
+        if part is None:
+            y, part = self.above(lay, "audio")
+            if part is None:
+                return
+            if (self.app.tune(m) or {}).get("voice"):
+                by = 20
+        y = y2 - lay["h"] + y + by
+        bx = x + self.PAD + 56
+        x2 = x + lay["w"] - self.PAD
+        rr(g, bx, y - 2, x2, y + 2, 2, tgui.mix(fill, acc, 35, 100))
+        if n > 2:
+            rr(g, bx, y - 2, bx + (x2 - bx) * n / 100, y + 2, 2, acc)
+        g.text((bx, y + 20), t, fill=grey, font=font("small"))
 
     def tune(self, g, w, y2, m, lay, t):
         x, fill, acc, grey = self.colours(m, lay, w)
@@ -2811,7 +2929,7 @@ class Chat(View, OldChatView):
         n = 0
         first = last = None
         lo, hi = self.roll(g, top, ft)
-        playing = app.voice is not None and app.voice.state
+        playing = (app.voice is not None and app.voice.state) or app.downloads
         late = []
         self.shows = (top, ft)
         for it in self.list:
@@ -2821,7 +2939,7 @@ class Chat(View, OldChatView):
                 continue
             if self.may(g, y, y + it[2], self.near.has_key(n)):
                 g.blit(self.strip(n), target=(0, y))
-                if playing and it[0] == "msg":
+                if it[0] == "msg" and (playing or it[1][1].get("st")):
                     late.append((y + it[2], it[1]))
             if y >= ft or y + it[2] <= top:
                 n = n + 1
@@ -2997,7 +3115,13 @@ class Chat(View, OldChatView):
         self.round_press(g, 25, by, self.stickers)
         icon(g, "smile", 25, by, P["icon"])
         self.hit(0, y2 - 50, 48, y2, self.stickers)
-        self.hit(48, y1, w - 100, y2, ("field",))
+        room = 100
+        if not text.strip():
+            room = 146
+            self.round_press(g, w - 121, by, app.open_camera)
+            icon(g, "camera", w - 121, by, P["icon"])
+            self.hit(w - 146, y2 - 50, w - 98, y2, app.open_camera)
+        self.hit(48, y1, w - room, y2, ("field",))
         if text.strip():
             self.round_press(g, w - 26, by, self.send)
             icon(g, "send", w - 26, by, P["link"])
@@ -3072,6 +3196,27 @@ class Chat(View, OldChatView):
         app.inline.cursor(min(a + n, b))
         self.blink = 0
 
+    def field_menu(self, x):
+        """The message field was held: paste what was copied, here or in another app."""
+        app = self.app
+        t = app.clip_text()
+        items = []
+        if t:
+            items.append((tr(u"Paste"), lambda self=self, t=t: self.paste(t)))
+        if self.text.strip():
+            items.append((tr(u"Copy text"), lambda app=app, t=self.text: app.put_clipboard(t)))
+        if not items:
+            app.show_toast(tr(u"Paste"), tr(u"Nothing has been copied yet."))
+            return
+        g = SafeDraw(MEASURE[0] or measure())
+        w, h = self.size()
+        self.open_pop(Menu(items, (x, self.foot(g, w, h)[0] - 20 - 48 * len(items))))
+
+    def paste(self, t):
+        if self.app.inline is None:
+            self.app.compose()
+        self.app.editor.add(t)
+
     def again(self):
         """The keyboard was put away while replying or editing: open it once more."""
         app = self.app
@@ -3131,14 +3276,14 @@ class Chat(View, OldChatView):
 
     def attach(self):
         app = self.app
-        items = [(tr(u"Gallery"), app.open_gallery), (tr(u"File"), app.attach_file),
+        items = [(tr(u"Camera"), app.open_camera), (tr(u"Gallery"), app.open_gallery), (tr(u"File"), app.attach_file),
                  (tr(u"Voice file"), lambda app=app: app.attach_file("voice")),
                  (tr(u"Video message"), app.record_video),
                  (tr(u"Sticker"), app.pick_sticker_pack)]
         h = self.size()[1]
         self.open_pop(Menu(items, (300, h)))
 
-    def stickers(self):
+    def stickers(self, tab=None):
         """The smiley: emoji for the text, and the way to the sticker packs."""
         idx = tgui.emoji_index()
         by = []
@@ -3148,6 +3293,11 @@ class Chat(View, OldChatView):
         cells = []
         for k, cp in by:
             cells.append((k, lambda self=self, cp=cp: self.type_emoji(cp)))
+        if self.app.shop() is not None:
+            import stickers
+            self.open_pop(stickers.Panel(self.app.shop(), cells,
+                                         tab or self.app.cfg.get("smiley", "emoji")))
+            return
         self.open_pop(Grid(tr(u"Emoji"), cells, (tr(u"Send sticker"),
                                                  self.app.pick_sticker_pack)))
 
@@ -3190,6 +3340,8 @@ class Chat(View, OldChatView):
             if a[1] < len(msgs):
                 self.sel = a[1]
                 self.app.message_menu(msgs[a[1]])
+        elif type(a) is type(()) and a[0] == "field":
+            self.field_menu(x)
 
     def swipe(self, to_left, x0, y0):
         """Right from the edge: back. Left on a message: reply to it."""
@@ -3399,21 +3551,23 @@ class Profile(View, OldProfileView):
                 txt(g, 20, ty - 1, label, P["grey"], "small")
             g.rectangle((20, y + rh - 1, w, y + rh), fill=P["line"])
             y = y + rh
+        known = {}
+        for t, ic in ICONS:
+            known[tr(t)] = ic
         for label, act in appuifw.app.menu:
             if label == tr(u"Back") or label == tr(u"Send message"):
                 continue
             if top is not None:
                 y = y + 10
                 top = None
-            ic = "call"
-            if label == tr(u"Mute"):
-                ic = "mute"
-            elif label == tr(u"Unmute"):
-                ic = "bell"
+            ic = known.get(label, "call")
+            c = P["text"]
+            if ic in ("del", "exit", "block"):
+                c = P["red"]
             g.rectangle((0, y, w, y + 50), fill=P["paper"])
             self.row_press(g, 0, y, w, y + 50, act)
             icon(g, ic, 32, y + 25, P["icon"])
-            txt(g, 66, y + 31, label, P["text"], "text")
+            txt(g, 66, y + 31, label, c, "text")
             self.hit(0, max(y, 56), w, y + 50, act)
             y = y + 50
         self.total = y + self.scroll
@@ -3427,75 +3581,6 @@ class Profile(View, OldProfileView):
 
     def body_scroll(self, d):
         return OldProfileView.scroll_by(self, d)
-
-    def swipe(self, to_left, x0, y0):
-        if not to_left:
-            self.app.net.later(0, self.go_back)
-
-
-# ---------------------------------------------------------------- settings
-
-class Settings(View, OldSettingsView):
-    ROLL = "scroll"
-
-    def roll_max(self):
-        return max(self.total - self.size()[1], 0)
-
-    IC = {0: "wifi", 1: "lock", 2: "exit", 3: "info", 4: "photo", 5: "refresh", 6: "mic", 7: "bell",
-          8: "lang", 9: "del", 10: "palette", 11: "call", 12: "size", 13: "eye"}
-
-    def body(self, g, w, h):
-        P = pal()
-        g.clear(P["sec"])
-        y = 56 - self.scroll
-        lo, hi = self.roll(g, 56, h)
-        for it in self.items:
-            kind = it[0]
-            if kind == "h":
-                y = y + 8
-                g.rectangle((0, y, w, y + 38), fill=P["paper"])
-                txt(g, 20, y + 26, it[1], P["link"], "smallb")
-                y = y + 38
-            elif kind == "n":
-                y = y + 4
-                for l in wrap(g, it[1], "small", w - 40, 4):
-                    g.text((20, y + 15), l, fill=P["grey"], font=font("small"))
-                    y = y + 18
-                y = y + 6
-            else:
-                rh = 58
-                if kind == "s" or not it[2]:
-                    rh = 50
-                if y + rh > lo and y < hi:
-                    a = ("set", it[3])
-                    g.rectangle((0, y, w, y + rh), fill=P["paper"])
-                    self.row_press(g, 0, max(y, 56), w, min(y + rh, h), a)
-                    icon(g, self.IC.get(it[3], "gear"), 32, y + rh / 2, P["icon"])
-                    right = 14
-                    if kind == "s":
-                        c = P["muted"]
-                        kx = w - 52
-                        if it[2]:
-                            c = P["accent"]
-                            kx = w - 36
-                        rr(g, w - 48, y + 18, w - 18, y + 32, 7, c)
-                        disc(g, kx - 1, y + 14, 22, tgui.mix(P["paper"], 0, 25, 100))
-                        disc(g, kx, y + 15, 20, WHITE)
-                        right = 64
-                    ty = y + rh / 2 + 6
-                    if kind == "r" and it[2]:
-                        ty = y + 25
-                        txt(g, 66, y + 46, fit(g, it[2], "small", w - 80), P["grey"], "small")
-                    txt(g, 66, ty, fit(g, it[1], "text", w - 66 - right), P["text"], "text")
-                    g.rectangle((66, y + rh - 1, w, y + rh), fill=P["line"])
-                    self.hit(0, max(y, 56), w, min(y + rh, h), a)
-                y = y + rh
-        self.total = y + self.scroll + 16
-        self.still(g)
-        self.bar(g, w, tr(u"Settings"))
-
-    def body_scroll(self, d):
-        return OldSettingsView.scroll_by(self, d)
 
     def swipe(self, to_left, x0, y0):
         if not to_left:
@@ -3540,15 +3625,350 @@ class About(View, tgui.CanvasView):
 
 # ---------------------------------------------------------------- the other full screen views
 
-class Photo(View, OldPhotoView):
-    def body(self, g, w, h):
-        OldPhotoView.paint(self, g, w, h)
-        veil(g, 0, 0, w, 56, 0, 0, 110)
-        icon(g, "back", 27, 28, WHITE)
-        self.hit(0, 0, w, 56, self.go_back)
+def scaled(g, img, x, y, w, h):
+    if getattr(g, "gl", 0):
+        g.scaled(img, x, y, w, h)
+    else:
+        g.blit(img, target=(int(x), int(y), int(x + w), int(y + h)), scale=1)
 
-    def swipe(self, to_left, x0, y0):
-        self.app.net.later(0, self.go_back)
+
+class Photo(View, tgui.CanvasView):
+    """The pictures of a chat over the whole screen. Two fingers or a double tap make one bigger,
+    sideways is the next one, up or down closes."""
+    TWO = 1
+    BIG = 5.0
+    GAP = 16
+
+    def __init__(self, app, m):
+        tgui.CanvasView.__init__(self, app)
+        self.ms = []
+        for x in app.chat_messages(app.chat_key):
+            f = x.get("file")
+            if x.get("photo") and not (f and f.get("mime", "")[:6] == "video/"):
+                self.ms.append(x)
+        if m not in self.ms:
+            self.ms = [m]
+        self.at = self.ms.index(m)
+        self.pics = {}             # index -> [Image or None, 1 small or 2 the original]
+        self.fetching = {}
+        self.now = [1.0, 0.0, 0.0, 0.0, 0.0]     # zoom, its middle x y, page x, page y
+        self.to = None             # [start, seconds, from, to, then] while it moves by itself
+        self.bars = 1
+        self.fing = {}             # the fingers on the glass: 1 and 2 -> (x, y)
+        self.mode = None           # "side", "close", "pan", "pinch"
+        self.mine = 0              # 1: this touch is ours, not for a button
+        self.tapped = 0
+
+    # ------------------------------------------------ pictures
+
+    def load(self, i):
+        """The preview the chat has first, then the original."""
+        if not 0 <= i < len(self.ms) or self.fetching.has_key(i):
+            return
+        have = self.pics.get(i)
+        m = self.ms[i]
+        app = self.app
+        q = 1
+        info = m["photo"]
+        path = app.media.path(info)
+        if have is not None:
+            big = m.get("photo_file")
+            f = m.get("file")
+            if f and f.get("mime", "") in ("image/jpeg", "image/png"):
+                big = f                          # a picture sent as a file
+            if have[1] > 1 or i != self.at or not big or big["id"] == info["id"]:
+                return
+            q = 2
+            info = big
+            path = app.media_path(big)
+        self.fetching[i] = 1
+
+        def ready(img, self=self, i=i, q=q):
+            if self.fetching.has_key(i):
+                del self.fetching[i]
+            if self.app.view is not self or abs(i - self.at) > 1:
+                return
+            if img is None and q > 1:
+                self.pics[i][1] = 2              # it stays with the preview
+                return
+            self.pics[i] = [img, q]
+            self.render()
+            self.load(self.at)
+
+        def there(path, info=info, ready=ready):
+            size = None
+            if max(info.get("w", 0), info.get("h", 0)) > 2048:      # the chip's largest
+                size = (2048, 2048)
+            tgui.load_image(path, ready, size, 1)
+
+        def bad(e, ready=ready):
+            ready(None)
+        if os.path.exists(path):
+            there(path)
+        else:
+            app.client.download(info, path, there, bad)
+
+    def near_ones(self):
+        for i in self.pics.keys():
+            if abs(i - self.at) > 1:
+                del self.pics[i]
+        for i in (self.at, self.at + 1, self.at - 1):
+            self.load(i)
+
+    def let_go(self):
+        View.let_go(self)
+        self.pics = {}
+
+    def show(self):
+        View.show(self)
+        self.near_ones()
+
+    # ------------------------------------------------ painting
+
+    def fits(self, i):
+        """The size of picture i when it just fits, or None."""
+        p = self.pics.get(i)
+        if p is None or p[0] is None:
+            return None
+        w, h = self.size()
+        iw, ih = p[0].size
+        k = min(float(w) / iw, float(h) / ih)
+        return iw * k, ih * k
+
+    def body(self, g, w, h):
+        g.rectangle((0, 0, w, h), fill=0)
+        z, ox, oy, dx, dy = self.now
+        for i in (self.at - 1, self.at + 1, self.at):
+            at = dx + (i - self.at) * (w + self.GAP)
+            if not 0 <= i < len(self.ms) or abs(at) >= w:
+                continue
+            s = self.fits(i)
+            if s is None:
+                t = tr(u"Downloading picture...")
+                if self.pics.has_key(i):
+                    t = tr(u"Could not load")
+                centred(g, int(at), int(at) + w, h / 2, t, WHITE, "text")
+                continue
+            iw, ih = s
+            x = w / 2.0 + at
+            y = h / 2.0
+            if i == self.at:
+                iw = iw * z
+                ih = ih * z
+                x = x + ox
+                y = y + oy + dy
+            scaled(g, self.pics[i][0], x - iw / 2, y - ih / 2, iw, ih)
+        if self.bars and self.mode != "close":
+            self.paint_bars(g, w, h)
+
+    def paint_bars(self, g, w, h):
+        app = self.app
+        m = self.ms[self.at]
+        veil(g, 0, 0, w, 56, 0, 0, 120)
+        self.round_press(g, 27, 28, self.go_back)
+        icon(g, "back", 27, 28, WHITE)
+        self.hit(0, 0, 54, 56, self.go_back)
+        txt(g, 66, 25, fit(g, to_u(m["from"]), "head", w - 90), WHITE, "head", None)
+        t = to_u(time.strftime("%d.%m.%Y ", time.gmtime(m["date"] + app.tz))) + app.hhmm(m["date"])
+        if len(self.ms) > 1:
+            t = tr(u"%d of %d") % (self.at + 1, len(self.ms)) + u"  " + t
+        txt(g, 66, 45, t, 0xC8CDD2, "small", None)
+        lines = []
+        if m["text"]:
+            lines = wrap(g, m["text"], "text", w - 32, 5)
+        bh = 56
+        if lines:
+            bh = bh + len(lines) * 22 + 10
+        veil(g, 0, h - bh, w, h, 0, 0, 120)
+        y = h - bh + 24
+        for l in lines:
+            txt(g, 16, y, l, WHITE, "text", None)
+            y = y + 22
+        x = w / 6
+        for ic, act in (("fwd", app.forward_message), ("save", app.save_photo),
+                        ("del", self.delete)):
+            k = Tap((self, ic), lambda act=act, m=m: act(m))
+            self.round_press(g, x, h - 28, k)
+            icon(g, ic, x, h - 28, WHITE)
+            self.hit(x - w / 6, h - 56, x + w / 6, h, k)
+            x = x + w / 3
+
+    def delete(self, m):
+        app = self.app
+        app.back_to_chat()
+        app.delete_message(m)
+
+    # ------------------------------------------------ moving by itself
+
+    def move(self, to, secs=0.2, then=None):
+        self.to = [time.time(), secs, self.now, to, then]
+        self.step()
+
+    def step(self):
+        t = self.to
+        if t is None or self.app.view is not self:
+            return
+        f = min((time.time() - t[0]) / t[1], 1.0)
+        k = 1 - (1 - f) ** 3
+        self.now = map(lambda a, b, k=k: a + (b - a) * k, t[2], t[3])
+        if f < 1:
+            self.later("atimer", 0.01, self.step)
+        else:
+            self.to = None
+            if t[4] is not None:
+                t[4]()
+        self.render()
+
+    def inside(self, z, ox, oy):
+        """The place next to that where the picture still covers the screen, or is centred."""
+        w, h = self.size()
+        s = self.fits(self.at) or (w, h)
+        rx = max((s[0] * z - w) / 2, 0)
+        ry = max((s[1] * z - h) / 2, 0)
+        return [z, max(-rx, min(ox, rx)), max(-ry, min(oy, ry)), 0.0, 0.0]
+
+    def turn_page(self, by):
+        w = self.size()[0]
+
+        def there(self=self, by=by):
+            self.at = self.at + by
+            self.now = [1.0, 0.0, 0.0, 0.0, 0.0]
+            self.near_ones()
+        self.move([1.0, 0.0, 0.0, -by * float(w + self.GAP), 0.0], 0.2, there)
+
+    # ------------------------------------------------ fingers
+
+    def pointer(self, kind, x, y):
+        if kind == "down":
+            self.mine = self.pop is None and tgui.hit_find(self.hits, x, y) is None
+        if not self.mine:
+            if kind[-1] != "2":
+                View.pointer(self, kind, x, y)
+            return
+        n = 1
+        if kind[-1] == "2":
+            n = 2
+            kind = kind[:-1]
+        now = time.time()
+        if kind == "down":
+            if self.to is not None:              # stopped on its way
+                if self.to[4] is not None:
+                    self.now = self.to[3]
+                    self.to[4]()
+                self.to = None
+            self.fing[n] = (x, y)
+            if n == 1:
+                self.mode = None
+                self.t0 = now
+            if len(self.fing) == 2:
+                self.mode = "pinch"
+            self.hold()
+        elif kind == "drag" and self.fing.has_key(n):
+            self.fing[n] = (x, y)
+            self.drag(now)
+            self.frame()
+        elif kind == "up" and self.fing.has_key(n):
+            del self.fing[n]
+            if self.fing:                        # the other finger goes on alone
+                self.mode = "pan"
+                self.hold()
+            else:
+                self.lift(x, y, now)
+                self.render()
+
+    def hold(self):
+        """Where fingers and picture are now: drag() counts from here."""
+        self.f0 = self.fing.copy()
+        self.n0 = self.now[:]
+        self.trail = []
+
+    def drag(self, now):
+        w, h = self.size()
+        z, ox, oy, dx, dy = self.n0
+        if self.mode == "pinch":
+            (ax, ay), (bx, by) = self.f0[1], self.f0[2]
+            (cx, cy), (ex, ey) = self.fing[1], self.fing[2]
+            d0 = max(math.sqrt((ax - bx) ** 2 + (ay - by) ** 2), 20.0)
+            k = math.sqrt((cx - ex) ** 2 + (cy - ey) ** 2) / d0
+            k = max(0.6 / z, min(k, self.BIG * 1.3 / z))
+            # the point between the fingers stays between them
+            mx = (ax + bx) / 2.0 - w / 2.0
+            my = (ay + by) / 2.0 - h / 2.0
+            self.now = [z * k, (cx + ex) / 2.0 - w / 2.0 - (mx - ox) * k,
+                        (cy + ey) / 2.0 - h / 2.0 - (my - oy) * k, 0.0, 0.0]
+            return
+        n = self.fing.keys()[0]
+        mx = self.fing[n][0] - self.f0[n][0]
+        my = self.fing[n][1] - self.f0[n][1]
+        if self.mode is None:
+            if max(abs(mx), abs(my)) < tgui.TAP_SLOP:
+                return
+            if z > 1.01:
+                self.mode = "pan"
+            elif abs(mx) > abs(my):
+                self.mode = "side"
+            else:
+                self.mode = "close"
+        self.trail.append((now, mx, my))
+        if len(self.trail) > 6:
+            del self.trail[0]
+        if self.mode == "pan":
+            self.now = [z, ox + mx, oy + my, 0.0, 0.0]
+        elif self.mode == "side":
+            if (mx > 0 and self.at == 0) or (mx < 0 and self.at == len(self.ms) - 1):
+                mx = mx / 3
+            self.now = [z, ox, oy, float(mx), 0.0]
+        else:
+            self.now = [z, ox, oy, 0.0, float(my)]
+
+    def lift(self, x, y, now):
+        w, h = self.size()
+        z, ox, oy, dx, dy = self.now
+        vx = vy = 0
+        if self.mode is not None and self.trail and now - self.trail[-1][0] < 0.1:
+            a, b = self.trail[0], self.trail[-1]
+            if b[0] - a[0] > 0.01:
+                vx = (b[1] - a[1]) / (b[0] - a[0])
+                vy = (b[2] - a[2]) / (b[0] - a[0])
+        mode = self.mode
+        self.mode = None
+        if mode is None:
+            if now - self.t0 < 0.4:
+                self.tap(x, y, now)
+            return
+        if mode == "side":
+            by = 0
+            if (dx < -w * 0.3 or vx < -350) and dx < 0 and self.at < len(self.ms) - 1:
+                by = 1
+            elif (dx > w * 0.3 or vx > 350) and dx > 0 and self.at > 0:
+                by = -1
+            if by:
+                self.turn_page(by)
+                return
+        elif mode == "close" and (abs(dy) > 110 or abs(vy) > 700):
+            self.app.net.later(0, self.app.back_to_chat)
+            return
+        z = max(1.0, min(z, self.BIG))
+        k = z / self.now[0]
+        self.move(self.inside(z, ox * k + vx * 0.18, oy * k + vy * 0.18), 0.25)
+
+    def tap(self, x, y, now):
+        if now - self.tapped < 0.35:             # twice: bigger there, or back
+            self.tapped = 0
+            self.stop_timer("ptimer")
+            z, ox, oy = self.now[:3]
+            if z > 1.01:
+                self.move([1.0, 0.0, 0.0, 0.0, 0.0])
+            else:
+                w, h = self.size()
+                self.move(self.inside(2.5, (w / 2.0 - x) * 1.5, (h / 2.0 - y) * 1.5))
+            return
+        self.tapped = now
+
+        def once(self=self):
+            self.bars = not self.bars
+            self.render()
+        self.later("ptimer", 0.3, once)
 
 
 class Film(View, tgui.CanvasView):
@@ -3701,11 +4121,12 @@ class Film(View, tgui.CanvasView):
         """Lies the screen down for a wide video, or stands it up; then() afterwards."""
         self.turned = not self.turned
         try:
-            appuifw.app.orientation = self.turned and "landscape" or "portrait"
+            if not glview.WIDE[0]:
+                appuifw.app.orientation = self.turned and "landscape" or "portrait"
         except:
             self.app.log("turn: not possible")
         self.awake()
-        self.tries = 20
+        self.tries = (20, 0)[glview.WIDE[0]]
         self.then = then
         self.turning()
 
@@ -3762,6 +4183,7 @@ class Gallery(View, tgui.CanvasView):
     """The phone's photos and videos, newest first: tap to pick, then send."""
     ROLL = "px"
     SIDE = 118
+    ONE = 0                    # 1: one tap on a photo is the answer (tgsets.PickPhoto)
 
     def __init__(self, app, key):
         tgui.CanvasView.__init__(self, app)
@@ -3794,6 +4216,8 @@ class Gallery(View, tgui.CanvasView):
         rows = []
         if self.finder is not None:
             rows = self.finder.rows
+            if self.ONE:
+                rows = filter(lambda r: not r[2], rows)
         n = len(rows)
         foot = 0
         if self.picked:
@@ -3836,8 +4260,11 @@ class Gallery(View, tgui.CanvasView):
             rr(g, w - 12 - bw, y + 20, w - 12, y + 42, 11, WHITE)
             centred(g, w - 12 - bw, w - 12, y + 36, c, P["accent"], "smallb")
             self.hit(w - 84, y - 30, w, h, self.send)
-        self.bar(g, w, tr(u"Gallery"), n and tr(u"Photos and videos: %d") % n or None,
-                 [("file", self.files)])
+        if self.ONE:
+            self.bar(g, w, tr(u"Choose a photo"))
+        else:
+            self.bar(g, w, tr(u"Gallery"), n and tr(u"Photos and videos: %d") % n or None,
+                     [("file", self.files)])
 
     def cell(self, g, x, y, S, row):
         P = pal()
@@ -3859,7 +4286,7 @@ class Gallery(View, tgui.CanvasView):
             disc(g, x + S - 30, y + 4, 26, P["accent"])
             centred(g, x + S - 30, x + S - 4, y + 22, unicode(str(self.picked.index(path) + 1)),
                     WHITE, "smallb")
-        else:
+        elif not self.ONE:
             glass(g, x + S - 30, y + 4, 26, 0, 70)
             icon(g, "ring", x + S - 17, y + 17, WHITE)
         if y + S > 56:
@@ -3905,6 +4332,9 @@ class VideoNote(View, tgui.CanvasView):
     GPU = 0
     D = 300
     TOP = 90
+    if glview.WIDE[0]:          # the E6's screen is less high
+        D = 210
+        TOP = 64
 
     def __init__(self, app, key):
         tgui.CanvasView.__init__(self, app)
@@ -3919,10 +4349,14 @@ class VideoNote(View, tgui.CanvasView):
         self.rec.cam.set_self_box((self.D, self.D))
 
     def open(self):
+        glview.STAGE.trim()
         self.rec.open()
         self.tick()
 
     def new(self):
+        if self.rec.cam.refused == 1:
+            self.rec.cam.refused = 2
+            self.app.show_toast(tr(u"Switch camera"), tr(u"Another app is using that camera."))
         if self.app.view is self:
             self.render()
 
@@ -4069,6 +4503,212 @@ class VideoNote(View, tgui.CanvasView):
         if self.state == "ready":
             right = [("file", self.app.video_from_file)]
         self.bar(g, w, tr(u"Video message"), self.app.client.short_name(self.chat), right)
+
+
+class CameraShot(VideoNote):
+    """The camera of a chat: a photo or a video, looked at once and sent."""
+    TOP = 56
+    BOX = (360, 480)
+    if glview.WIDE[0]:
+        BOX = (360, 310)
+    mode = "photo"                      # or "video"
+    photo = None                        # the photo that waits to be sent
+    caption = u""
+
+    def __init__(self, app, key):
+        VideoNote.__init__(self, app, key)
+        cam = self.rec.cam
+        cam.size = (640, 480)
+        cam.kbps = 1000
+        cam.set_self_box(self.BOX)
+
+    def open(self):
+        glview.STAGE.trim()
+        self.rec.open(videonote.callvideo.CAM_REAR)
+        self.tick()
+
+    def picture_now(self):
+        f = self.rec.cam.frame()
+        if f is not None:
+            self.shown = f[0]
+        return self.shown
+
+    def flip(self):
+        self.shown = None
+        VideoNote.flip(self)
+
+    def swap(self):
+        if self.state == "ready":
+            self.mode = self.mode == "photo" and "video" or "photo"
+            self.draw()
+
+    def begin(self):
+        if self.mode == "video":
+            VideoNote.begin(self)
+        elif self.state == "ready" and self.rec.live():
+            self.state = "work"
+            self.gen = self.gen + 1
+            self.rec.cam.shot = self.taken
+            self.rec.cam.send("J " + self.rec.base + ".j")
+            self.draw()
+            self.app.net.later(15, lambda self=self, gen=self.gen: self.late(gen))
+
+    def late(self, gen):
+        if gen == self.gen and self.state == "work" and self.app.view is self:
+            self.failed()
+
+    def failed(self):
+        self.gen = self.gen + 1
+        self.rec.cam.shot = None
+        self.state = "ready"
+        self.app.show_toast(tr(u"Camera"), tr(u"The photo could not be taken."))
+        self.draw()
+
+    def taken(self, err, turn):
+        """The helper has written the photo: upright and 1280 points long, then shown."""
+        if self.state != "work" or self.app.view is not self:
+            return
+        if err:
+            self.failed()
+            return
+        raw = to_u(self.rec.base + ".j")
+        out = to_u(self.rec.base + ".jpg")
+        gen = self.gen
+
+        def made(ok, self=self, out=out, gen=gen):
+            self.app.net.later(0, lambda self=self, ok=ok, out=out, gen=gen:
+                               self.app.safe(self.look, ok, out, gen))
+        exif = fileinfo.exif_turn(raw)
+        self.app.log("photo: turned by %d (the file says %d)" % (exif or turn, exif))
+        gallery.shrink(raw, out, 1280, made, 1, exif or turn)
+
+    def look(self, ok, out, gen):
+        if gen != self.gen or self.app.view is not self:
+            return
+        voice.remove(self.rec.base + ".j")
+        if not ok:
+            self.failed()
+            return
+        import tgplay
+
+        def ready(err, w, h, self=self, gen=gen, tgplay=tgplay):
+            if gen != self.gen or self.app.view is not self:
+                return
+            if not err:
+                im = graphics.Image.new((w, h), "RGB16")
+                tgplay.paint(im)
+                self.last = im
+            else:
+                self.last = self.shown
+            self.gen = gen + 1
+            self.photo = out
+            self.state = "review"
+            self.draw()
+        side = self.BOX[1]
+        if self.rec.cam.shape()[0] > self.rec.cam.shape()[1]:
+            side = self.BOX[0]
+        tgplay.thumb(out, side, 0, ready, 1)
+
+    def drop(self):
+        if self.photo is None:
+            self.app.close_note()
+            return
+        self.photo = self.last = None           # the camera still runs: the next try
+        self.caption = u""
+        self.state = "ready"
+        self.draw()
+
+    def write(self):
+        t = appuifw.query(tr(u"Caption"), "text", self.caption)
+        if t is not None:
+            self.caption = t.strip()[:1000]
+        self.draw()
+
+    def send(self):
+        if self.state != "review":
+            return
+        if self.photo is not None:
+            self.app.send_note(self, self.photo, tr(u"Photo"), None, self.caption)
+        else:
+            self.app.send_note(self, self.rec.path, tr(u"Video"), None, self.caption)
+
+    def close(self, keep=0):
+        VideoNote.close(self, keep)
+        if keep and self.photo is not None:
+            voice.remove(self.rec.path)
+
+    def body(self, g, w, h):
+        P = pal()
+        g.clear(0)
+        bw, bh = self.BOX
+        im = self.last
+        if im is None:
+            im = self.picture_now()
+        c = self.app.voice.clip("note")
+        secs = self.ms / 1000.0
+        if im is None:
+            t = tr(u"Starting the camera...")
+            if self.rec.broken():
+                t = tr(u"The camera is not available.")
+            centred(g, 0, w, self.TOP + bh / 2, t, P["grey"], "text")
+        else:
+            iw, ih = im.size
+            x = (w - iw) / 2
+            y = self.TOP + (bh - ih) / 2
+            g.blit(im, target=(x, y))
+            if c is not None and c.out:
+                g.hole(x, y, iw, ih, 0)
+        if c is not None:
+            secs = max(c.total() - c.pos(), 0) / 1000.0
+        if self.state == "rec":
+            secs = self.rec.seconds()
+        mid = (self.TOP + bh + h) / 2
+        if self.state in ("ready", "rec"):
+            live = self.rec.live()
+            colour = self.mode == "video" and P["red"] or WHITE
+            disc(g, w / 2 - 36, mid - 36, 72, WHITE)
+            disc(g, w / 2 - 30, mid - 30, 60, 0)
+            if self.state == "rec":
+                rr(g, w / 2 - 13, mid - 13, w / 2 + 13, mid + 13, 5, P["red"])
+                self.hit(w / 2 - 50, mid - 40, w / 2 + 50, h, self.finish)
+            else:
+                disc(g, w / 2 - 27, mid - 27, 54, live and colour or P["muted"])
+                self.hit(w / 2 - 50, mid - 40, w / 2 + 50, h, self.begin)
+                x = 12
+                for m, t in (("photo", tr(u"Photo")), ("video", tr(u"Video"))):
+                    on = m == self.mode
+                    tw = width(g, t, "smallb")
+                    if on:
+                        rr(g, x, mid - 14, x + tw + 14, mid + 14, 14, P["sec"])
+                    txt(g, x + 7, mid + 5, t, on and P["link"] or WHITE, "smallb")
+                    x = x + tw + 14
+                self.hit(0, mid - 40, w / 2 - 50, h, self.swap)
+                if live:
+                    icon(g, "flip30", w - 52, mid, WHITE)
+                    self.hit(w - 100, mid - 40, w, h, self.flip)
+        elif self.state == "work":
+            centred(g, 0, w, mid + 6, tr(u"Preparing..."), P["grey"], "text")
+        else:
+            if self.photo is None:
+                if c is None or not c.on:
+                    glass(g, w / 2 - 36, self.TOP + bh / 2 - 36, 72, 0, 110)
+                    icon(g, "play", w / 2, self.TOP + bh / 2, WHITE)
+                self.hit(0, self.TOP, w, self.TOP + bh, self.watch)
+            t = self.caption or tr(u"Add a caption...")
+            txt(g, 20, mid + 6, fit(g, t, "text", w - 110), self.caption and WHITE or P["grey"], "text")
+            self.hit(0, self.TOP + bh, w - 84, h, self.write)
+            disc(g, w - 68, mid - 28, 56, P["accent"])
+            icon(g, "send", w - 39, mid, WHITE)
+            self.hit(w - 84, mid - 34, w, h, self.send)
+        sub = None
+        if self.state == "rec" or (self.state == "review" and self.photo is None):
+            sub = u"%d:%02d" % (int(secs) / 60, int(secs) % 60)
+        elif self.mode == "video" and self.state == "ready":
+            sub = tr(u"Up to one minute")
+        right = []
+        if self.state == "review" and self.photo is not None:
+            right = [("del", self.drop)]
+        self.bar(g, w, self.app.client.short_name(self.chat), sub, right)
 
 
 class Media(OldMedia):
@@ -4282,19 +4922,20 @@ class CallScreen(View, OldCallView):
         status = self.state_text(cs)
         live = self.live()
         vid = live and app.call_video_on()
+        by = h - 118
+        vh = min(300, by - 130)             # less on the E6
         peer = None
         if live and app.call_peer_video():
             peer = app.call_peer_frame()
             swap = self.swap and vid
             for name_, box in (("set_peer_box", swap and SMALL or (w, h)),
-                               ("set_self_box", peer is None and (w - 40, 300) or
+                               ("set_self_box", peer is None and (w - 40, vh) or
                                 swap and (w, h) or SMALL)):
                 f = getattr(app.call_video, name_, None)
                 if f is not None:
                     f(box)
         elif vid:
-            app.call_video.set_self_box((w - 40, 300))
-        by = h - 118
+            app.call_video.set_self_box((w - 40, vh))
         if peer is not None:
             big, small = peer, None
             if vid:
@@ -4321,10 +4962,10 @@ class CallScreen(View, OldCallView):
             txt(g, 66, 25, fit(g, name, "head", w - 80), WHITE, "head")
             txt(g, 66, 45, fit(g, status, "small", w - 80), WHITE, "small")
         else:
-            y = 100
+            y = min(100, by - 296)
             if vid:
-                self.picture(g, app.call_video.frame(), 20, 58, w - 40, 300)
-                y = 392
+                self.picture(g, app.call_video.frame(), 20, 58, w - 40, vh)
+                y = vh + 92
             else:
                 glass(g, w / 2 - 84, y, 168, WHITE, 26)
                 glass(g, w / 2 - 72, y + 12, 144, WHITE, 40)
@@ -4394,8 +5035,6 @@ def install():
     tgui.ChatListView = ChatList
     tgui.ChatView = Chat
     tgui.ProfileView = Profile
-    tgui.SettingsView = Settings
-    tgui.PhotoView = Photo
     tgui.RecordView = Record
     tgui.CallView = CallScreen
     import callvideo

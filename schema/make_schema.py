@@ -41,6 +41,23 @@ messages.checkChatInvite messages.importChatInvite
 auth.exportLoginToken auth.importLoginToken
 messages.getForumTopics messages.getReplies messages.readDiscussion channels.exportMessageLink
 messages.getAllStickers messages.getStickerSet
+messages.getRecentStickers messages.saveRecentSticker messages.clearRecentStickers
+messages.getFavedStickers messages.faveSticker messages.installStickerSet
+messages.uninstallStickerSet messages.reorderStickerSets messages.toggleStickerSets
+messages.getFeaturedStickers messages.searchStickerSets messages.getArchivedStickers
+account.updateProfile account.updateUsername account.checkUsername account.updateBirthday
+photos.uploadProfilePhoto photos.updateProfilePhoto
+account.getAuthorizations account.resetAuthorization auth.resetAuthorizations
+account.setAuthorizationTTL account.getPrivacy account.setPrivacy
+account.getAccountTTL account.setAccountTTL
+contacts.block contacts.unblock contacts.getBlocked contacts.importContacts contacts.addContact
+contacts.deleteContacts
+messages.updateDialogFilter messages.updateDialogFiltersOrder
+messages.createChat messages.addChatUser messages.editChatTitle
+channels.createChannel channels.inviteToChannel channels.updateUsername channels.editTitle
+channels.deleteChannel channels.getParticipants channels.editPhoto messages.editChatPhoto
+messages.toggleDialogPin messages.markDialogUnread folders.editPeerFolders messages.deleteHistory
+channels.deleteHistory messages.updatePinnedMessage messages.exportChatInvite
 """.split()
 
 LINE = re.compile(r"^([a-zA-Z0-9_.]+)#([0-9a-f]+)\s*(.*?)\s*=\s*([^;]+);")

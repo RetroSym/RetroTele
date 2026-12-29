@@ -50,7 +50,7 @@ static RFs gFs;
 static TFileName gLogPath[3];
 static TInt gLogN = 0;
 static TBool gLogOk = EFalse;
-#define TGV_HELPER_VERSION "0.36.1"
+#define TGV_HELPER_VERSION "0.38.0"
 
 static void Log(TRefByValue<const TDesC8> aFmt, ...)
 {
@@ -1063,6 +1063,7 @@ private:
 };
 
 // ---------------------------------------------------------------- encoder
+static TBool gFilm = EFalse;      // command U 2: filmed to a file (F), not for a call
 static TInt gSide = 0;            // command U: Nokia 808, see CCam::Open
 static const TInt KPool = 2;      // at most 2 frames in the encoder: later ones are dropped
 
@@ -1149,8 +1150,8 @@ public:
         CleanupStack::PopAndDestroy(info);
         Log(_L8("step enc: SetSourceMemoryL %d fps const=1 realtime=1"), aFps);
         iRec->SetSourceMemoryL((TReal)aFps, ETrue, ETrue);
-        // square = a video message: its file can only begin at an IDR, so they come often
-        TReal idrs = aSz.iWidth == aSz.iHeight ? 2.0 : 0.2;
+        // a file can only begin at an IDR and the chip makes none on request, so they come often
+        TReal idrs = gFilm ? 2.0 : 0.2;
         Log(_L8("step enc: SetMinRandomAccessRate %d/10 a second (more on PLI)"), (TInt)(idrs * 10));
         iRec->SetMinRandomAccessRate(idrs);
         Log(_L8("step enc: Initialize"));
@@ -1281,7 +1282,7 @@ static void MapPlane(const TUint8* aSrc, TInt aSw, TInt aSh, TUint8* aDst, TInt 
 // Nokia's ECamUIOrientationOverrideCustomAPI.h (not in the SDK): the wsini screen mode, before Reserve()
 class MUiOrientation { public: virtual void SetOrientationModeL(TInt aMode) = 0; };
 
-class CCam : public CBase, public MCameraObserver
+class CCam : public CBase, public MCameraObserver, public MCameraObserver2
 {
 public:
     CCamera* iCam;
@@ -1293,7 +1294,7 @@ public:
     TInt iRot, iSw, iSh;
     TUint8* iYuv;
 
-    CCam() { iVf = EFalse; iYuv = NULL; }
+    CCam() { iVf = EFalse; iYuv = NULL; iShotPath = NULL; }
     ~CCam() { Close(); }
 
     // Reserve + PowerOn + size/rate choice. aW/aH: wanted size (exact, else the largest smaller one).
@@ -1305,7 +1306,13 @@ public:
         TInt outW = aW, outH = aH;
         if (iRot == 90 || iRot == 270) { aW = outH; aH = outW; }     // the shape at the sensor
         Log(_L8("step cam%d: NewL"), aIdx);
-        TRAPD(ne, iCam = CCamera::NewL(*this, aIdx));
+        // with the highest priority: another program that sits on the camera has to give way
+        TRAPD(ne, iCam = CCamera::NewL(static_cast<MCameraObserver2&>(*this), aIdx, 100));
+        if (ne != KErrNone || !iCam) {
+            Log(_L8("cam%d NewL with priority err=%d, plain now"), aIdx, ne);
+            iCam = NULL;
+            TRAP(ne, iCam = CCamera::NewL(static_cast<MCameraObserver&>(*this), aIdx));
+        }
         if (ne != KErrNone || !iCam) { Log(_L8("cam%d NewL err=%d"), aIdx, ne); return ne ? ne : KErrNotFound; }
         if (gSide && aIdx == 0) {
             // Belle turns the rear picture upright by cutting a wide strip out of the sensor's view.
@@ -1316,7 +1323,7 @@ public:
             Log(_L8("cam%d whole view err=%d"), aIdx, oe);
         }
         TInt tries = 0;
-        for (; tries < 4; tries++) {
+        for (; tries < 6; tries++) {
             iReserved = 0; iReserveErr = 0;
             Log(_L8("step cam%d: Reserve (try %d)"), aIdx, tries + 1);
             iCam->Reserve();
@@ -1324,12 +1331,12 @@ public:
             Log(_L8("cam%d reserve done=%d err=%d"), aIdx, (TInt)iReserved, iReserveErr);
             if (iReserved && iReserveErr == KErrNone) break;
             if (gQuit) return KErrAbort;
-            if (iReserved && iReserveErr != KErrInUse) return iReserveErr;
+            if (iReserved && iReserveErr != KErrInUse && iReserveErr != KErrAccessDenied) return iReserveErr;
             if (!iReserved) return KErrTimedOut;
             iReserved = 0;
             gPump->Run(500, &iReserved);       // wait a bit before retrying -14
         }
-        if (tries >= 4) return KErrInUse;
+        if (tries >= 6) return iReserveErr;
         iIsReserved = ETrue;
         iPowered = 0; iPowerErr = 0;
         Log(_L8("step cam%d: PowerOn"), aIdx);
@@ -1400,6 +1407,58 @@ public:
         return KErrNone;
     }
 
+    // a photo into aPath; the moving picture stands still meanwhile and goes on afterwards
+    volatile TInt iShot; TInt iShotErr; const TDesC* iShotPath;
+    TInt Shoot(const TDesC& aPath)
+    {
+        if (iVf || !iPoweredOn) return KErrNotReady;
+        TCameraInfo ci;
+        iCam->CameraInfo(ci);
+        CCamera::TFormat f = (ci.iImageFormatsSupported & CCamera::EFormatExif) ? CCamera::EFormatExif : CCamera::EFormatJpeg;
+        // the smallest 4:3 one with 1600 points or more (sent with 1280), else the largest
+        TInt best = -1, bestW = 0;
+        for (TInt s = 0; s < ci.iNumImageSizesSupported; s++) {
+            TSize z;
+            iCam->EnumerateCaptureSizes(z, s, f);
+            Log(_L8("  cam%d photo size[%d]=%dx%d"), iIdx, s, z.iWidth, z.iHeight);
+            if (z.iWidth * 3 != z.iHeight * 4) continue;
+            if (best < 0 || (bestW < 1600 ? z.iWidth > bestW : (z.iWidth >= 1600 && z.iWidth < bestW))) { best = s; bestW = z.iWidth; }
+        }
+        if (best < 0) best = 0;
+        if (iCapturing) { iCapturing = EFalse; iCam->StopVideoCapture(); }
+        iShot = 0; iShotErr = KErrNone; iShotPath = &aPath;
+        TRAPD(e, iCam->PrepareImageCaptureL(f, best));
+        Log(_L8("cam%d photo: formats=0x%x, format=0x%x, size %d (%d wide), prepare err=%d"), iIdx,
+            (TInt)ci.iImageFormatsSupported, (TInt)f, best, bestW, e);
+        if (e == KErrNone) {
+            iCam->CaptureImage();
+            gPump->Run(8000, &iShot);
+            e = iShot ? iShotErr : KErrTimedOut;
+            if (!iShot) iCam->CancelCaptureImage();
+        }
+        iShotPath = NULL;
+        Log(_L8("cam%d photo err=%d"), iIdx, e);
+        if (!gQuit) {
+            TInt b = Begin();
+            if (b != KErrNone) { Err(); HSet(TGV_W_STATE, 3); }
+            else if (gEncoder) gEncoder->KeyFrame();
+        }
+        return e;
+    }
+    void Photo(const TDesC8* aD, TInt aErr)
+    {
+        if (!iShotPath || iShot) return;
+        if (!aErr && !aD) aErr = KErrNotFound;
+        if (!aErr) {
+            RFile f;
+            aErr = f.Replace(gFs, *iShotPath, EFileWrite);
+            if (!aErr) { aErr = f.Write(*aD); f.Close(); }
+            Log(_L8("cam%d photo %d bytes, write err=%d"), iIdx, aD->Length(), aErr);
+        }
+        iShotErr = aErr;
+        iShot = 1;
+    }
+
     // viewfinder bitmap mode (instead of video capture): frames converted to YUV420 in software
     TInt BeginViewFinder()
     {
@@ -1449,6 +1508,34 @@ public:
         iCam = NULL;
     }
 
+    // MCameraObserver2
+    void HandleEvent(const TECAMEvent& aE)
+    {
+        if (aE.iEventType == KUidECamEventReserveComplete) ReserveComplete(aE.iErrorCode);
+        else if (aE.iEventType == KUidECamEventPowerOnComplete) PowerOnComplete(aE.iErrorCode);
+        else if (aE.iEventType == KUidECamEventCameraNoLongerReserved) Log(_L8("cam%d taken by another program"), iIdx);
+    }
+    void ViewFinderReady(MCameraBuffer& aB, TInt aErr)
+    {
+        if (!aErr) { TRAPD(e, ViewFinderFrameReady(aB.BitmapL(0))); if (e) Err(); }
+        aB.Release();
+    }
+    void ImageBufferReady(MCameraBuffer& aB, TInt aErr)
+    {
+        TDesC8* d = NULL;
+        if (!aErr) TRAP(aErr, d = aB.DataL(0));
+        Photo(d, aErr);
+        aB.Release();
+    }
+    void VideoBufferReady(MCameraBuffer& aB, TInt aErr)
+    {
+        TDesC8* d = NULL;
+        if (!aErr) TRAP(aErr, d = aB.DataL(0));
+        if (aErr) { if (Err() <= 5) Log(_L8("cam frame err=%d"), aErr); }
+        else if (d && iCapturing) { gSt.iCap++; Picture(*d); }
+        aB.Release();
+    }
+
     // MCameraObserver
     void ReserveComplete(TInt aErr) { iReserveErr = aErr; iReserved = 1; }
     void PowerOnComplete(TInt aErr) { iPowerErr = aErr; iPowered = 1; }
@@ -1492,7 +1579,7 @@ public:
         aB.UnlockHeap();
         Deliver(iYuv, iW * iH * 3 / 2);
     }
-    void ImageReady(CFbsBitmap* aB, HBufC8* aD, TInt) { delete aB; delete aD; }
+    void ImageReady(CFbsBitmap* aB, HBufC8* aD, TInt aErr) { Photo(aD, aErr); delete aB; delete aD; }
     void FrameBufferReady(MFrameBuffer* aB, TInt aErr)
     {
         if (aErr != KErrNone) { if (Err() <= 5) Log(_L8("cam frame err=%d"), aErr); if (aB) aB->Release(); return; }
@@ -1501,17 +1588,23 @@ public:
         TDesC8* d = NULL;
         TRAPD(err, d = aB->DataL(0));
         if (err || !d) { Err(); aB->Release(); return; }
-        if (iMap && d->Length() >= iSw * iSh * 3 / 2) {
-            const TUint8* s = d->Ptr();
+        Picture(*d);
+        aB->Release();
+    }
+
+    // a picture from the camera: turned and cut to the size sent
+    void Picture(const TDesC8& d)
+    {
+        if (iMap && d.Length() >= iSw * iSh * 3 / 2) {
+            const TUint8* s = d.Ptr();
             TInt sn = iSw * iSh, n = iW * iH;
             MapPlane(s, iSw, iSh, iYuv, iW, iH, iRot);
             MapPlane(s + sn, iSw / 2, iSh / 2, iYuv + n, iW / 2, iH / 2, iRot);
             MapPlane(s + sn + sn / 4, iSw / 2, iSh / 2, iYuv + n + n / 4, iW / 2, iH / 2, iRot);
             Deliver(iYuv, n * 3 / 2);
         } else {
-            Deliver(d->Ptr(), d->Length());
+            Deliver(d.Ptr(), d.Length());
         }
-        aB->Release();
     }
 };
 static CCam* gCam;
@@ -1621,7 +1714,7 @@ static void StartPipeline(TInt aW, TInt aH, TInt aFps, TInt aKbps, TInt aCam)
     if (aH < 16 || aH > TGV_CAM_H) aH = 144;
     if (aFps < 1 || aFps > 30) aFps = 15;
     if (aKbps < 16 || aKbps > 2000) aKbps = 128;
-    if (aCam < 0 || aCam > 1) aCam = 0;
+    if (aCam < 0 || aCam >= CCamera::CamerasAvailable()) aCam = 0;      // some phones have no front camera
     gAskW = aW; gAskH = aH;
     gW = CamW(aCam); gHt = CamH(aCam); gFps = aFps; gKbps = aKbps; gCamIdx = aCam;
     HSet(TGV_W_STATE, 0);
@@ -2063,8 +2156,17 @@ static void Exec(const TDesC8& aCmd)
         }
         break;
     }
+    case 'J': {
+        TFileName p;
+        p.Copy(aCmd.Mid(1).Left(p.MaxLength()));
+        p.TrimAll();
+        TInt e = gCam ? gCam->Shoot(p) : KErrNotReady;
+        Status(_L8("J %d %d"), e, gRot[gCamIdx == 1]);      // and how far it has to be turned
+        break;
+    }
     case 'U':
         gSide = v[0] ? 1 : 0;
+        gFilm = v[0] == 2;
         break;
     case 'L':
         gLoopDec = v[0] ? 1 : 0;

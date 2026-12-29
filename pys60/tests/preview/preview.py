@@ -372,7 +372,7 @@ _v.state = "review"; _v.draw(); snap("10d-review")
 app.view = _old
 app.view_profile(); app.net.run(); app.view.draw(); app.net.run()
 snap("9-profile")
-app.show_settings(); app.view.draw()
+app.settings(); app.view.draw()
 snap("9b-settings")
 import filepick
 ft = os.path.join(TMP, "ft") + "/"

@@ -30,7 +30,7 @@ class App(retrotele.App):
         self.net = Net(); self.client = Client(); self.view = None; self.screen = "chat"
         self.chat_key = "u1"; self.upload = None; self.queue = None; self.busy = u""; self.focused = 1
         self.media = type("M", (), {"folder": TMP})(); self.voice = voice.Player(self)
-        self.toasts = []; self.logs = []; self.call_timer = 0; self.call_gen = 0
+        self.toasts = []; self.downloads = {}; self.logs = []; self.call_timer = 0; self.call_gen = 0
     def log(self, m): self.logs.append(m)
     def redraw(self): pass
     def set_screen(self, m): pass

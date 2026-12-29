@@ -1,0 +1,15 @@
+// tgstick.exe: sticker converter, built with GCC 16 (..\build.sh), Symbian^3 and Belle only.
+TARGET          tgstick.exe
+TARGETTYPE      exe
+UID             0x100039CE 0xE7A3D52B
+SECUREID        0xE7A3D52B
+VENDORID        0
+CAPABILITY      ReadUserData WriteUserData
+EPOCSTACKSIZE   0x14000
+EPOCHEAPSIZE    0x100000 0x4000000
+SOURCEPATH      ..
+SOURCE          main.cpp
+#include "stdcxx.mmh"
+SYSTEMINCLUDE   \epoc32\include\platform
+STATICLIBRARY   tgstickcore.lib
+LIBRARY         efsrv.lib

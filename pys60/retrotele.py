@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.37.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.38.0"  # single source of truth: build_sis.sh reads this
 SUPPORT = "https://github.com/RetroSym/RetroTele#support"      # shown in About, also as a QR code
 APP = u"RetroTele"
 
@@ -217,6 +217,17 @@ ERRORS = {
     "USER_IS_BLOCKED": u"You cannot write to this person.",
     "USER_PRIVACY_RESTRICTED": u"This person's privacy settings do not allow that.",
     "TOPIC_CLOSED": u"This topic is closed.",
+    "USERNAME_OCCUPIED": u"That name is taken. Try another one.",
+    "USERNAME_PURCHASE_AVAILABLE": u"That name is taken. Try another one.",
+    "FRESH_RESET_AUTHORISATION_FORBIDDEN": u"This phone logged in less than 24 hours ago. Telegram does not let it end other sessions yet.",
+    "CHANNELS_TOO_MUCH": u"You are in too many groups and channels. Leave one first.",
+    "CHANNELS_ADMIN_PUBLIC_TOO_MUCH": u"You have too many public channels already.",
+    "FILTERS_TOO_MUCH": u"You cannot have more folders.",
+    "PINNED_DIALOGS_TOO_MUCH": u"You cannot pin more chats.",
+    "FIRSTNAME_INVALID": u"That name is not valid.",
+    "USERS_TOO_FEW": u"Choose at least one person.",
+    "USER_ALREADY_PARTICIPANT": u"This person is in the group already.",
+    "PHOTO_CROP_SIZE_SMALL": u"The picture is too small.",
     "PREMIUM_ACCOUNT_REQUIRED": u"This needs Telegram Premium.",
 }
 
@@ -458,6 +469,7 @@ BUILTIN_TABS = [(u"All", "all"), (u"Unread", "unread"), (u"Personal", "personal"
 
 
 class App:
+    VERSION = str(VERSION)
     topic = None                   # forum topic open in the chat view (see open_topic)
 
     def __init__(self):
@@ -489,6 +501,7 @@ class App:
         self.reply_to = 0
         self.editing = None
         self.upload = None
+        self.downloads = {}         # file id -> {"done", "size", "path", "job"} (see fetch_file)
         self.queue = None
         self.picker = None
         self.is_online = 0
@@ -516,6 +529,8 @@ class App:
         self.cache_armed = 0
         self.focused = 1           # 0 while RetroTele is in the background
         self.jump_mid = None       # (chat, message id) to scroll to after loading
+        self.my = None             # my bio and birthday, once asked for
+        self.pages = []            # open pages of tgpages.py, the top one last
         self.poll_msg = None       # message whose poll the "poll" screen shows
         self.topic = None          # forum topic open in the chat view (row of get_topics)
         self.topic_rows = []
@@ -840,6 +855,9 @@ class App:
         tgui.right_key(self.close_connection)
 
     def close_connection(self):
+        if self.pages:
+            sets().T.show(self)
+            return
         if self.client is not None and self.client.logged_in():
             self.show_chats()
         else:
@@ -918,6 +936,11 @@ class App:
                 d = d + os.sep
             if os.path.exists(d + "emoji.txt"):
                 tgui.set_asset_dir(d)
+                if DROID[0] is not None:
+                    try:
+                        tgui.load_faces(self.dir)
+                    except:
+                        self.log("font: " + str(sys.exc_info()[1]))
         except:
             show_crash("schema")
             self.exit()
@@ -1242,6 +1265,8 @@ class App:
         self.load_dialogs()
 
     def logged_out(self):
+        self.my = None
+        self.contacts = None
         self.dialogs = []
         self.msgs = {}
         self.rows_cache = {}
@@ -1538,6 +1563,7 @@ class App:
     # ---------------------------------------------------------- chat list screen
 
     def show_chats(self):
+        self.pages = []
         self.screen = "chats"
         self.chat_key = None
         self.list_view.archived = 0
@@ -1632,6 +1658,9 @@ class App:
         return rows
 
     def new_chat(self):
+        if DROID[0] is not None:
+            sets().new_message(self)
+            return
         name = appuifw.query(tr(u"Username or t.me link"), "text")
         if name:
             self.lookup(to_b(name).strip())
@@ -1659,6 +1688,10 @@ class App:
             h = h.split("/")[0].split("?")[0]
             if h and appuifw.query(u"Join this group or channel by its invite link?", "query"):
                 self.join_link(h)
+            return
+        if low[:12] == "addstickers/" and self.shop() is not None:
+            self.shop().open_pack({"_": "inputStickerSetShortName",
+                                   "short_name": name[12:].split("/")[0].split("?")[0]})
             return
         name = name.split("/")[0].split("?")[0]
         self.status(tr(u"Looking up..."))
@@ -1925,6 +1958,10 @@ class App:
         if self.screen == "chat" and self.chat_key == key:
             self.load_pinned(key)
 
+    def pin_message(self, m, on):
+        self.client.set_pinned_message(self.chat_key, m["id"], on, lambda self=self,
+                                       k=self.chat_key: self.pinned_changed(k), self.load_failed)
+
     def jump_pinned(self):
         m = self.pinned_msg(self.chat_key)
         if m is not None:
@@ -1991,6 +2028,9 @@ class App:
 
     def leave_current(self):
         key = self.chat_key
+        if DROID[0] is not None:
+            sets().leave_chat(self, key)
+            return
         if not appuifw.query(u"Leave " + to_u(one_line(self.client.peer_name(key), 30)) +
                              u"?", "query"):
             return
@@ -2131,7 +2171,10 @@ class App:
         for i in range(len(msgs)):
             if msgs[i]["id"] == mid:
                 self.jump_mid = None
-                view.sel = i
+                if DROID[0] is not None:
+                    view.go_to(i)            # scrolls there and lights it up
+                else:
+                    view.sel = i
                 view.draw()
                 return 1
         return 0
@@ -2194,8 +2237,13 @@ class App:
         au = m.get("audio")
         video = bool(fi and fi.get("mime", "")[:6] == "video/")
         tune = self.tune(m)
+        for x in (au, fi):
+            if x and self.cancel_download(x["id"]):
+                return
         if tune is not None:
             self.play_here(tune)
+        elif m.get("st") and m["st"]["set"] is not None and self.shop() is not None:
+            self.shop().open_pack(m["st"]["set"])
         elif m.get("photo") and not video:
             self.view_photo(m)
         elif self.plays_here(m):
@@ -2270,6 +2318,11 @@ class App:
         elif fi:
             items.insert(0, tr(u"Open file"))
             acts.insert(0, lambda self=self, m=m: self.open_media(m))
+        if m.get("st") and self.shop() is not None:
+            import stickers
+            for label, act in stickers.sticker_lines(self.shop(), m["st"]):
+                items.append(label)
+                acts.append(act)
         if m.get("poll"):
             items.append(tr(u"Poll results"))
             acts.append(lambda self=self, m=m: self.show_poll(m))
@@ -2299,8 +2352,9 @@ class App:
                 label = tr(u"Save video")
             items.append(label)
             acts.append(lambda self=self, m=m: self.save_file(m))
-        items.append(tr(u"Read full message"))
-        acts.append(lambda self=self, m=m: self.show_text(m))
+        if DROID[0] is None:                 # the touch chat shows every message in full
+            items.append(tr(u"Read full message"))
+            acts.append(lambda self=self, m=m: self.show_text(m))
         # Telegram does not mark your own notes in Saved Messages as outgoing
         me = "u%d" % (self.client.me or 0)
         mine = m["out"] or (self.chat_key == me and m.get("from_key") == me and not m.get("fwd"))
@@ -2314,6 +2368,12 @@ class App:
                 m["from_key"][0] == "u":
             items.append(tr(u"Message %s") % to_u(self.client.short_name(m["from_key"])))
             acts.append(lambda self=self, k=m["from_key"]: self.open_chat(k))
+        if DROID[0] is not None and m["id"] > 0 and not m["service"] and \
+                (self.client.can_write(self.chat_key) or self.client.peer(self.chat_key).get("admin")):
+            old = self.pinned_msg(self.chat_key)
+            on = old is None or old["id"] != m["id"]
+            items.append(tr(on and u"Pin" or u"Unpin"))
+            acts.append(lambda self=self, m=m, on=on: self.pin_message(m, on))
         if m["text"] and not m["service"]:
             items.append(tr(u"Copy text"))
             acts.append(lambda self=self, m=m: self.copy_text(m))
@@ -2344,10 +2404,22 @@ class App:
     def put_clipboard(self, text):
         self.clipboard = to_u(text)
         try:
-            appuifw.app.set_clipboard(self.clipboard)
+            import tgbox
+            tgbox.clip(self.clipboard)
         except:
             pass                   # no system clipboard on this build
+        if DROID[0] is not None:
+            self.show_toast(tr(u"Copied"), tr(u"Hold the message field to paste it."))
+            return
         self.show_toast(tr(u"Copied"), u"Paste it with Options > Paste while writing")
+
+    def clip_text(self):
+        """What can be pasted: the phone's clipboard, else what was copied in RetroTele."""
+        try:
+            import tgbox
+            return tgbox.clip() or self.clipboard
+        except:
+            return self.clipboard
 
     def copy_link(self, m):
         """t.me link of a message in a channel or supergroup (channels.exportMessageLink)."""
@@ -2375,6 +2447,8 @@ class App:
             p = base + n
             if os.path.isfile(p):
                 out.append(p)
+        if self.shop() is not None:
+            out = out + self.stick.files()
         return out
 
     def clear_cache(self):
@@ -2386,12 +2460,22 @@ class App:
             except:
                 pass
         if not files:
-            appuifw.note(tr(u"The cache is empty."), "info")
+            if DROID[0] is not None:
+                self.show_toast(tr(u"Clear cache"), tr(u"The cache is empty."))
+            else:
+                appuifw.note(tr(u"The cache is empty."), "info")
             return
-        if not appuifw.query(tr(u"Delete cached pictures and audio (%s)? Saved files stay.") %
-                             tgui.file_size(size), "query"):
-            return
+        text = tr(u"Delete cached pictures and audio (%s)? Saved files stay.") % tgui.file_size(size)
+        if DROID[0] is not None:
+            sets().ask(self, tr(u"Clear cache"), text, tr(u"Delete"),
+                       lambda tick, self=self, files=files: self.wipe_cache(files))
+        elif appuifw.query(text, "query"):
+            self.wipe_cache(files)
+
+    def wipe_cache(self, files):
         self.media.drop_jobs()
+        if self.stick is not None:
+            self.stick.forget()
         freed = 0
         for p in files:
             try:
@@ -2400,7 +2484,12 @@ class App:
                 freed = freed + n
             except:
                 pass             # in use (a playing track): left for next time
-        appuifw.note(tr(u"Cache cleared: %s freed.") % tgui.file_size(freed), "info")
+        text = tr(u"Cache cleared: %s freed.") % tgui.file_size(freed)
+        if DROID[0] is not None:
+            self.show_toast(tr(u"Clear cache"), text)
+            self.redraw()
+        else:
+            appuifw.note(text, "info")
 
     # Telegram's default reactions as UTF-8 bytes: the phone's unicode type is
     # UCS-2, so an astral emoji decoded here would be two bogus code points
@@ -2436,8 +2525,29 @@ class App:
             self.back_to_chat()
             self.show_toast(tr(u"React"), u"Could not open the reaction bar")
 
+    stick = None               # stickers.Shop, see shop()
+
+    def shop(self):
+        """Stickers as pictures (stickers.py): touch phones with a graphics chip, else None."""
+        if DROID[0] is None or DROID[0].glview.STAGE.lib is None:
+            return None
+        if self.stick is None:
+            import stickers
+            self.stick = stickers.Shop(self)
+        return self.stick
+
+    def stickers_changed(self, what):
+        """Another device changed "sets", "Recent" or "Faved"."""
+        if self.stick is not None:
+            self.stick.stale(what)
+        elif what == "sets":
+            self.sticker_sets = None
+
     def pick_sticker_pack(self):
         """Your installed sticker packs, then one pack as a strip to send from."""
+        if self.shop() is not None and isinstance(self.view, tgui.ChatView):
+            self.view.stickers("stickers")
+            return
         if self.sticker_sets is not None:
             self.got_sticker_sets(self.sticker_sets)
             return
@@ -2493,8 +2603,16 @@ class App:
         self.back_to_chat()
         self.jump_latest()
         self.status(tr(u"Sending..."))
-        self.client.send_sticker(key, sticker, 0, lambda res, self=self: self.done_wait(),
-                                 self.send_failed)
+        reply_to = 0
+        if self.inline is not None and self.editing is None:     # its head shows above the field
+            reply_to = self.reply_to
+            self.reply_to = 0
+
+        def ok(res, self=self, st=sticker):
+            self.done_wait()
+            if self.stick is not None:
+                self.stick.used(st)
+        self.client.send_sticker(key, sticker, reply_to, ok, self.send_failed)
 
     def close_react(self):
         self.log("react: closed without sending")
@@ -2580,7 +2698,16 @@ class App:
     SAVE_FOLDERS = {"image": u"Pictures", "video": u"Videos", "audio": u"Sounds"}
 
     def save_folder(self, kind):
-        """Pictures / Videos / Sounds / Files inside the media folder, made on demand."""
+        """The folder chosen in Settings, or Pictures / Videos / Sounds / Files inside the
+        media folder, made on demand."""
+        d = self.cfg.get("save_dir")
+        if d:
+            try:
+                if not os.path.isdir(d[:-1]):
+                    os.mkdir(d[:-1])
+                return d
+            except:                           # that memory card is not in the phone
+                self.log("save folder: " + str(sys.exc_info()[1]))
         name = tr(self.SAVE_FOLDERS.get(kind, tr(u"Files")))
         base = self.media.folder + name.encode("utf-8")
         try:
@@ -2653,9 +2780,15 @@ class App:
             return
         path, saved = self.file_target(info)
         if saved:
-            appuifw.note(tr(u"Already saved:") + u"\n" + to_u(path), "info")
+            self.already(path)
             return
         self.download_to(info, path, tr(u"Saved"))
+
+    def already(self, path):
+        if DROID[0] is not None:
+            self.show_toast(tr(u"Already saved:"), to_u(path))
+        else:
+            appuifw.note(tr(u"Already saved:") + u"\n" + to_u(path), "info")
 
     def save_photo(self, m):
         """Save the original-size photo, not the small preview the chat shows."""
@@ -2671,7 +2804,7 @@ class App:
                                      time.strftime("photo_%Y-%m-%d_%H-%M-%S.jpg",
                                                    time.gmtime(m["date"] + self.tz)))
         if saved:
-            appuifw.note(tr(u"Already saved:") + u"\n" + to_u(path), "info")
+            self.already(path)
             return
         self.download_to(info, path, tr(u"Picture saved"))
 
@@ -2684,7 +2817,7 @@ class App:
         fallback = to_u(info.get("title") or "audio") + u"." + (info.get("ext") or "mp3")
         path, saved = self.save_path(info, "audio", fallback)
         if saved:
-            appuifw.note(tr(u"Already saved:") + u"\n" + to_u(path), "info")
+            self.already(path)
             return
         self.download_to(info, path, tr(u"Audio saved"))
 
@@ -2716,11 +2849,54 @@ class App:
         appuifw.note(u"No app on this phone opens that file.\nIt is saved in:\n" +
                      to_u(path), "info")
 
+    def fetch_file(self, info, path, ok, fail, progress=None):
+        """client.download() with a line in self.downloads: the chat shows how far it is, and
+        cancel_download() ends it."""
+        id = info["id"]
+        d = {"done": 0, "size": info.get("size", 0), "path": path, "job": {}, "shown": 0}
+        self.downloads[id] = d
+        self.keep_awake()
+
+        def over(self=self, id=id, d=d):
+            if self.downloads.get(id) is d:
+                del self.downloads[id]
+
+        def got(p, ok=ok, over=over):
+            over()
+            ok(p)
+
+        def bad(e, fail=fail, over=over):
+            over()
+            fail(e)
+
+        def more(done, self=self, d=d, progress=progress):
+            d["done"] = done
+            if progress is not None:
+                progress(done)
+            if DROID[0] is not None and self.screen == "chat" and time.time() - d["shown"] > 0.3:
+                d["shown"] = time.time()
+                self.redraw()
+        d["job"] = self.client.download(info, path, got, bad, more) or {}
+        if DROID[0] is not None:
+            self.redraw()
+
+    def cancel_download(self, id):
+        """1 if there was one."""
+        d = self.downloads.get(id)
+        if d is None:
+            return 0
+        d["job"]["stop"] = 1
+        del self.downloads[id]
+        voice.remove(d["path"] + ".part")
+        self.done_wait()
+        if self.voice is not None and self.voice.id == id:
+            self.voice.stop()
+        self.redraw()
+        return 1
+
     def download_to(self, info, path, title, then=None):
         """Download one file to path, with progress and a guard against saving it twice.
         The big-download warning is the same one play_audio uses on pure-Python crypto."""
-        if not hasattr(self, "downloads"):
-            self.downloads = {}
         if self.downloads.has_key(info["id"]):
             appuifw.note(tr(u"Still downloading. It finishes in the background; select the "
                             u"message again after that."), "info")
@@ -2738,11 +2914,11 @@ class App:
             have = os.path.getsize(path + ".part")
         except:
             pass
-        self.downloads[info["id"]] = 1
-        self.keep_awake()
         t0 = time.time()
 
         def progress(done, self=self, size=size, t0=t0, have=have):
+            if DROID[0] is not None:
+                return                        # the message itself shows it
             el = time.time() - t0
             left = u""
             if el > 5 and done > have:
@@ -2752,22 +2928,20 @@ class App:
                 min(done * 100 / size, 99), done / 1048576.0, size / 1048576.0, left))
 
         def ok(p, self=self, info=info, title=title, then=then):
-            if self.downloads.has_key(info["id"]):
-                del self.downloads[info["id"]]
             self.done_wait()
             name = info.get("name") or u""
-            if name:
-                title = title + u" " + to_u(name)
-            appuifw.note(to_u(title) + u":\n" + to_u(p), "info")
+            if DROID[0] is not None:
+                self.show_toast(to_u(title) + u" " + to_u(name), to_u(p))
+            else:
+                if name:
+                    title = title + u" " + to_u(name)
+                appuifw.note(to_u(title) + u":\n" + to_u(p), "info")
             if then is not None:
                 then(p)
 
-        def fail(e, self=self, info=info):
-            if self.downloads.has_key(info["id"]):
-                del self.downloads[info["id"]]
-            self.load_failed(e)
-        self.status(tr(u"Saving..."))
-        self.client.download(info, path, ok, fail, progress)
+        if DROID[0] is None:
+            self.status(tr(u"Saving..."))
+        self.fetch_file(info, path, ok, self.load_failed, progress)
 
     def wav_for(self, info, path):
         """Voice notes are Ogg Opus, which the phone can't play: decode them once into a
@@ -2971,25 +3145,18 @@ class App:
 
     def fetch_voice(self, info, path):
         """Download for the voice player."""
-        if not hasattr(self, "downloads"):
-            self.downloads = {}
         if self.downloads.has_key(info["id"]):
             return                       # on its way since an earlier press
-        self.downloads[info["id"]] = 1
-        self.keep_awake()
 
         def ok(p, self=self, info=info):
-            del self.downloads[info["id"]]
             self.voice.fetched(info, p)
 
         def fail(e, self=self, info=info):
-            if self.downloads.has_key(info["id"]):
-                del self.downloads[info["id"]]
             if self.voice.id == info["id"]:
                 self.voice.stop()
             self.load_failed(e)
-        self.client.download(info, path, ok, fail,
-                             lambda done, self=self, id=info["id"]: self.voice.got(id, done))
+        self.fetch_file(info, path, ok, fail,
+                        lambda done, self=self, id=info["id"]: self.voice.got(id, done))
 
     def record_voice(self):
         key = self.chat_key
@@ -3056,7 +3223,11 @@ class App:
 
     # ---------------------------------------------------------- video messages, gallery
 
-    def record_video(self):
+    def open_camera(self):
+        """A photo or a video for this chat, taken here (tgdroid.CameraShot)."""
+        self.record_video(DROID[0].CameraShot)
+
+    def record_video(self, kind=None):
         """A round video message: camera, record, send (tgdroid.VideoNote)."""
         key = self.chat_key
         if key is None or not self.client.can_write(key):
@@ -3067,10 +3238,11 @@ class App:
         self.stop_voice()
         self.screen = "videonote"
         self.set_screen("large")
-        self.view = DROID[0].VideoNote(self, key)
+        self.view = (kind or DROID[0].VideoNote)(self, key)
         self.view.show()
-        appuifw.app.menu = [(tr(u"Video from a file"), self.video_from_file),
-                            (tr(u"Cancel"), self.close_note)]
+        appuifw.app.menu = [(tr(u"Cancel"), self.close_note)]
+        if kind is None:
+            appuifw.app.menu = [(tr(u"Video from a file"), self.video_from_file)] + appuifw.app.menu
         tgui.right_key(self.close_note, u"Cancel")
         self.view.open()
 
@@ -3086,11 +3258,11 @@ class App:
             self.back_to_chat()
             v.close(keep)
 
-    def send_note(self, v, path):
-        """The video message is ready and wanted."""
+    def send_note(self, v, path, name=None, note="video", caption=u""):
+        """The video message, or what the camera took, is ready and wanted."""
         self.close_note(1)
-        self.queue = {"items": [(to_u(path), tr(u"Video message"), int(os.path.getsize(path)))],
-                      "i": 0, "caption": u"", "key": v.chat, "sent": 0, "note": "video",
+        self.queue = {"items": [(to_u(path), name or tr(u"Video message"), int(os.path.getsize(path)))],
+                      "i": 0, "caption": caption, "key": v.chat, "sent": 0, "note": note,
                       "temp": path}
         self.next_upload()
 
@@ -3145,8 +3317,6 @@ class App:
             if wav:
                 self.open_player(info, wav)
             return
-        if not hasattr(self, "downloads"):
-            self.downloads = {}
         if self.downloads.has_key(info["id"]):
             appuifw.note(u"Still downloading. You can use other chats meanwhile; "
                          u"it plays when you select it again after it's done.", "info")
@@ -3166,7 +3336,6 @@ class App:
         size = max(info.get("size", 0), 1)
         key = self.chat_key
         t0 = time.time()
-        self.downloads[info["id"]] = 1
         title = to_u(info.get("title", u"Audio"))
 
         def progress(done, self=self, size=size, t0=t0, have=have):
@@ -3179,7 +3348,6 @@ class App:
                 min(done * 100 / size, 99), done / 1048576.0, size / 1048576.0, left))
 
         def ok(p, self=self, info=info, key=key, title=title):
-            del self.downloads[info["id"]]
             self.done_wait()
             if self.screen == "chat" and self.chat_key == key:
                 wav = self.wav_for(info, p)
@@ -3188,12 +3356,8 @@ class App:
             else:
                 self.show_toast(tr(u"Downloaded"), title + u": " + tr(u"select it to play"))
 
-        def fail(e, self=self, info=info):
-            if self.downloads.has_key(info["id"]):
-                del self.downloads[info["id"]]
-            self.load_failed(e)
         self.status(tr(u"Downloading..."))
-        self.client.download(info, path, ok, fail, progress)
+        self.fetch_file(info, path, ok, self.load_failed, progress)
 
     def open_player(self, info, path):
         self.screen = "player"
@@ -3248,6 +3412,12 @@ class App:
         info = m["photo"]
         self.screen = "photo"
         self.set_screen("full")
+        if DROID[0] is not None:
+            self.view = DROID[0].Photo(self, m)
+            appuifw.app.menu = [(tr(u"Back"), self.back_to_chat)]
+            tgui.right_key(self.back_to_chat)
+            self.view.show()
+            return
         self.view = tgui.PhotoView(self, info)
         self.view.show()
         appuifw.app.menu = [(tr(u"Back"), self.back_to_chat)]
@@ -3458,6 +3628,17 @@ class App:
         v = tgui.ProfileView(self, key)
         self.view = v
         v.show()
+        self.profile_menu(v)
+
+        def got(full, self=self, v=v):
+            v.full = full
+            if self.view is v:
+                self.profile_menu(v)
+                v.draw()
+        self.client.get_profile(key, got, self.load_failed)
+
+    def profile_menu(self, v):
+        key = v.key_
         menu = [(tr(u"Send message"), self.back_to_chat)]
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
             menu.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
@@ -3471,15 +3652,11 @@ class App:
                 menu.append((tr(u"Unmute"), lambda self=self, k=key: self.mute(k, 0)))
             else:
                 menu.append((tr(u"Mute"), lambda self=self, k=key: self.mute(k, 1)))
+        if DROID[0] is not None:
+            menu = menu + sets().profile_items(self, key, v.full)
         menu.append((tr(u"Back"), self.back_to_chat))
         appuifw.app.menu = menu
         tgui.right_key(self.back_to_chat)
-
-        def got(full, self=self, v=v):
-            v.full = full
-            if self.view is v:
-                v.draw()
-        self.client.get_profile(key, got, self.load_failed)
 
     def mute(self, key, flag):
         def ok(res, self=self, key=key, flag=flag):
@@ -3655,11 +3832,13 @@ class App:
         return u""
 
     def compose_menu(self):
-        il = (tr(u"Input language (pencil key)"), self.typing_language)
-        cur = self.input_language()
-        if cur is not None:
-            il = (tr(u"Input language") + u": " + cur, self.pick_input_language)
-        menu = [(tr(u"Send"), self.send_now), il, (tr(u"Cancel"), self.cancel_compose)]
+        menu = [(tr(u"Send"), self.send_now), (tr(u"Cancel"), self.cancel_compose)]
+        if not tgui.TOUCH[0]:                # a touch keyboard has its own language key
+            il = (tr(u"Input language (pencil key)"), self.typing_language)
+            cur = self.input_language()
+            if cur is not None:
+                il = (tr(u"Input language") + u": " + cur, self.pick_input_language)
+            menu.insert(1, il)
         if self.clipboard:
             menu.insert(0, (tr(u"Paste"), self.paste))
         appuifw.app.menu = menu
@@ -4080,6 +4259,9 @@ class App:
         self.dialogs.insert(i, d)
 
     def forward_message(self, m):
+        if DROID[0] is not None:
+            sets().forward(self, m)
+            return
         keys = []
         names = []
         me = "u%d" % (self.client.me or 0)
@@ -4092,13 +4274,15 @@ class App:
         i = appuifw.selection_list(names, 1)
         if i is None:
             return
-        to = keys[i]
+        self.forward_to(self.chat_key, m, keys[i])
+
+    def forward_to(self, key, m, to):
         self.status(tr(u"Forwarding..."))
 
         def ok(res, self=self, to=to):
             self.done_wait()
             self.show_toast(tr(u"Forwarded"), u"to " + to_u(self.client.peer_name(to)))
-        self.client.forward(self.chat_key, [m["id"]], to, ok, self.send_failed)
+        self.client.forward(key, [m["id"]], to, ok, self.send_failed)
 
     def delete_message(self, m):
         key = self.chat_key
@@ -4118,16 +4302,26 @@ class App:
         elif key[0] == "u" and key != "u%d" % (self.client.me or 0):
             choices.append(tr(u"Delete for me and %s") % to_u(name))
             revokes.append(1)
-        i = appuifw.popup_menu(choices, tr(u"Delete message?"))
-        if i is None:
+        if DROID[0] is not None:
+            tick = None
+            if len(choices) > 1:
+                tick = choices[1]
+            sets().ask(self, tr(u"Delete message?"), choices[0], tr(u"Delete"),
+                       lambda t, self=self, m=m, r=revokes: self.delete_now(m, r[t]), tick)
             return
+        i = appuifw.popup_menu(choices, tr(u"Delete message?"))
+        if i is not None:
+            self.delete_now(m, revokes[i])
+
+    def delete_now(self, m, revoke):
+        key = self.chat_key
         self.status(tr(u"Deleting..."))
         mid = m["id"]
 
         def ok(res, self=self, key=key, mid=mid):
             self.done_wait()
             self.messages_deleted(key, [mid])
-        self.client.delete_messages(key, [mid], revokes[i], ok, self.send_failed)
+        self.client.delete_messages(key, [mid], revoke, ok, self.send_failed)
 
     def messages_deleted(self, key, ids):
         gone = {}
@@ -4548,6 +4742,9 @@ class App:
     def call_video_changed(self):
         if self.screen == "call":
             cv = self.call_video
+            if cv is not None and cv.refused == 1:
+                cv.refused = 2
+                self.show_toast(tr(u"Switch camera"), tr(u"Another app is using that camera."))
             sig = None
             if cv is not None:
                 sig = (cv.state, cv.cam, cv.status_text(), self.call_peer_status(),
@@ -4874,6 +5071,8 @@ class App:
             self.back_to_chat()
         elif ret == "profile" and self.chat_key is not None:
             self.view_profile()
+        elif ret == "page" and self.pages:
+            sets().T.show(self)
         else:
             self.back_to_chats()
 
@@ -5071,16 +5270,35 @@ class App:
             m = 1
         return m
 
+    def full_check(self):
+        """1: the SHA-256 of everything received is checked (the default with native crypto)."""
+        default = "0"
+        if tgcrypto.NATIVE:
+            default = "1"
+        return self.cfg.get("verify", default) == "1"
+
+    def set_full_check(self, on):
+        self.cfg.set("verify", on and "1" or "0")
+        self.cfg.save()
+        if self.client is not None:
+            self.client.verify = on
+            for sess in self.client.sessions.values():
+                sess.verify = on
+        self.redraw()
+
+    def set_dark(self, on):
+        self.cfg.set("theme", on and "dark" or "light")
+        self.cfg.save()
+        tgui.set_theme(on)
+        self.redraw()
+
     def settings_items(self):
         """The Settings lines, in the order settings_do() expects (index = line)."""
         ap = tr(u"Auto-download pictures: on")
         if not self.auto_photos():
             ap = tr(u"Auto-download pictures: off")
-        default = "0"
-        if tgcrypto.NATIVE:
-            default = "1"
         fm = u"Fast mode: on"
-        if self.cfg.get("verify", default) == "1":
+        if self.full_check():
             fm = u"Fast mode: off (full check)"
         mb = [u"Mic boost in calls: off", u"Mic boost in calls: normal", u"Mic boost in calls: high"][self.mic_boost()]
         nm = [tr(u"Notifications: off"), tr(u"Notifications: banner"),
@@ -5093,17 +5311,14 @@ class App:
         return items
 
     def settings(self):
-        if tgui.TOUCH[0]:
-            self.show_settings()
+        if DROID[0] is not None:
+            sets().settings(self)
             return
         items = self.settings_items()
         i = appuifw.popup_menu(items, tr(u"Settings"))
         self.settings_do(i)
 
     def settings_do(self, i):
-        default = "0"
-        if tgcrypto.NATIVE:
-            default = "1"
         if i == 0:
             self.connection()
         elif i == 1:
@@ -5125,19 +5340,14 @@ class App:
         elif i == 3:
             appuifw.note(u"Log: E:\\retrotele_log.txt, data: " + to_u(self.dir), "info")
         elif i == 5:
-            if self.cfg.get("verify", default) == "1":
-                self.cfg.set("verify", "0")
-                appuifw.note(u"Fast mode on: received data is decrypted but its SHA-256 "
-                             u"integrity hash is not checked (2-3x faster).", "info")
-            else:
-                self.cfg.set("verify", "1")
+            full = not self.full_check()
+            self.set_full_check(full)
+            if full:
                 appuifw.note(u"Full check on: every received message is verified (slower).",
                              "info")
-            self.cfg.save()
-            v = self.cfg.get("verify") == "1"
-            self.client.verify = v
-            for sess in self.client.sessions.values():
-                sess.verify = v
+            else:
+                appuifw.note(u"Fast mode on: received data is decrypted but its SHA-256 "
+                             u"integrity hash is not checked (2-3x faster).", "info")
         elif i == 6:
             j = appuifw.popup_menu([tr(u"Off"), u"Normal (automatic level)", u"High (quiet microphone)"],
                                    u"Mic boost in calls")
@@ -5174,10 +5384,7 @@ class App:
         elif i == 13:
             j = appuifw.popup_menu([tr(u"Dark"), tr(u"Light")], tr(u"Theme"))
             if j is not None and j >= 0:
-                self.cfg.set("theme", ("dark", "light")[j])
-                self.cfg.save()
-                tgui.set_theme(j == 0)
-                self.redraw()
+                self.set_dark(j == 0)
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")
@@ -5244,65 +5451,15 @@ class App:
         lang.load(codes[j])
         self.cfg.set("lang", codes[j])
         self.cfg.save()
-        if tgui.TOUCH[0]:
-            self.show_settings()
-        elif self.client is not None and self.client.me is not None:
+        if self.client is not None and self.client.me is not None:
             self.show_chats()
         else:
             self.show_welcome()
 
-    def show_settings(self):
-        """Touch phones: Settings as a scrolling list (see tgui.SettingsView)."""
-        it = self.settings_items()
-        default = "0"
-        if tgcrypto.NATIVE:
-            default = "1"
-        modes = [tr(u"Off"), tr(u"Normal"), tr(u"High")]
-        nmodes = [tr(u"Off"), tr(u"In-app banner"), tr(u"Popup for every message")]
-        lname = lang.NAMES.get(lang.current, u"English")
-        aa = tr(u"Off")
-        if self.cfg.get("aa") == "1":
-            aa = tr(u"Chosen contacts") + u" (%d), %d s" % (len(self.aa_ids()), self.aa_delay())
-        items = [
-            ("h", tr(u"TELEGRAM")),
-            ("r", it[0], tr(u"Where RetroTele connects to the network"), 0),
-            ("r", it[1], tr(u"Built-in key or your own"), 1),
-            ("n", tr(u"The access point and the API key apply after you restart RetroTele.")),
-            ("h", tr(u"CHATS")),
-            ("s", tr(u"Auto-download pictures"), self.auto_photos(), 4),
-            ("r", tr(u"Notifications"), nmodes[self.notify_mode()], 7),
-            ("r", tr(u"Language"), lname, 8),
-            ("n", tr(u"Only languages your phone's font can draw are listed.")),
-            ("r", tr(u"Theme"), tr((tgui.DARK and u"Dark") or u"Light"), 13),
-            ("r", tr(u"Text size"), self.text_size_name(self.text_size()), 12),
-            ("r", tr(u"Chat background"), tr(tgui.CHAT_BACKGROUNDS[min(self.chat_bg(), len(tgui.CHAT_BACKGROUNDS) - 1)][0]), 10),
-            ("h", tr(u"CALLS AND SPEED")),
-            ("s", tr(u"Fast mode"), self.cfg.get("verify", default) != "1", 5),
-            ("n", tr(u"Skips the SHA-256 check of received data: 2-3x faster loading.")),
-            ("r", tr(u"Mic boost in calls"), modes[self.mic_boost()], 6),
-            ("r", tr(u"Auto-answer calls"), aa, 11),
-            ("h", tr(u"ACCOUNT")),
-            ("r", it[3], to_u(self.dir), 3),
-            ("r", tr(u"Clear cache"), tr(u"Cached pictures and audio; saved files stay"), 9),
-            ("r", it[2], None, 2),
-        ]
-        self.screen = "settings"
-        self.set_screen("large")
-        scroll = 0
-        if isinstance(self.view, tgui.SettingsView):
-            scroll = self.view.scroll           # back where the tapped row was
-        self.view = tgui.SettingsView(self, items)
-        self.view.scroll = scroll
-        self.view.show()
-        appuifw.app.menu = [(tr(u"Back"), self.close_settings)]
-        tgui.right_key(self.close_settings)
-
-    def settings_tap(self, i):
-        self.settings_do(i)
-        if self.screen == "settings":
-            self.show_settings()
-
     def close_settings(self):
+        if self.pages:                       # it was opened from the settings pages
+            sets().T.show(self)
+            return
         if self.client is not None and self.client.me is not None:
             self.show_chats()
         else:
@@ -5395,7 +5552,9 @@ class App:
             except:
                 pass
             try:
-                appuifw.app.orientation = "portrait"
+                import glview
+                if not glview.WIDE[0]:
+                    appuifw.app.orientation = "portrait"
             except:
                 pass
         try:
@@ -5403,7 +5562,7 @@ class App:
         except:
             pass
         self.set_screen("large")
-        self.view = tgui.WelcomeView(self, [u"Starting..."])
+        self.view = tgui.WelcomeView(self, [u"Starting..."], 1)
         self.view.show()
         appuifw.app.menu = [(tr(u"Exit"), self.exit)]
         self.net.later(0.3, self.start)
@@ -5411,11 +5570,19 @@ class App:
         self.net.cancel_all()
         appuifw.app.menu = []
         appuifw.app.body = None
+        if tgui.FACE:
+            tgui.drop_faces()
         boot_log("closing")
         try:
             appuifw.app.set_exit()   # end the app process when the script returns
         except:
             pass
+
+
+def sets():
+    """The pages of touch phones: settings, new chats, my profile."""
+    import tgsets
+    return tgsets
 
 
 def touch_screens():

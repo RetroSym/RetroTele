@@ -29,3 +29,5 @@ native/tgplay/build.log
 
 native/tggl/gl/
 native/tggl/build.log
+native/tgstick/src/
+native/tgstick/build/

@@ -1,0 +1,11 @@
+// GCC's C++17 library (scripts/build-libstdcxx.sh). Keep this order.
+STDCPP
+MACRO           __SYMBIAN_LIBSTDCXX__
+OPTION          GCCE -std=gnu++17
+SYSTEMINCLUDE   \epoc32\include\libstdcxx
+SYSTEMINCLUDE   \epoc32\include\libstdcxx\arm-none-symbianelf
+SYSTEMINCLUDE   \epoc32\include\libstdcxx\symbian
+SYSTEMINCLUDE   \epoc32\include\stdapis
+SYSTEMINCLUDE   \epoc32\include
+STATICLIBRARY   libstdcxx.lib
+LIBRARY         libc.lib libm.lib libpthread.lib euser.lib

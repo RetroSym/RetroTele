@@ -58,6 +58,15 @@ def tex(img, kind, x=0, y=0, w=0, h=0, mask=None, mx=0, my=0):
     return state["next"]
 
 
+def sticker(path):
+    """A file made by tgstick.exe; the tests write "w h frames"."""
+    assert type(path) is unicode
+    w, h, n = map(int, file(path).read().split())
+    state["next"] += 1
+    names[state["next"]] = (0, w, h)
+    return state["next"], w, h, n
+
+
 def free(n):
     names.pop(n, None)
 
@@ -138,6 +147,10 @@ def moving(v):
 
 def stats():
     return (0, 0, 0, 0, 0, len(names), 0, "", 0)
+
+
+def memory():
+    return (0, 0)
 
 
 def clip_open(path, cb):

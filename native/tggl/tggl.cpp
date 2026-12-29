@@ -5,7 +5,8 @@
  * function calls, so painting a row or reading a message does not stop the movement.
  *
  *   open(callback) -> (w, h)       a window over the app's canvas;
- *                                  callback(kind, x, y): 1 finger down, 2 drag, 3 up
+ *                                  callback(kind, x, y): 1 finger down, 2 drag, 3 up; 11, 12, 13
+ *                                  the same for a second finger, where the phone tells them apart
  *   show(on)                       on: in front of the canvas, drawing; 0: hidden, idle
  *   fit(whole) -> (w, h)           the whole screen, as it is turned now, or the app's part of it;
  *                                  between lock() and unlock(), with new lists for the new size
@@ -13,6 +14,9 @@
  *   tex(image, kind[, x, y, w, h[, mask, mx, my]]) -> number
  *                                  a copy of (part of) an Image: kind 0 colours, 1 an "L"
  *                                  image as "how solid", 2 colours with an "L" mask
+ *   memory() -> (KB, KB)           the chip's own memory in use: by all programs, by this one
+ *   sticker(path) -> (number, w, h, pictures)   a file made by tgstick.exe; one with more pictures
+ *                                  than one plays, over and over, wherever it shows
  *   free(number)
  *   group(x1, y1, x2, y2, alpha, terms)   what follows is cut to that box and moved:
  *                                  terms ((axis, var, factor), ...), axis 0 x, 1 y, 2 width, 3 alpha
@@ -64,6 +68,7 @@ public:
         Window().SetRequiredDisplayMode(EColor16MU);
         SetRect(ui->ClientRect());
         MakeVisible(EFalse);
+        TwoFingers();
         ActivateL();
         iDraw = CDraw::NewL(Window(), Size());
         Py_INCREF(aCb);
@@ -75,6 +80,25 @@ public:
         delete iDraw;
         Py_XDECREF(iCb);
         iWs.Close();
+    }
+    // RWindowBase::EnableAdvancedPointers, Symbian^3 only like the next one; must come before
+    // the window is activated. Without it there is one finger.
+    void TwoFingers()
+    {
+        if (iWs.Load(_L("ws32.dll")) != KErrNone)
+            return;
+        typedef void (*TEnable)(RWindowBase*);
+        TEnable f = (TEnable)iWs.Lookup(609);
+        if (f && iWs.Lookup(650))
+            f(&Window());
+    }
+    // Which finger: TAdvancedPointerEvent keeps its number behind the fields of TPointerEvent.
+    static TInt Finger(const TPointerEvent& aEvent)
+    {
+        const TUint KAdvanced = 0x10000000;             // EModifierAdvancedPointerEvent
+        if (!(aEvent.iModifiers & KAdvanced))
+            return 0;
+        return ((const TUint8*)&aEvent)[sizeof(TPointerEvent) + 4];
     }
     // The alpha of this window lets what is behind it show. RWindowBase::SetSurfaceTransparency
     // is Symbian^3: the 3.2 SDK's ws32.lib has no name for it.
@@ -141,6 +165,14 @@ public:
                  aEvent.iType == TPointerEvent::EButton1Up ? 3 : 0;
         if (!k)
             return;
+        TInt n = Finger(aEvent);
+        if (k == 1 && iFirst < 0)
+            iFirst = n;
+        TBool second = n != iFirst;
+        if (k == 3 && !second)
+            iFirst = -1;
+        if (second)
+            k += 10;
         if (k == 1) {
             Window().SetPointerGrab(ETrue);
             Window().PointerFilter(EPointerFilterDrag, 0);
@@ -172,6 +204,7 @@ public:
         Window().SetOrdinalPosition(0);
         return iDraw->Resize(Window(), Size());
     }
+    CGlWin() : iFirst(-1) {}
     CDraw* iDraw;
     CClip* iClip;
 private:
@@ -179,6 +212,7 @@ private:
     PyObject* iCb;
     PyObject* iClipCb;
     RLibrary iWs;
+    TInt iFirst;                // the finger that came first, -1: none
 };
 
 static CGlWin* gWin = NULL;
@@ -315,6 +349,23 @@ static PyObject* DoTex(PyObject*, PyObject* aArgs)
         h = b->SizeInPixels().iHeight - y;
     TInt n = d->Texture(*b, TRect(TPoint(x, y), TSize(w, h)), kind, m, TPoint(mx, my));
     return n < 0 ? SymErr(n) : Py_BuildValue("i", n);
+}
+
+static PyObject* DoSticker(PyObject*, PyObject* aArgs)
+{
+    PyObject* path;
+    if (!PyArg_ParseTuple(aArgs, "U", &path))
+        return NULL;
+    DRAW;
+    TPtrC p((const TUint16*)PyUnicode_AsUnicode(path), PyUnicode_GetSize(path));
+    CStk* s = NULL;
+    TRAPD(e, s = CStk::NewL(CCoeEnv::Static()->FsSession(), p));
+    if (e)
+        return SymErr(e);
+    TInt w = s->iW, h = s->iH, n = s->iFrames, t = d->Sticker(s);
+    if (t < 0 || n == 1)
+        delete s;
+    return t < 0 ? SymErr(t) : Py_BuildValue("(iiii)", t, w, h, n);
 }
 
 static PyObject* DoFree(PyObject*, PyObject* aArgs)
@@ -495,6 +546,14 @@ static PyObject* DoStats(PyObject*, PyObject*)
     return r;
 }
 
+static PyObject* DoMemory(PyObject*, PyObject*)
+{
+    DRAW;
+    TInt used, own;
+    d->Memory(used, own);
+    return Py_BuildValue("(ii)", used, own);
+}
+
 static PyObject* DoClipOpen(PyObject*, PyObject* aArgs)
 {
     PyObject* path;
@@ -563,6 +622,7 @@ static PyObject* DoClipLook(PyObject*, PyObject*)
 static const PyMethodDef KMethods[] = {
     {"clip_open", (PyCFunction)DoClipOpen, METH_VARARGS, NULL},
     {"clip_close", (PyCFunction)DoClipClose, METH_NOARGS, NULL},
+    {"memory", (PyCFunction)DoMemory, METH_NOARGS, NULL},
     {"clip_play", (PyCFunction)DoClipPlay, METH_NOARGS, NULL},
     {"clip_pause", (PyCFunction)DoClipPause, METH_NOARGS, NULL},
     {"clip_volume", (PyCFunction)DoClipVolume, METH_VARARGS, NULL},
@@ -574,6 +634,7 @@ static const PyMethodDef KMethods[] = {
     {"fit", (PyCFunction)DoFit, METH_VARARGS, NULL},
     {"pause", (PyCFunction)DoPause, METH_VARARGS, NULL},
     {"tex", (PyCFunction)DoTex, METH_VARARGS, NULL},
+    {"sticker", (PyCFunction)DoSticker, METH_VARARGS, NULL},
     {"free", (PyCFunction)DoFree, METH_VARARGS, NULL},
     {"group", (PyCFunction)DoGroup, METH_VARARGS, NULL},
     {"quad", (PyCFunction)DoQuad, METH_VARARGS, NULL},

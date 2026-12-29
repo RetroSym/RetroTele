@@ -185,6 +185,60 @@ def font(name):
     return FONTS[name]
 
 
+FACE = {}            # bold or not -> the name of the app's own font, empty without it
+FACE_FILES = ((0, "rt_text.ttf", u"RT Roboto"), (1, "rt_bold.ttf", u"RT Roboto Medium"))
+_FACE_IDS = []
+
+
+def load_faces(folder):
+    """Android's font for the touch screens. The phone keeps the files open, so it gets copies in
+    the data folder: an update could not replace the installed ones."""
+    import os
+    import tgbox
+    got = {}
+    for bold, name, face in FACE_FILES:
+        src = ASSET_DIR[0] + name
+        dst = folder + name
+        f = open(src, "rb")
+        data = f.read()
+        f.close()
+        try:
+            same = os.path.getsize(dst) == len(data)
+        except:
+            same = 0
+        if not same:
+            f = open(dst, "wb")
+            f.write(data)
+            f.close()
+        _FACE_IDS.append(tgbox.font_add(to_u(dst)))
+        got[bold] = face
+    FACE.update(got)
+    _WCACHE.clear()
+    _FCACHE.clear()
+
+
+def drop_faces():
+    import tgbox
+    FACE.clear()
+    while _FACE_IDS:
+        tgbox.font_drop(_FACE_IDS.pop())
+
+
+def face_for(t, f):
+    """Font f as the app's own one, if that has every letter of t."""
+    if not FACE or type(f) is not type(()) or f[0] is not None:
+        return f
+    if t and max(t) > u"\u017f":
+        for c in t:
+            if not (c <= u"\u017f" or u"\u0400" <= c <= u"\u052f" or u"\u1ea0" <= c <= u"\u1ef9" or
+                    u"\u2010" <= c <= u"\u2027" or u"\u03a3" <= c <= u"\u03ce" or
+                    u"\u20a0" <= c <= u"\u20be" or c in u"\u2122\u2116\u2212"):
+                return f
+    if f[2] & _BOLD:
+        return (FACE[1], f[1], f[2] - _BOLD)
+    return (FACE[0], f[1], f[2])
+
+
 def check_fonts(img):
     """Scalable fonts given as (name, size, flags) need S60 3rd FP1+; fall back."""
     if _font_ok[0] is not None:
@@ -800,9 +854,13 @@ class SafeDraw:
         return self.img.clear(*a, **k)
 
     def text(self, xy, t, **k):
+        if FACE and k.has_key("font"):
+            k["font"] = face_for(t, k["font"])
         return self.img.text(tuple(_ints(xy)), t, **k)
 
     def measure_text(self, *a, **k):
+        if FACE and k.has_key("font"):
+            k["font"] = face_for(a[0], k["font"])
         return self.img.measure_text(*a, **k)
 
     def rectangle(self, c, **k):
@@ -3615,86 +3673,6 @@ class ProfileView(CanvasView):
 # ---------------------------------------------------------------- settings (touch)
 
 
-class SettingsView(CanvasView):
-    """Touch phones: Settings as grouped rows with the current value under each
-    title, a switch where it is on/off, and a short grey note under a group.
-    items: ("h", heading) | ("r", title, value, index) | ("s", title, on, index) | ("n", note)."""
-    ROW = 58
-
-    def __init__(self, app, items):
-        CanvasView.__init__(self, app)
-        self.items = items
-        self.scroll = 0
-        self.total = 0
-
-    def key(self, k):
-        if k in ("up", "2"):
-            self.scroll = max(self.scroll - 40, 0)
-        elif k in ("down", "8"):
-            self.scroll = self.scroll + 40
-        elif k in ("left", "select", "5"):
-            self.app.close_settings()
-            return
-        self.draw()
-
-    def paint(self, g, w, h):
-        g.clear(WHITE)
-        H = self.HEADER_H
-        y = H - self.scroll
-        for it in self.items:
-            kind = it[0]
-            if kind == "h":
-                y = y + 8
-                txt(g, 16, y + 20, it[1], BLUE, "smallb", "w")
-                y = y + 26
-            elif kind == "n":
-                lines = wrap(g, it[1], "small", w - 32, 4)
-                y = y + 4
-                for l in lines:
-                    g.text((16, y + 14), l, fill=GREY, font=font("small"))
-                    y = y + 16
-                y = y + 8
-            else:
-                RH = self.ROW
-                if y + RH > H and y < h:
-                    if self.pressed(("set", it[3])):
-                        g.rectangle((0, y, w, y + RH), fill=0xE9EEF3)
-                    if kind == "s" or not it[2]:
-                        ty = y + RH / 2 + 6
-                    else:
-                        ty = y + 24
-                    right = 16
-                    if kind == "s":
-                        tx = w - 16 - 44
-                        col = 0xC8CDD2
-                        kx = tx + 3
-                        if it[2]:
-                            col = BLUE
-                            kx = tx + 23
-                        rrect(g, tx, y + RH / 2 - 12, tx + 44, y + RH / 2 + 12, 12, col)
-                        g.ellipse((kx, y + RH / 2 - 9, kx + 18, y + RH / 2 + 9), fill=WHITE)
-                        right = 70
-                    txt(g, 16, ty, fit(g, it[1], "name", w - 16 - right), TEXT, "name", "w")
-                    if kind == "r" and it[2]:
-                        txt(g, 16, y + 43, fit(g, it[2], "small", w - 32), GREY, "small", "w")
-                    g.line((16, y + RH - 1, w, y + RH - 1), outline=LINE)
-                    self.hit(0, max(y, H), w, min(y + RH, h), ("set", it[3]))
-                y = y + RH
-        self.total = y + self.scroll + 10
-        self.header(g, w, tr(u"Settings"), None)
-
-    def scroll_by(self, d):
-        old = self.scroll
-        self.scroll = int(max(0, min(self.scroll + d, max(self.total - self.size()[1], 0))))
-        return self.scroll != old
-
-    def touch_act(self, a):
-        if a[0] == "set":
-            self.app.settings_tap(a[1])
-
-
-# ---------------------------------------------------------------- connection
-
 class ConnectionView(CanvasView):
     """Which network RetroTele uses; the rows and what they do are in the app."""
     ROW_H = 40
@@ -4193,12 +4171,13 @@ class QrView(CanvasView):
 
 
 class WelcomeView(CanvasView):
-    def __init__(self, app, lines):
+    def __init__(self, app, lines, starting=0):
         CanvasView.__init__(self, app)
         self.lines = lines
+        self.starting = starting       # the app opens: nothing to choose yet
 
     def key(self, k):
-        if k == "select" or k == "5":
+        if (k == "select" or k == "5") and not self.starting:
             self.app.login_qr()
 
     def paint(self, g, w, h):
@@ -4221,10 +4200,18 @@ class WelcomeView(CanvasView):
         if self.app.busy:
             b = self.app.busy
             g.text((cx - width(g, b, "small") / 2, h - 50), b, fill=BLUE, font=font("small"))
+        if self.starting:
+            return
         lbl = tr(u"Start messaging")
         bw = width(g, lbl, "name") + 40
-        if TOUCH[0]:
-            bw = max(bw, w - 40)
+        if TOUCH[0]:                   # a small pill, tinted
+            self.hit(cx - bw / 2, h - 116, cx + bw / 2, h - 68, "select")
+            tint = 16
+            if self.pressed("select"):
+                tint = 32
+            rrect(g, cx - bw / 2, h - 110, cx + bw / 2, h - 74, 18, mix(PAPER, BLUE, tint, 100))
+            g.text((cx - width(g, lbl, "name") / 2, h - 86), lbl, fill=BLUE, font=font("name"))
+            return
         self.hit(cx - bw / 2, h - 48, cx + bw / 2, h, "select")
         bc = BLUE
         if self.pressed("select"):

@@ -110,7 +110,10 @@ class Client:
     def call_busy(self): return 0
     def in_filter(self, f, r): return 1
     def profile_photo(self, k): return None
+    def download(self, info, path, ok, err, more=None): return {}
     def send_text(self, key, text, ok, err, reply): self.sent.append((key, text, reply))
+    def some_stickers(self, what, ok, err): ok([])
+    def get_sticker_sets(self, ok, err): ok([])
 
 
 def msg(i, text, **k):
@@ -162,7 +165,7 @@ for dark in (1, 0):
     assert v.tab == t0 + 1
     v.slide = None; v.dx = 0.0; v.switch(t0); v.draw()
     v.drawer(); v.pop.t0 = 0; v.render()
-    assert tgui.hit_find(v.hits, 100, 160).k[1] == u"New chat"
+    assert tgui.hit_find(v.hits, 100, 160).k[1] == u"New group"
     v.close_pop()
     v.search(); v.typed(1, 1, u"z")
     assert [r["key"] for r in v.found] == ["u2", "look"], v.found
@@ -232,12 +235,51 @@ for dark in (1, 0):
     del app.drafts["h5"]
     bad()
 
-    for view in (D.Profile(app, "h5"), D.Topics(app, "h5"), D.Photo(app, {"id": "x"}), D.Record(app, "h5")):
+    for view in (D.Profile(app, "h5"), D.Topics(app, "h5"), D.Photo(app, app.msgs["h5"][3]), D.Record(app, "h5")):
         app.view = view
         app.topic_rows = [{"key": "h5", "id": 1, "title": "General", "unread": 2, "preview": "x"}]
         view.show(); bad()
-    app.show_settings(); app.view.scroll_by(200); app.view.render(); bad()
-    app.close_settings()
+    # pictures: a double tap, two fingers, the next one, away
+    pics = [msg(i, u"", photo={"id": "p%d" % i, "w": 320, "h": 240, "stripped": None, "badge": ""}) for i in (1, 2, 3)]
+    keep = app.msgs["h5"]; app.msgs["h5"] = pics; gone = []; app.back_to_chat = lambda: gone.append(1)
+    ph = app.view = D.Photo(app, pics[1]); ph.show(); app.net.run()
+    for i in (0, 1, 2): ph.pics[i] = [Image.new((320, 240)), 2]
+    ph.render(); bad(); assert ph.at == 1 and ph.fits(1) == (360.0, 270.0)
+
+    def settle():
+        for i in range(99):
+            if ph.to is None: return
+            ph.to[0] -= 1; tick()
+        assert 0, ph.to
+    for i in (1, 2):
+        ph.pointer("down", 180, 300); ph.pointer("up", 180, 300)
+    settle(); assert ph.now[0] == 2.5, ph.now
+    ph.pointer("down", 180, 300); ph.pointer("drag", 100, 300); assert ph.mode == "pan" and ph.now[1] == -80, ph.now
+    ph.pointer("up", 100, 300); settle()
+    ph.now = [1.0, 0.0, 0.0, 0.0, 0.0]; ph.tapped = 0
+    ph.pointer("down", 130, 307); ph.pointer("down2", 230, 307); ph.pointer("drag", 80, 307); ph.pointer("drag2", 280, 307)
+    assert ph.mode == "pinch" and abs(ph.now[0] - 2) < 0.01 and abs(ph.now[1]) < 0.01, ph.now
+    ph.pointer("up2", 280, 307); assert ph.mode == "pan"; ph.pointer("up", 80, 307); settle(); assert abs(ph.now[0] - 2) < 0.01
+    ph.now = [1.0, 0.0, 0.0, 0.0, 0.0]
+    ph.pointer("down", 300, 300); ph.pointer("drag", 100, 300); ph.pointer("up", 100, 300); settle(); assert ph.at == 2, ph.at
+    ph.pointer("down", 300, 300); ph.pointer("drag", 100, 300); ph.pointer("up", 100, 300); settle(); assert ph.at == 2 and ph.now[3] == 0
+    ph.pointer("down", 180, 200); ph.pointer("drag", 180, 400); ph.pointer("up", 180, 400); app.net.run(); assert gone
+    ph.let_go(); assert not ph.pics
+    app.msgs["h5"] = keep; bad(); del app.back_to_chat
+    # a download shows on its message, a tap ends it
+    f = {"id": "f1", "name": "a.txt", "size": 2048, "mime": "text/plain", "ext": "txt"}
+    jobs = []
+    def download(info, path, ok, err, more=None): more and more(1024); j = {"offset": 0}; jobs.append(j); return j
+    app.client.download = download; app.screen = "chat"
+    c = app.view = app.chat_view = D.Chat(app, "h5"); c.show(); app.redraw = c.draw
+    app.fetch_file(f, app.dir + "a.txt", None, None); assert app.downloads["f1"]["done"] == 1024
+    m = [x for x in app.msgs["h5"] if x["file"]][0]; assert c.coming(m)
+    while c.scroll_by(-300): c.render()
+    bad(); app.message_tap(m); assert not app.downloads and jobs[0]["stop"]; del app.redraw
+    # the message field held: paste
+    tgbox.clip = lambda t=u"": t or u"copied"
+    c.up_px = 0.0; c.draw(); c.last = (100, 590); c.long_press(100, 590, ("field",)); assert c.pop.items[0][0] == u"Paste"
+    c.pop.items[0][1](); assert app.editor.get().find(u"copied") >= 0; c.close_pop(); app.close_inline(); bad()
 
 # calls: every state paints, buttons do what they show, the tap on a video hides them
 class Audio:
@@ -381,6 +423,38 @@ app.upload_done(u"x"); assert not os.path.exists(ups[-1][1])
 app.record_video(); app.view.go_back(); assert app.screen == "videonote" or 1
 app.close_note(); assert app.screen == "chat"
 bad()
+
+# going to a message scrolls to it
+app.msgs["u1"] = [msg(i, u"line %d" % i) for i in range(1, 60)]; app.chat_key = "u1"; app.screen = "chat"
+c = D.Chat(app, "u1"); app.view = c; app.redraw = c.draw; c.show(); assert c.up_px == 0
+app.jump_to_message("u1", 5); bad(); assert c.up_px > 500 and c.flash == 5 and app.jump_mid is None, c.up_px
+# the camera of a chat: a photo, then a video
+app.back_to_chat(); c = D.Chat(app, "u1"); app.view = c; app.redraw = c.draw; c.show(); bad()
+assert app.open_camera in [z[4] for z in c.hits]
+app.open_camera(); v = app.view; cam = v.rec.cam; assert isinstance(v, D.CameraShot) and cam.cam == 0; bad()
+v.begin(); assert v.state == "ready"
+cam.state = videonote.callvideo.S_RUNNING
+cam.img = Image.new((360, 480)); cam.img_size = (360, 480); cam.last_dec = 1; v.draw(); bad()
+assert cam.params() == "S 640 480 15 1000 0 0 70 90" and cam.shape() == (480, 640)
+v.begin(); assert v.state == "work" and sent[-1] == "J " + v.rec.base + ".j"; bad()
+cam.on_status("J -4 90"); assert v.state == "ready"; bad()
+v.begin(); open(v.rec.base + ".j", "wb").write("x"); cam.on_status("J 0 90")
+assert tgplay.calls[-1][1:] == (v.rec.base + ".j", 1280, 90, 1), tgplay.calls[-1]
+tgplay.cb["thumb"](0, 960, 1280); app.net.q[:] = app.net.q[-1:]; app.net.run(); bad()
+assert tgplay.calls[-1][1:] == (v.rec.base + ".jpg", 480, 0, 1), tgplay.calls[-1]
+tgplay.cb["thumb"](0, 360, 480); assert v.state == "review" and v.last.size == (360, 480); v.draw(); bad()
+assert not os.path.exists(v.rec.base + ".j")
+v.go_back(); assert v.state == "ready" and app.view is v; bad()             # back: once more
+v.begin(); cam.on_status("J 0 90"); tgplay.cb["thumb"](0, 960, 1280); app.net.q[:] = app.net.q[-1:]; app.net.run(); tgplay.cb["thumb"](0, 360, 480)
+open(v.rec.base + ".jpg", "wb").write("jpg"); v.caption = u"cap"; v.send()
+assert app.screen == "chat" and ups[-1][1] == v.rec.base + ".jpg" and ups[-1][4:] == (u"cap", None), ups[-1]
+app.upload_done(u"x"); assert not os.path.exists(ups[-1][1])
+app.open_camera(); v = app.view; cam = v.rec.cam; cam.state = videonote.callvideo.S_RUNNING
+v.swap(); v.draw(); bad(); v.begin(); assert v.state == "rec"; v.draw(); bad()
+v.finish(); v.make(); assert v.state == "review"; bad()
+v.send(); assert ups[-1][1] == v.rec.base + ".mp4" and ups[-1][5] is None
+app.upload_done(u"x"); assert app.screen == "chat"
+app.open_camera(); app.view.go_back(); assert app.screen == "chat"; bad()
 
 # signalling is given to the helper again until the call has sound
 import callaudio

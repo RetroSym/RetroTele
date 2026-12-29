@@ -62,7 +62,7 @@ class StubApp(retrotele.App):
     def __init__(self):
         self.cfg = StubCfg()
         self.net = StubNet()
-        self.pinned = {}
+        self.pinned = {}; self.downloads = {}
 
 def client():
     c = StubClient()
@@ -508,14 +508,11 @@ a.client.typing["u42"] = (time.time() + 6, "")
 row = a.decorate({"key": "u42", "date": 1, "preview": "old text"})
 assert row["preview"] == u"typing...", row["preview"]
 
-# copy: with a clipboard it copies, without one it explains
-copied = []
-appuifw.app.set_clipboard = lambda t: copied.append(t)
+# copy
 a = app_for("u42")
 a.show_toast = lambda x, y: None
 a.copy_text(msg(text="hello"))
-assert copied == ["hello"], copied
-del appuifw.app.set_clipboard            # back to the dummy (accepts anything)
+assert a.clipboard == u"hello", a.clipboard
 a = app_for("u42")
 a.client.call = lambda f, ok, err=None: None
 

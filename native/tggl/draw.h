@@ -11,6 +11,7 @@
 #include <fbs.h>
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
+#include "stk.h"
 
 const TInt KVars = 24;          // numbers that move: scroll position, page, menu...
 const TInt KLayers = 8;
@@ -69,6 +70,7 @@ struct TSlot
     TBool iUsed;
     TInt iKind, iW, iH;
     GLuint iName;
+    CStk* iStk;                 // a sticker that moves by itself
     };
 
 struct TStats { TInt iFrames, iBusyMs, iWorst, iSlow, iBytes, iTextures, iError; };
@@ -82,10 +84,12 @@ public:
     ~CDraw();
     void Kick();                                        // a frame soon
     void Pump();                                        // a frame now, if one is due
+    TBool Memory(TInt& aUsed, TInt& aOwn);              // KB of the chip's own memory: all programs, this one
     TBool Busy() const { return iBusy; }                // something moves
     void Hold(TBool aOn) { iHold += aOn ? 1 : -1; if (!iHold) Kick(); }     // counted
     TInt Texture(const CFbsBitmap& aBmp, const TRect& aPart, TInt aKind, const CFbsBitmap* aMask,
                  const TPoint& aMaskAt);                // slot number or an error
+    TInt Sticker(CStk* aStk);                           // the same; takes a sticker that moves, copies another
     void Free(TInt aSlot);
     void Begin() { iRec->iQuads = iRec->iGroups = 0; }
     TInt Group(const TGroup& aGroup);
@@ -115,11 +119,15 @@ private:
     TReal32 At(TVar& aVar, TUint32 aNow);
     void Frame();
     void Paint();
+    TInt Slot();
+    void Play(TUint32 aNow);
     void Apply(const TMove& aMove, TReal32& aX, TReal32& aY, TReal32& aW, TReal32& aAlpha);
 
     TSize iSize;
     RTimer iTimer;
     TBool iDirty, iPaused, iBusy, iInside;
+    TBool iLazy;                                        // waits for the next picture of a sticker only
+    TInt iMoving;                                       // stickers that do
     TInt iHold;
     TInt iError;
     EGLDisplay iDpy;

@@ -18,9 +18,9 @@ SYSTEMINCLUDE \epoc32\include
 USERINCLUDE   ..
 
 SOURCEPATH    ..
-SOURCE        tggl.cpp draw.cpp clip.cpp
+SOURCE        tggl.cpp draw.cpp clip.cpp stk.cpp
 
-LIBRARY       python25.lib euser.lib libc.lib libm.lib
+LIBRARY       python25.lib euser.lib efsrv.lib libc.lib libm.lib
 LIBRARY       cone.lib eikcore.lib ws32.lib gdi.lib fbscli.lib bitgdi.lib
 LIBRARY       mediaclientvideo.lib
 LIBRARY       libegl.lib libglesv2.lib

@@ -15,4 +15,4 @@ SYSTEMINCLUDE \epoc32\include\python
 SOURCEPATH    ..
 SOURCE        tgbox.cpp
 
-LIBRARY       python222.lib euser.lib cone.lib eikcore.lib eikcoctl.lib etext.lib form.lib gdi.lib ws32.lib
+LIBRARY       python222.lib euser.lib cone.lib eikcore.lib eikcoctl.lib etext.lib form.lib gdi.lib ws32.lib bafl.lib estor.lib efsrv.lib

@@ -177,11 +177,13 @@ class Thumbs:
         voice.remove(self.temp)
 
 
-def shrink(path, out, longest, done):
-    """A JPEG of path, upright and with no side longer than that. done(1), or done(0) when it
+def shrink(path, out, longest, done, whole=1, turn=None):
+    """A JPEG of path, upright and with no side longer than that (whole=0: the square in the middle). done(1), or done(0) when it
     cannot be made (then the photo goes as it is)."""
     import tgplay
     import graphics
+    if turn is None:
+        turn = fileinfo.exif_turn(path)
 
     def ready(err, w, h, out=out, done=done, tgplay=tgplay, graphics=graphics):
         if err:
@@ -197,6 +199,6 @@ def shrink(path, out, longest, done):
         except:
             done(0)
     try:
-        tgplay.thumb(path, longest, fileinfo.exif_turn(path), ready, 1)
+        tgplay.thumb(path, longest, turn, ready, whole)
     except:
         done(0)

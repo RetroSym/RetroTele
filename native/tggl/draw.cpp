@@ -85,6 +85,7 @@ CDraw::~CDraw()
         if (iSurf != EGL_NO_SURFACE) eglDestroySurface(iDpy, iSurf);
         eglTerminate(iDpy);
         }
+    for (TInt i = 0; i < KSlots; i++) if (iSlot[i].iUsed) delete iSlot[i].iStk;
     for (TInt i = 0; i < KLayers; i++) delete iLayer[i];
     delete iRec;
     }
@@ -119,6 +120,52 @@ static void Row565(const TUint8* aSrc, TDisplayMode aMode, TInt aX, TInt aW, TUi
     for (TInt i = 0; i < aW; i++, p += step) aOut[i] = (TUint16)(((p[2] >> 3) << 11) | ((p[1] >> 2) << 5) | (p[0] >> 3));
     }
 
+TInt CDraw::Slot()
+    {
+    for (TInt i = 0; i < KSlots; i++) { TInt k = (iNext + i) % KSlots; if (!iSlot[k].iUsed) return k; }
+    return KErrNoMemory;
+    }
+
+TInt CDraw::Sticker(CStk* aStk)
+    {
+    if (iError) return iError;
+    TInt at = Slot();
+    if (at < 0) return at;
+    TSlot& s = iSlot[at];
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glGenTextures(1, &s.iName);
+    glBindTexture(GL_TEXTURE_2D, s.iName);
+    Smooth();
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, aStk->iW, aStk->iH, 0, GL_RGBA, GL_UNSIGNED_BYTE, aStk->Pixels());
+    if (glGetError() != GL_NO_ERROR) { glDeleteTextures(1, &s.iName); return KErrNoMemory; }
+    s.iKind = ETexRgba; s.iW = aStk->iW; s.iH = aStk->iH;
+    s.iUsed = ETrue;
+    s.iStk = NULL;
+    if (aStk->iFrames > 1) { s.iStk = aStk; iMoving++; }
+    iStats.iBytes += s.iW * s.iH * 4;
+    iStats.iTextures++;
+    iNext = at + 1;
+    return at;
+    }
+
+// the stickers that were on the screen in the last frame go on
+void CDraw::Play(TUint32 aNow)
+    {
+    for (TInt i = 0; i < KSlots && iMoving; i++)
+        {
+        CStk* k = iSlot[i].iUsed ? iSlot[i].iStk : NULL;
+        if (!k || !k->iSeen) continue;
+        k->iSeen = EFalse;
+        if ((TInt)(aNow - k->iDue) < 0) continue;
+        // late ones do not hurry
+        k->iDue = (TInt)(aNow - k->iDue) > k->iMs ? aNow + k->iMs : k->iDue + k->iMs;
+        if (k->Next()) { delete k; iSlot[i].iStk = NULL; iMoving--; continue; }      // stands still from now on
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glBindTexture(GL_TEXTURE_2D, iSlot[i].iName);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, k->iW, k->iH, GL_RGBA, GL_UNSIGNED_BYTE, k->Pixels());
+        }
+    }
+
 TInt CDraw::Texture(const CFbsBitmap& aBmp, const TRect& aPart, TInt aKind, const CFbsBitmap* aMask, const TPoint& aMaskAt)
     {
     TSize bs = aBmp.SizeInPixels();
@@ -135,8 +182,7 @@ TInt CDraw::Texture(const CFbsBitmap& aBmp, const TRect& aPart, TInt aKind, cons
             return KErrNotSupported;
         }
     if (iError) return iError;
-    TInt at = -1;
-    for (TInt i = 0; i < KSlots && at < 0; i++) { TInt k = (iNext + i) % KSlots; if (!iSlot[k].iUsed) at = k; }
+    TInt at = Slot();
     if (at < 0) return KErrNoMemory;
     TInt bpp = aKind == ETexAlpha ? 1 : aKind == ETexRgb ? 2 : 4;
     TInt stride = aBmp.DataStride();
@@ -191,6 +237,7 @@ TInt CDraw::Texture(const CFbsBitmap& aBmp, const TRect& aPart, TInt aKind, cons
     User::Free(bits);
     if (glGetError() != GL_NO_ERROR) { glDeleteTextures(1, &s.iName); return KErrNoMemory; }
     s.iKind = aKind; s.iW = w; s.iH = h;
+    s.iStk = NULL;
     s.iUsed = ETrue;
     iStats.iBytes += w * h * bpp;
     iStats.iTextures++;
@@ -204,6 +251,7 @@ void CDraw::Free(TInt aSlot)
     TSlot& s = iSlot[aSlot];
     glDeleteTextures(1, &s.iName);
     s.iUsed = EFalse;
+    if (s.iStk) { delete s.iStk; s.iStk = NULL; iMoving--; }
     iStats.iBytes -= s.iW * s.iH * (s.iKind == ETexAlpha ? 1 : s.iKind == ETexRgb ? 2 : 4);
     iStats.iTextures--;
     }
@@ -301,6 +349,8 @@ TReal32 CDraw::At(TVar& v, TUint32 aNow)
 void CDraw::Kick()
     {
     iDirty = ETrue;
+    if (IsActive() && iLazy) Cancel();
+    iLazy = EFalse;
     if (IsActive() || iPaused || iHold || iInside) return;
     TInt wait = KFrameMs - (TInt)(Ms() - iLast);
     iTimer.HighRes(iStatus, wait > 0 && wait <= KFrameMs ? wait * 1000 : 100);
@@ -324,6 +374,7 @@ void CDraw::Frame()
     iBusy = EFalse;
     for (TInt i = 0; i < KVars; i++) { At(iVar[i], now); if (iVar[i].iKind) iBusy = ETrue; }
     iDirty = EFalse;
+    if (iMoving) Play(now);
     Paint();
     if (!eglSwapBuffers(iDpy, iSurf)) iError = -(TInt)eglGetError();      // the app goes back to its own painting
     TUint32 end = Ms();
@@ -337,7 +388,35 @@ void CDraw::Frame()
         }
     iLast = end;
     iInside = EFalse;
-    if (iBusy) Kick();
+    if (iBusy) { Kick(); return; }
+    TInt wait = KMaxTInt;
+    for (TInt i = 0; i < KSlots && iMoving; i++)
+        if (iSlot[i].iUsed && iSlot[i].iStk && iSlot[i].iStk->iSeen) wait = Min(wait, (TInt)(iSlot[i].iStk->iDue - end));
+    if (wait == KMaxTInt || IsActive() || iPaused || iHold) return;
+    iLazy = ETrue;
+    iTimer.HighRes(iStatus, Max(KFrameMs, wait) * 1000);
+    SetActive();
+    }
+
+TBool CDraw::Memory(TInt& aUsed, TInt& aOwn)
+    {
+    typedef EGLBoolean (*TQuery)(EGLDisplay, EGLint, EGLint*, EGLint, EGLint*);
+    const TInt KMax = 1024;
+    aUsed = aOwn = 0;
+    TQuery q = (TQuery)eglGetProcAddress("eglQueryProfilingDataNOK");
+    EGLint* d = q ? new EGLint[KMax] : NULL;
+    if (!d) return EFalse;
+    EGLint n = 0;
+    if (!q(iDpy, 3, d, KMax, &n)) n = 0;
+    TUint32 me = (TUint32)RProcess().Id().Id(), id = 0;
+    for (TInt i = 0; i + 1 < Min((TInt)n, KMax); i += 2)
+        {
+        if (d[i] == 0x3071) aUsed = d[i + 1] / 1024;
+        else if (d[i] == 0x3072) { id = d[i + 1]; i++; }                 // a 64-bit id: one more number
+        else if ((d[i] == 0x3073 || d[i] == 0x3074) && id == me) aOwn += d[i + 1] / 1024;
+        }
+    delete[] d;
+    return n > 0;
     }
 
 void CDraw::Stats(TStats& aOut)
@@ -454,6 +533,7 @@ void CDraw::Paint()
                 {
                 const TSlot& s = iSlot[q.iTex];
                 if (!s.iUsed) continue;
+                if (s.iStk) s.iStk->iSeen = ETrue;
                 su = q.iUw / s.iW; sv = q.iVh / s.iH; ou = q.iU / s.iW; ov = q.iV / s.iH;
                 mode = s.iKind == ETexAlpha ? 1 : 0;
                 glBindTexture(GL_TEXTURE_2D, s.iName);

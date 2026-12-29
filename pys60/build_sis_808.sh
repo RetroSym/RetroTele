@@ -1,10 +1,10 @@
 #!/bin/sh
-# Builds RetroTele for the Nokia 808 PureView (Symbian Belle, 360x640 touch) on
+# Builds RetroTele for Symbian^3, Anna and Belle touch phones (tested on the Nokia 808) on
 # Python for S60 2.0.0. The N79 build (build_sis.sh, Python for S60 1.4.5) is unchanged.
 #
 #   dist/RetroTele-808.sis        ONE package with everything: the app, its compiled crypto
-#                                 and the call helpers (tgcallaudio.exe, tgbtroute.exe,
-#                                 tgvideo.exe). The helpers need MultimediaDD, ReadDeviceData
+#                                 and the helpers (tgcallaudio.exe, tgbtroute.exe,
+#                                 tgvideo.exe, tgstick.exe for stickers). The helpers need MultimediaDD, ReadDeviceData
 #                                 and WriteDeviceData, so the package installs only on a
 #                                 hacked phone (Open4All on), like the N79 build (see README).
 #
@@ -35,7 +35,7 @@ if [ ! -f cert/retrotele_key.pem ]; then
   openssl rsa -in cert/retrotele_key.pem -traditional -out cert/retrotele_key.pem
 fi
 
-MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py sound.py voice.py tgclient.py tgsrp.py tgui.py tgdroid.py glview.py tgqr.py lang.py lang_ru.py lang_uk.py lang_de.py lang_es.py lang_fr.py lang_pt.py lang_tr.py callaudio.py callvideo.py filepick.py gallery.py videonote.py mp4mux.py v7probe.py oggopus.py"
+MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py sound.py voice.py tgclient.py tgmore.py tgsrp.py tgui.py tgdroid.py tgpages.py tgsets.py stickers.py glview.py tgqr.py lang.py lang_ru.py lang_uk.py lang_de.py lang_es.py lang_fr.py lang_pt.py lang_tr.py callaudio.py callvideo.py filepick.py gallery.py videonote.py mp4mux.py v7probe.py oggopus.py"
 # built-in api_id/api_hash (git-ignored apikey.py; without it users enter their own key)
 [ -f apikey.py ] && MODULES="$MODULES apikey.py"
 for f in retrotele.py launcher.py $MODULES; do python3 tools/check_py22.py "$f" >/dev/null; done
@@ -63,7 +63,7 @@ make_app() {   # $1 = build folder, $2 = 1 to include the call helpers
   cp native/kf_tggl.pyd "$D/extras/sys/bin/"          # screens drawn by the graphics chip (glview.py)
   cp native/kf_tgcall.pyd "$D/extras/sys/bin/"         # records and plays voice messages (voice.py)
   if [ "$2" = 1 ]; then
-    cp native/tgcallaudio.exe native/tgbtroute.exe native/tgvideo.exe "$D/extras/sys/bin/"
+    cp native/tgcallaudio.exe native/tgbtroute.exe native/tgvideo.exe native/tgstick.exe "$D/extras/sys/bin/"
   fi
 }
 

@@ -12,6 +12,7 @@ import tl
 import mtproto
 import fileinfo
 import sound
+import tgmore
 from mtproto import RpcError
 from lang import tr
 
@@ -98,11 +99,12 @@ def doc_label(doc):
     """Sticker, Voice message, Video, Music or the file name."""
     if type(doc) is not type({}):
         return "File"
+    for a in doc.get("attributes", []):         # a moving one is marked as a video before this
+        if a["_"] == "documentAttributeSticker":
+            return ("Sticker " + a.get("alt", "")).strip()
     name = ""
     for a in doc.get("attributes", []):
         n = a["_"]
-        if n == "documentAttributeSticker":
-            return ("Sticker " + a.get("alt", "")).strip()
         if n == "documentAttributeAnimated":
             return "GIF"
         if n == "documentAttributeAudio":
@@ -123,6 +125,84 @@ def doc_label(doc):
     if name:
         return name
     return "File"
+
+
+def sticker_info(doc):
+    """All that is needed to show and send a sticker, None for anything else. thumb: its small
+    still picture."""
+    if type(doc) is not type({}) or doc.get("_") != "document" or not doc.get("id") or \
+            doc.get("access_hash") is None:
+        return None
+    alt = ""
+    pack = None
+    w = h = 512
+    for a in doc.get("attributes") or []:
+        n = a.get("_")
+        if n == "documentAttributeSticker":
+            alt = a.get("alt") or ""
+            pack = a.get("stickerset")
+        elif n in ("documentAttributeImageSize", "documentAttributeVideo"):
+            w = a.get("w") or w
+            h = a.get("h") or h
+    ref = doc.get("file_reference") or ""
+    loc = {"_": "inputDocumentFileLocation", "id": doc["id"], "access_hash": doc["access_hash"],
+           "file_reference": ref, "thumb_size": ""}
+    out = {"doc": {"_": "inputDocument", "id": doc["id"], "access_hash": doc["access_hash"],
+                   "file_reference": ref},
+           "emoji": alt, "set": None, "w": w, "h": h, "id": "%d" % doc["id"],
+           "still": doc.get("mime_type", "") == "image/webp",
+           "dc": doc.get("dc_id", 0), "loc": loc, "thumb": None}
+    if pack is not None and pack.get("_") in ("inputStickerSetID", "inputStickerSetShortName"):
+        out["set"] = pack
+    best = None
+    for sz in doc.get("thumbs") or []:
+        if sz.get("_") == "photoSize" and (best is None or sz.get("w", 0) > best.get("w", 0)):
+            best = sz
+    if best is not None:
+        l = loc.copy()
+        l["thumb_size"] = best.get("type", "")
+        out["thumb"] = {"dc": doc.get("dc_id", 0), "loc": l}
+    return out
+
+
+def pack_info(st, covers=()):
+    """A sticker pack from a stickerSet, None for masks, custom emoji and broken ones."""
+    if type(st) is not type({}) or st.get("masks") or st.get("emojis") or not st.get("id") or \
+            st.get("access_hash") is None:
+        return None
+    cover = None
+    for d in covers:
+        cover = cover or sticker_info(d)
+    return {"id": st["id"], "hash": st["access_hash"], "title": st.get("title") or "?",
+            "count": st.get("count", 0), "name": st.get("short_name") or "", "cover": cover,
+            "on": st.get("installed_date") is not None and not st.get("archived"),
+            "archived": st.get("archived") or 0}
+
+
+def pack_set(pack):
+    return {"_": "inputStickerSetID", "id": pack["id"], "access_hash": pack["hash"]}
+
+
+def stickers_of(docs):
+    out = []
+    for d in docs or []:
+        i = sticker_info(d)
+        if i is not None:
+            out.append(i)
+    return out
+
+
+def covered(rows):
+    """The packs of a list of stickerSetCovered."""
+    out = []
+    for r in rows or []:
+        docs = r.get("covers") or r.get("documents") or []
+        if r.get("cover"):
+            docs = [r["cover"]]
+        p = pack_info(r.get("set"), docs)
+        if p is not None:
+            out.append(p)
+    return out
 
 
 def peer_key(p):
@@ -472,7 +552,7 @@ MODEL_BY_RM = {
     "RM-320": "Nokia N95 8GB", "RM-346": "Nokia E71", "RM-235": "Nokia N78",
     "RM-333": "Nokia N85", "RM-247": "Nokia N96", "RM-133": "Nokia N73",
     "RM-244": "Nokia E51", "RM-243": "Nokia 6120 classic",
-    "RM-807": "Nokia 808 PureView",
+    "RM-807": "Nokia 808 PureView", "RM-596": "Nokia N8", "RM-675": "Nokia C7",
 }
 
 
@@ -492,7 +572,7 @@ def phone_model():
     return MODEL_BY_RM.get(text[at:end], "Nokia " + text[at:end])
 
 
-class Client:
+class Client(tgmore.More):
     def __init__(self, net, schema, ui, store, api_id, api_hash, version="1.0.0"):
         self.net = net
         self.schema = schema
@@ -658,7 +738,8 @@ class Client:
         """Downloads a file (info from photo_preview / audio_info) to path.
         Pieces go to path + ".part" as they arrive, so an interrupted download
         continues where it stopped; the file is renamed when complete.
-        progress(done_bytes) is called after every 32 KB piece."""
+        progress(done_bytes) is called after every 32 KB piece. Returns a dict: put 1 under
+        "stop" in it and nothing more is fetched or called."""
         import os
         CH = 32768          # small pieces: less memory per decrypted packet
         part = path + ".part"
@@ -673,11 +754,13 @@ class Client:
                 open(part, "wb").close()
         except:
             on_err(RpcError(-4, "cannot write " + part))
-            return
+            return {}
         state = {"offset": start}
 
         def got(res, self=self, info=info, path=path, part=part, on_ok=on_ok,
                 on_err=on_err, progress=progress, state=state):
+            if state.get("stop"):
+                return
             data = res.get("bytes") or ""
             try:
                 f = open(part, "ab")
@@ -702,12 +785,17 @@ class Client:
                 return
             on_ok(path)
 
-        def fetch(offset, self=self, info=info, got=got, on_err=on_err):
+        def bad(e, on_err=on_err, state=state):
+            if not state.get("stop"):
+                on_err(e)
+
+        def fetch(offset, self=self, info=info, got=got, bad=bad):
             self.file_call(info["dc"], {"_": "upload.getFile", "location": info["loc"],
-                                        "offset": offset, "limit": CH}, got, on_err)
+                                        "offset": offset, "limit": CH}, got, bad)
         if progress is not None and start:
             progress(start)
         fetch(start)
+        return state
 
     def set_main_dc(self, dc):
         if dc == self.main_dc:
@@ -854,6 +942,7 @@ class Client:
                     and now.get("_") != "userStatusOnline"):
                 status = old.get("status")
         info = {"name": name, "kind": kind, "hash": u.get("access_hash", 0),
+                "first": u.get("first_name") or "", "last": u.get("last_name") or "",
                 "phone": u.get("phone") or "", "contact": u.get("contact", 0),
                 "username": u.get("username") or "", "photo": photo,
                 "premium": u.get("premium", 0), "photo_id": photo_id, "photo_dc": photo_dc,
@@ -895,7 +984,8 @@ class Client:
                 "members": c.get("participants_count") or 0,
                 "can_write": not (kind == "channel" and not (c.get("creator") or
                                                               c.get("admin_rights"))),
-                "left": c.get("left", 0), "forum": c.get("forum", 0)}
+                "left": c.get("left", 0), "forum": c.get("forum", 0),
+                "admin": bool(c.get("creator") or c.get("admin_rights"))}
         if old is not None:
             if not info["hash"]:
                 info["hash"] = old.get("hash", 0)
@@ -1056,6 +1146,10 @@ class Client:
                 label = doc_label(doc)
                 if label[:7] == "Sticker":
                     d["sticker"] = label[8:]
+                    try:
+                        d["st"] = sticker_info(doc)
+                    except:
+                        pass     # shown as its emoji
                 else:
                     try:
                         d["photo"] = doc_preview(doc, label)
@@ -1186,13 +1280,18 @@ class Client:
                      "contacts": f.get("contacts", 0), "non_contacts": f.get("non_contacts", 0),
                      "groups": f.get("groups", 0), "broadcasts": f.get("broadcasts", 0),
                      "bots": f.get("bots", 0), "exclude_muted": f.get("exclude_muted", 0),
-                     "exclude_read": f.get("exclude_read", 0)}
+                     "exclude_read": f.get("exclude_read", 0),
+                     "exclude_archived": f.get("exclude_archived", 0),
+                     "shared": f["_"] == "dialogFilterChatlist", "peers": {},
+                     "emoticon": f.get("emoticon"), "color": f.get("color"),
+                     "has_my_invites": f.get("has_my_invites")}
                 for name in ("include_peers", "exclude_peers", "pinned_peers"):
                     keys = []
                     for p in f.get(name, []):
                         k = input_peer_key(p, self.me)
                         if k is not None:
                             keys.append(k)
+                            d["peers"][k] = p
                     d[name] = keys
                 out.append(d)
             on_ok(out)
@@ -1338,6 +1437,10 @@ class Client:
         u.start()
         return u
 
+    def send_photo(self, key, path, on_ok, on_err):
+        """Makes path the picture of a group or channel, or mine (key None)."""
+        PhotoUpload(self, key, path, "", 0, None, on_ok, on_err).start()
+
     def edit_text(self, key, mid, text, on_ok, on_err):
         if type(text) is type(u""):
             text = text.encode("utf-8")
@@ -1375,7 +1478,8 @@ class Client:
         def ok(res, self=self, key=key, on_ok=on_ok):
             full = res.get("full_user") or res.get("full_chat") or {}
             d = {"about": full.get("about") or "", "members": 0,
-                 "calls": full.get("phone_calls_available", 0)}
+                 "calls": full.get("phone_calls_available", 0),
+                 "blocked": full.get("blocked", 0)}
             if full.get("participants_count"):
                 d["members"] = full["participants_count"]
             parts = full.get("participants")
@@ -1875,37 +1979,62 @@ class Client:
         self.call_state(cs, "ended", "Call failed: " + why)
 
     def get_sticker_sets(self, on_ok, on_err):
-        """Installed sticker packs: on_ok([{"id", "hash", "title", "count"}])."""
+        """Installed sticker packs, see pack_info()."""
         def ok(res, on_ok=on_ok):
             out = []
             for st in res.get("sets") or []:
-                if st.get("archived") or st.get("masks") or st.get("emojis") or \
-                        not st.get("id") or st.get("access_hash") is None:
-                    continue
-                out.append({"id": st["id"], "hash": st["access_hash"],
-                            "title": st.get("title") or "?", "count": st.get("count", 0)})
+                p = pack_info(st)
+                if p is not None and not p["archived"]:
+                    p["on"] = 1
+                    out.append(p)
             on_ok(out)
         self.call({"_": "messages.getAllStickers", "hash": 0}, ok, on_err)
 
-    def get_sticker_set(self, pack, on_ok, on_err):
-        """Stickers of one pack: on_ok([{"doc": inputDocument, "emoji": alt}])."""
-        def ok(res, on_ok=on_ok):
-            out = []
-            for d in res.get("documents") or []:
-                if d.get("_") != "document" or not d.get("id") or d.get("access_hash") is None:
-                    continue
-                alt = ""
-                for a in d.get("attributes") or []:
-                    if a.get("_") == "documentAttributeSticker":
-                        alt = a.get("alt") or ""
-                out.append({"doc": {"_": "inputDocument", "id": d["id"],
-                                    "access_hash": d["access_hash"],
-                                    "file_reference": d.get("file_reference") or ""},
-                            "emoji": alt})
-            on_ok(out)
-        self.call({"_": "messages.getStickerSet", "hash": 0,
-                   "stickerset": {"_": "inputStickerSetID", "id": pack["id"],
-                                  "access_hash": pack["hash"]}}, ok, on_err)
+    def get_sticker_set(self, pack, on_ok, on_err, whole=None):
+        """Stickers of one pack: on_ok([sticker_info]). pack: a pack, or the "set" of a sticker;
+        whole(pack) hears about the pack itself first."""
+        where = pack
+        if not pack.has_key("_"):
+            where = pack_set(pack)
+
+        def ok(res, on_ok=on_ok, whole=whole):
+            if whole is not None:
+                whole(pack_info(res.get("set")))
+            on_ok(stickers_of(res.get("documents")))
+        self.call({"_": "messages.getStickerSet", "hash": 0, "stickerset": where}, ok, on_err)
+
+    def some_stickers(self, what, on_ok, on_err):
+        """what: "Recent" or "Faved"."""
+        self.call({"_": "messages.get%sStickers" % what, "hash": 0},
+                  lambda res, on_ok=on_ok: on_ok(stickers_of(res.get("stickers"))), on_err)
+
+    def fave_sticker(self, sticker, on, on_ok, on_err):
+        self.call({"_": "messages.faveSticker", "id": sticker["doc"], "unfave": not on}, on_ok, on_err)
+
+    def forget_recent(self, on_ok, on_err):
+        self.call({"_": "messages.clearRecentStickers"}, on_ok, on_err)
+
+    def install_pack(self, pack, on, on_ok, on_err):
+        f = {"_": "messages.uninstallStickerSet", "stickerset": pack_set(pack)}
+        if on:
+            f = {"_": "messages.installStickerSet", "stickerset": pack_set(pack), "archived": False}
+        self.call(f, on_ok, on_err)
+
+    def archive_pack(self, pack, on_ok, on_err):
+        self.call({"_": "messages.toggleStickerSets", "archive": True,
+                   "stickersets": [pack_set(pack)]}, on_ok, on_err)
+
+    def order_packs(self, ids, on_ok, on_err):
+        self.call({"_": "messages.reorderStickerSets", "order": ids}, on_ok, on_err)
+
+    def other_packs(self, what, on_ok, on_err, q=""):
+        """Packs to add: "trending", "archived" or "find"."""
+        f = {"_": "messages.getFeaturedStickers", "hash": 0}
+        if what == "archived":
+            f = {"_": "messages.getArchivedStickers", "offset_id": 0, "limit": 100}
+        elif what == "find":
+            f = {"_": "messages.searchStickerSets", "q": q, "hash": 0}
+        self.call(f, lambda res, on_ok=on_ok: on_ok(covered(res.get("sets"))), on_err)
 
     def send_sticker(self, key, sticker, reply_to, on_ok, on_err):
         def ok(res, self=self, on_ok=on_ok):
@@ -2139,6 +2268,12 @@ class Client:
         elif n == "updateMessageReactions":
             self.ui.reactions_changed(peer_key(x.get("peer")), x.get("msg_id", 0),
                                       reactions_of(x.get("reactions")))
+        elif n in ("updateStickerSets", "updateStickerSetsOrder", "updateNewStickerSet"):
+            self.ui.stickers_changed("sets")
+        elif n == "updateRecentStickers":
+            self.ui.stickers_changed("Recent")
+        elif n == "updateFavedStickers":
+            self.ui.stickers_changed("Faved")
         elif n == "updateChannelTooLong":
             self.ui.refresh_needed()
 
@@ -2385,6 +2520,21 @@ class Upload:
             self.send_media(1)       # not a usable photo: send it as a file
             return
         self.fail(e)
+
+
+class PhotoUpload(Upload):
+    """A new picture for my profile (key None), a group or a channel."""
+
+    def send_media(self, as_document):
+        f = {"_": "photos.uploadProfilePhoto", "file": self.input_file()}
+        if self.key is not None:
+            p = {"_": "inputChatUploadedPhoto", "file": self.input_file()}
+            if self.key[0] == "h":
+                f = {"_": "channels.editPhoto", "channel": self.c.input_channel(self.key),
+                     "photo": p}
+            else:
+                f = {"_": "messages.editChatPhoto", "chat_id": long(self.key[1:]), "photo": p}
+        self.c.call(f, self.sent_ok, self.fail)
 
 
 def stripped_to_jpeg(s):

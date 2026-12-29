@@ -1358,25 +1358,10 @@ app.exit()
 import tgcall
 assert not tgcall._state["on"]
 assert open(TMP + "/cache.bin").read()
-# 0.25.0: touch Settings screen (rows, switch toggles, scrolling, back)
-import tgui
-tgui.init_touch(1)
-app.show_settings()
-sv = app.view
-assert isinstance(sv, tgui.SettingsView) and app.screen == "settings"
-sv.draw()
-before = app.cfg.get("auto_photos", "1")
-app.settings_tap(4)                       # auto-download: toggles and redraws
-assert app.cfg.get("auto_photos", "1") != before and app.screen == "settings"
-assert sv.scroll_by(200) in (0, 1)
-assert [r for r in sv.items if r[0] == "r" and r[1] == u"Auto-answer calls" and r[2] == u"Off" and r[3] == 11]
-popups[:] = [2, 2]                        # Auto-answer calls > Delay > 20 s
-app.settings_tap(11)
-assert app.aa_delay() == 20 and app.screen == "settings"
+popups[:] = [2, 2]                        # Settings > Auto-answer calls > Delay > 20 s
+app.settings_do(11)
+assert app.aa_delay() == 20
 app.cfg.set("aa_delay", None)
-app.close_settings()
-assert app.screen in ("chats", "welcome")
-tgui.init_touch(0)
 print "flow OK"
 shutil.rmtree(TMP)
 

@@ -16,9 +16,29 @@ RATE = 48000
 
 class Cam(callvideo.CallVideo):
     """The camera part of a video call, without the call."""
+    size = (SIDE, SIDE)        # of the front camera; the rear one stands (tgvideo.exe, U 1)
+    kbps = KBPS
+    shot = None                # called with (error, degrees to turn) once a photo is written
+
+    def on_status(self, data):
+        if data[:2] == "J ":
+            f = self.shot
+            self.shot = None
+            self.log("photo: " + data[:40])
+            if f is not None:
+                part = data.split()
+                f(int(part[1]), int(part[2]))
+            return
+        callvideo.CallVideo.on_status(self, data)
+
+    def shape(self):
+        """(width, height) of what is filmed."""
+        if self.cam == callvideo.CAM_FRONT:
+            return self.size
+        return (self.size[1], self.size[0])
 
     def params(self):
-        return "S %d %d 15 %d %d 0 70 %d" % (SIDE, SIDE, KBPS, self.cam,
+        return "S %d %d 15 %d %d 0 70 %d" % (self.size[0], self.size[1], self.kbps, self.cam,
                                               callvideo.REAR_ROTATION_DEG)
 
     def judge(self, sts):
@@ -27,6 +47,8 @@ class Cam(callvideo.CallVideo):
     def send(self, data):
         if data == "E 1":
             return 1                       # no call engine to give the pictures to
+        if data == "U 1":
+            data = "U 2"                   # filmed to a file: full pictures often
         return callvideo.CallVideo.send(self, data)
 
 
@@ -41,7 +63,7 @@ class Recorder:
         self.cam = Cam(None, changed, log)
         self.cam.show_self = 1
 
-    def open(self):
+    def open(self, cam=callvideo.CAM_FRONT):
         # a sent file can still be held by the phone when it is deleted: gone the next time
         folder = os.path.dirname(self.base)
         try:
@@ -50,7 +72,7 @@ class Recorder:
                     voice.remove(os.path.join(folder, n))
         except:
             pass
-        return self.cam.start(callvideo.CAM_FRONT)
+        return self.cam.start(cam)
 
     def live(self):
         return self.cam.state == callvideo.S_RUNNING
@@ -93,7 +115,8 @@ class Recorder:
             if not os.path.exists(snd):
                 snd = None
             t = time.time()
-            ms = mp4mux.make(self.base + ".v", snd, self.path, SIDE, SIDE, RATE)
+            w, h = self.cam.shape()
+            ms = mp4mux.make(self.base + ".v", snd, self.path, w, h, RATE)
             self.log("video message: %d ms, %d KB, made in %.1f s" % (
                 ms, os.path.getsize(self.path) / 1024, time.time() - t))
         except:
@@ -107,6 +130,7 @@ class Recorder:
     def tidy(self):
         voice.remove(self.base + ".v")
         voice.remove(self.base + ".a")
+        voice.remove(self.base + ".j")
 
     def close(self, keep=0):
         if self.t0:
@@ -115,3 +139,4 @@ class Recorder:
         self.tidy()
         if not keep:
             voice.remove(self.path)
+            voice.remove(self.base + ".jpg")

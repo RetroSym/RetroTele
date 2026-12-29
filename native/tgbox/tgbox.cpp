@@ -16,6 +16,9 @@
  *                     app shows this one 1 pixel small and draws the text
  *   bars(softkeys[, status_layout]) -> (x, y, w, h): shows or hides the softkey bar, gives the
  *                     app's canvas the room, returns where it is on the screen
+ *   font_add(path) -> id              a font file for this phone's programs, font_drop(id) ends it.
+ *                     The file stays open until then: not one an installer may want to replace
+ *   clip([text]) -> text              the phone's clipboard, after putting text there
  *
  * Paragraphs are separated by U+2029. Errors raise RuntimeError(<Symbian error>).
  */
@@ -33,6 +36,8 @@
 #include <txtfrmat.h>
 #include <gdi.h>
 #include <w32std.h>
+#include <baclipb.h>
+#include <txtetext.h>
 #include "Python.h"
 
 const TInt KMaxLines = 3;
@@ -364,7 +369,72 @@ static PyObject* tb_bars(PyObject* /*self*/, PyObject* args)
     return Py_BuildValue("(iiii)", r.iTl.iX, r.iTl.iY, r.Width(), r.Height());
 }
 
+static void CopyL(const TDesC& aText)
+{
+    CClipboard* cb = CClipboard::NewForWritingLC(CCoeEnv::Static()->FsSession());
+    CPlainText* t = CPlainText::NewL();
+    CleanupStack::PushL(t);
+    t->InsertL(0, aText);
+    t->CopyToStoreL(cb->Store(), cb->StreamDictionary(), 0, aText.Length());
+    cb->CommitL();
+    CleanupStack::PopAndDestroy(2);
+}
+
+static HBufC* PasteL()
+{
+    CClipboard* cb = CClipboard::NewForReadingLC(CCoeEnv::Static()->FsSession());
+    CPlainText* t = CPlainText::NewL();
+    CleanupStack::PushL(t);
+    t->PasteFromStoreL(cb->Store(), cb->StreamDictionary(), 0);
+    TInt n = Min(((CEditableText*)t)->DocumentLength(), KTextLimit);
+    HBufC* r = HBufC::NewL(n);
+    TPtr p(r->Des());
+    t->Extract(p, 0, n);
+    CleanupStack::PopAndDestroy(2);
+    return r;
+}
+
+static PyObject* tb_clip(PyObject* /*self*/, PyObject* args)
+{
+    Py_UNICODE* s = NULL;
+    int n = 0;
+    if (!PyArg_ParseTuple(args, "|u#", &s, &n)) return NULL;
+    TInt err = KErrNone;
+    if (s) {
+        TPtrC text((const TUint16*)s, n);
+        TRAP(err, CopyL(text));
+        if (err) return Fail(err);
+    }
+    HBufC* t = NULL;
+    TRAP(err, t = PasteL());                // leaves when the clipboard is empty or holds no text
+    PyObject* r = Py_BuildValue("u#", t ? t->Ptr() : (const TUint16*)L"", t ? t->Length() : 0);
+    delete t;
+    return r;
+}
+
+static PyObject* tb_font_add(PyObject* /*self*/, PyObject* args)
+{
+    Py_UNICODE* s;
+    int n;
+    if (!PyArg_ParseTuple(args, "u#", &s, &n)) return NULL;
+    TInt id = 0;
+    TInt err = CCoeEnv::Static()->ScreenDevice()->AddFile(TPtrC((const TUint16*)s, n), id);
+    if (err) return Fail(err);
+    return Py_BuildValue("i", id);
+}
+
+static PyObject* tb_font_drop(PyObject* /*self*/, PyObject* args)
+{
+    int id;
+    if (!PyArg_ParseTuple(args, "i", &id)) return NULL;
+    if (id) CCoeEnv::Static()->ScreenDevice()->RemoveFile(id);      // 0 would drop every font
+    return None();
+}
+
 static const PyMethodDef tb_methods[] = {
+    {"font_add", (PyCFunction)tb_font_add, METH_VARARGS, NULL},
+    {"font_drop", (PyCFunction)tb_font_drop, METH_VARARGS, NULL},
+    {"clip", (PyCFunction)tb_clip, METH_VARARGS, NULL},
     {"look", (PyCFunction)tb_look, METH_VARARGS, NULL},
     {"bars", (PyCFunction)tb_bars, METH_VARARGS, NULL},
     {"right_key", (PyCFunction)tb_right_key, METH_VARARGS, NULL},

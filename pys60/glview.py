@@ -12,6 +12,7 @@ import appuifw
 import e32
 import graphics
 import sound
+import tgui
 import voice
 
 # numbers that move (tggl vars)
@@ -20,10 +21,10 @@ POP = 5                 # menu, sheet or drawer: 0 closed .. 1 open
 SHADE = 6               # how dark the lower page is, 0 .. 1
 ONE = 7                 # always 1: a fixed distance in a term
 ROLL = 8                # + depth: scroll position of that page
-SIDE = 12               # + depth: how far its tabs are pushed sideways
+SIDE = 16               # + depth: how far its tabs are pushed sideways
 
 # layers: a page per depth (chat list, chat, profile, ...), then what lies above them
-PAGES = (0, 1, 5, 6)
+PAGES = (0, 1, 5, 6, 7)
 L_POP = 2
 L_TOAST = 3
 L_SHADE = 4
@@ -32,6 +33,29 @@ AHEAD = 420             # px painted above and below the screen
 FAST = 1100             # the same in the direction of a fling
 SLIDE_MS = 230
 COUNT = 0
+SLOW = 12               # pictures a second: worse than this three times in a row is no real chip
+
+
+def small_phone():
+    """256 MB phones (N8, C7, E7, 500 ...): less is kept painted than on those with 512 MB."""
+    try:
+        import sysinfo
+        return sysinfo.total_ram() < 320 * 1048576
+    except:
+        return 0
+
+
+def wide_phone():
+    """The Nokia E6: its screen lies, 640 x 480, and is not turned."""
+    try:
+        import sysinfo
+        return tuple(sysinfo.display_pixels()) == (640, 480)
+    except:
+        return 0
+
+
+SMALL = [small_phone()]
+WIDE = [wide_phone()]
 SLAB = 1024             # taller pictures go up in pieces
 
 
@@ -92,6 +116,19 @@ class Rec:
     def part(self, t, x, y, w, h, u, v, colour=0xFFFFFF):
         self.keep.append(t)
         self.lib.quad(t.n, x + self.dx, y + self.dy, w, h, u, v, w, h, colour, 1.0, 0)
+
+    def scaled(self, img, x, y, w, h):
+        """A whole picture, as big as that."""
+        W, H = img.size
+        t = self.st.tex(img, 0, (0, 0, W, H))
+        self.keep.append(t)
+        self.lib.quad(t.n, x + self.dx, y + self.dy, w, h, 0, 0, W, H, 0xFFFFFF, 1.0, 0)
+
+    def whole(self, t, x, y, w, h):
+        """The same for a texture made elsewhere."""
+        self.keep.append(t)
+        W, H = t.size
+        self.lib.quad(t.n, x + self.dx, y + self.dy, w, h, 0, 0, W, H, 0xFFFFFF, 1.0, 0)
 
     # ------------------------------------------------ as graphics.Image
 
@@ -154,6 +191,8 @@ class Rec:
             self.part(tex, int(xy[0]) - ox, int(xy[1]) - oy, w, h, 0, 0, fill)
 
     def measure_text(self, *a, **k):
+        if k.has_key("font"):
+            k["font"] = tgui.face_for(a[0], k["font"])
         return self.st.ruler.measure_text(*a, **k)
 
     # ------------------------------------------------ as tgdroid's helpers
@@ -189,6 +228,8 @@ class Stage:
         self.toasts = 0
         self.busy = 0            # a new page is being painted
         self.t = {}
+        self.trims = []          # functions that forget pictures nobody looks at
+        self.slow = 0
 
     # ------------------------------------------------ on and off
 
@@ -207,6 +248,10 @@ class Stage:
             app.log("graphics chip: not used on this phone")
             return 0
         cfg = app.cfg
+        if cfg.get("gpu") == "slow " + app.VERSION:
+            self.off = 1
+            app.log("graphics chip: slower than painting on this phone")
+            return 0
         if cfg.get("gpu") == "try":
             self.off = 1
             cfg.set("gpu", "")
@@ -280,6 +325,7 @@ class Stage:
         if self.lib is not None and self.shown:
             self.lib.show(0)
             self.shown = 0
+            self.trim()
         self.dropped(None)
         self.view = None
         self.slide = None
@@ -300,8 +346,13 @@ class Stage:
 
     def on_touch(self, kind, x, y):
         v = self.view
-        if v is not None and self.shown:
-            v.app.safe(v.pointer, {1: "down", 2: "drag", 3: "up"}[kind], x, y)
+        if v is None or not self.shown:
+            return
+        name = ("down", "drag", "up")[kind % 10 - 1]
+        if kind < 10:
+            v.app.safe(v.pointer, name, x, y)
+        elif getattr(v, "TWO", 0):           # a second finger, for the screens that want it
+            v.app.safe(v.pointer, name + "2", x, y)
 
     def later(self, name, secs, func):
         t = self.t.get(name)
@@ -329,18 +380,38 @@ class Stage:
         if t is None:
             x, y, w, h = box
             if mask is None:
-                n = self.lib.tex(img, kind, x, y, w, h)
+                n = self.make(self.lib.tex, img, kind, x, y, w, h)
             else:
-                n = self.lib.tex(img, kind, x, y, w, h, mask, x, y)
+                n = self.make(self.lib.tex, img, kind, x, y, w, h, mask, x, y)
             t = Tex(self.lib, n, (w, h), mask)
             d[k] = t
         return t
+
+    def make(self, func, *args):
+        """A new texture. The chip's memory is shared by all programs: when it is full, what is
+        not on the screen goes and it is tried once more."""
+        try:
+            return func(*args)
+        except:
+            self.trim()
+            self.app.log("graphics chip full: made room, %d KB in %d left" % (
+                self.lib.stats()[4] / 1024, self.lib.stats()[5]))
+            return func(*args)
+
+    def trim(self):
+        """Also before the camera starts: that needs much of the chip's memory."""
+        for q in self.words.keys():
+            if self.words[q][3] < self.turn - 1:
+                del self.words[q]
+        for f in self.trims:
+            f()
 
     def word(self, t, font):
         """(texture, left, up): a piece of text, white on nothing."""
         k = (t, font)
         e = self.words.get(k)
         if e is None:
+            font = tgui.face_for(t, font)
             (x1, y1, x2, y2), adv = self.ruler.measure_text(t, font=font)[:2]
             left = 2 + max(0, -x1)
             up = 2 + max(0, -y1)
@@ -350,8 +421,8 @@ class Stage:
             m = graphics.Image.new((w, h), "L")
             m.clear(0)
             m.text((left, up), t, fill=0xFFFFFF, font=font)
-            e = [Tex(self.lib, self.lib.tex(m, 1), (w, h)), left, up, 0]
-            if len(self.words) > 320:
+            e = [Tex(self.lib, self.make(self.lib.tex, m, 1), (w, h)), left, up, 0]
+            if len(self.words) > (320, 160)[SMALL[0]]:
                 for q in self.words.keys():
                     if self.words[q][3] < self.turn - 12:
                         del self.words[q]
@@ -476,13 +547,28 @@ class Stage:
             time.time() < self.fading
 
     def tell(self, what):
-        """For tests on the phone: COUNT = 1 writes the frame rate of every movement."""
+        """After every movement: is there a real chip? The Nokia 500 may only pretend. For tests
+        on the phone: COUNT = 1 writes the frame rate."""
+        n, ms, worst, slow, size, tex, err, call, cms = self.lib.stats()
+        if n > 2 or ms > 500:
+            self.slow = (n * 1000 / max(ms, 1) < SLOW) and self.slow + 1
+            if self.slow == 3:
+                self.app.cfg.set("gpu", "slow " + self.app.VERSION)
+                self.app.cfg.save()
+                self.app.net.later(0, self.too_slow)
         if COUNT:
-            n, ms, worst, slow, size, tex, err, call, cms = self.lib.stats()
             if n > 3:
                 self.app.log("frames: %s %d in %d ms, %d/s, longest %d ms, over 25 ms: %d, %d KB in %d; "
-                             "%s took %d" % (what, n, ms, n * 1000 / max(ms, 1), worst, slow,
-                                             size / 1024, tex, call, cms))
+                             "%s took %d; chip memory %d KB, ours %d" % (
+                                 (what, n, ms, n * 1000 / max(ms, 1), worst, slow, size / 1024, tex,
+                                  call, cms) + self.lib.memory()))
+
+    def too_slow(self):
+        v = self.app.view
+        if self.lib is not None and v is not None and v.on_chip():
+            self.fail("%d pictures a second at most" % SLOW)
+            v.under = None
+            v.show()
 
     def fine(self):
         self.app.cfg.set("gpu", "")
