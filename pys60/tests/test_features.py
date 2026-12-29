@@ -374,22 +374,22 @@ def advances():
     del later[:]
     return out
 v = app.view
+old = audio.states[-1]
 v.toggle()
-assert v.stopping
+assert not v.playing()
 advances()
-v.on_state(audio.EPlaying, audio.EOpen, 0)
-assert not advances()
+old(audio.EPlaying, audio.EOpen, 0)
+assert not later
 v.toggle()
-assert not v.stopping
+assert v.playing()
 # a track that ends by itself goes on to the next one
-v.on_state(audio.EPlaying, audio.EOpen, 0)
-advances()[0]()
+del later[:]
+audio.states[-1](audio.EPlaying, audio.EOpen, 0); later[0]()
 assert app.view.track == (1, 3)
 app.play_step(1)
 assert app.view.track == (2, 3)
 advances()
-app.view.on_state(audio.EPlaying, audio.EOpen, 0)
-advances()[0]()                       # the last one: nothing more, no toast
+audio.states[-1](audio.EPlaying, audio.EOpen, 0); later[0]()       # the last one: nothing more, no toast
 assert app.view.track == (2, 3) and not [x for x in app.shown if x[0] == "toast"]
 app.play_step(1)
 assert app.shown[-1][0] == "toast"

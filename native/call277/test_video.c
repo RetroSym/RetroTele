@@ -426,6 +426,46 @@ static void test_reorder(void)
     free(v); free(r); free(unit); free(pk);
 }
 
+static void tw_rtp(u8 *p, u32 seq, int id)
+{
+    memset(p, 0, 24);
+    p[0] = 0x90; p[12] = 0xBE; p[13] = 0xDE; p[15] = 1;
+    p[16] = (u8)((id << 4) | 1); p[17] = (u8)(seq >> 8); p[18] = (u8)seq;
+}
+
+static void test_twcc(void)
+{
+    /* sequence 65534.. wraps; 0 is lost, 2 arrives before 1, 3 comes 100 ms later */
+    static const u8 want[] = { 0x8F, 205, 0, 8, 0, 0, 0, 7, 0, 0, 0, 9, 0xFF, 0xFE, 0, 6, 0, 0, 2, 0 };
+    c277_twcc t;
+    c277_rtcp_info ri;
+    u8 p[24], o[1500];
+    int n;
+    u32 i;
+    memset(&t, 0, sizeof(t));
+    CHECK(c277_twcc_build(&t, o, sizeof(o), 7, 9) == 0);
+    tw_rtp(p, 65534, 2); c277_twcc_put(&t, p, 24, 2, 130);
+    c277_twcc_put(&t, p, 24, 1, 131);                       /* the other id: ignored */
+    tw_rtp(p, 65535, 2); c277_twcc_put(&t, p, 24, 2, 135);
+    tw_rtp(p, 2, 2); c277_twcc_put(&t, p, 24, 2, 140);
+    tw_rtp(p, 1, 2); c277_twcc_put(&t, p, 24, 2, 150);
+    tw_rtp(p, 3, 2); c277_twcc_put(&t, p, 24, 2, 250);
+    n = c277_twcc_build(&t, o, sizeof(o), 7, 9);
+    CHECK(n > 0 && n % 4 == 0 && memcmp(o, want, 2) == 0 && memcmp(o + 4, want + 4, 16) == 0);
+    CHECK(o[2] == 0 && o[3] == n / 4 - 1);
+    /* symbols small small lost small large large, then the deltas 2, 5, 15, -10, 110 ms */
+    CHECK(o[20] == (0xC0 | (1 << 4) | (1 << 2) | 0) && o[21] == ((1 << 6) | (2 << 4) | (2 << 2)));
+    CHECK(o[22] == 8 && o[23] == 20 && o[24] == 60 && o[25] == 0xFF && o[26] == 0xD8 && o[27] == 1 && o[28] == 0xB8);
+    CHECK(c277_rtcp_parse(o, (u32)n, 9, &ri) == 0 && ri.n_twcc == 1);
+    tw_rtp(p, 0, 2); c277_twcc_put(&t, p, 24, 2, 260);      /* late: not reported again */
+    CHECK(c277_twcc_build(&t, o, sizeof(o), 7, 9) == 0);
+    for (i = 4; i < 4 + C277_TWCC_MAX; i++) { tw_rtp(p, i, 1); c277_twcc_put(&t, p, 24, 1, 260 + i * 100); }
+    n = c277_twcc_build(&t, o, sizeof(o), 7, 9);
+    CHECK(n > 0 && o[13] == 4 && o[15] == C277_TWCC_MAX && o[19] == 1);
+    tw_rtp(p, 5000, 2); c277_twcc_put(&t, p, 24, 2, 99999); /* a big jump starts over */
+    CHECK(t.base == 5000 && t.count == 1);
+}
+
 int main(void)
 {
     test_sps();
@@ -434,6 +474,7 @@ int main(void)
     test_rtcp();
     test_receiver();
     test_reorder();
+    test_twcc();
     printf("test_video: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

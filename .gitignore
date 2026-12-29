@@ -23,3 +23,9 @@ pys60/apikey.py
 native/opus/out/
 # made by the PC tests
 pys60/seed.bin
+native/tgplay/ytm/
+native/tgplay/build.log
+/seed.bin
+
+native/tggl/gl/
+native/tggl/build.log

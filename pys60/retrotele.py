@@ -11,10 +11,13 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.36.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.37.0"  # single source of truth: build_sis.sh reads this
+SUPPORT = "https://github.com/RetroSym/RetroTele#support"      # shown in About, also as a QR code
 APP = u"RetroTele"
 
 _LOGFILE = None
+_FLUSH = e32.Ao_timer()
+DROID = [None]             # tgdroid once the touch look is on
 for _d in ["E:\\", "C:\\Data\\", "C:\\"]:
     try:
         _name = _d + "retrotele_log.txt"
@@ -40,7 +43,12 @@ def boot_log(msg):
             except:
                 pass
             _LOGFILE.write(msg + "\n")
-            _LOGFILE.flush()
+            # the memory card takes up to 0.09 s: not while a page slides
+            if DROID[0] is not None and DROID[0].glview.STAGE.moving() and msg.find("CRASH") < 0:
+                _FLUSH.cancel()
+                _FLUSH.after(0.6, _LOGFILE.flush)
+            else:
+                _LOGFILE.flush()
         except:
             pass
 
@@ -90,6 +98,8 @@ from lang import tr
 import tgui
 import fileinfo
 import filepick
+import gallery
+import sound
 import voice
 try:
     import apikey       # built-in api_id/api_hash (not in git; see build_sis.sh)
@@ -445,7 +455,6 @@ BUILTIN_TABS = [(u"All", "all"), (u"Unread", "unread"), (u"Personal", "personal"
                 (u"Groups", "groups"), (u"Channels", "channels")]
 
 
-DROID = [None]          # the module tgdroid on touch phones
 
 
 class App:
@@ -498,7 +507,7 @@ class App:
         self.call_timer = 0
         self.call_audio = None
         self.call_video = None
-        self.call_show_self = 0    # own picture in calls: hidden until key 7 (kept for this run only)
+        self.call_show_self = DROID[0] and 1 or 0    # own picture in calls: hidden until key 7 (kept for this run only)
         self.call_video_sig = None
         self.pending_sig = []
         self.audio_state = ""
@@ -615,6 +624,13 @@ class App:
             boot_log("focus: %d (screen %s, notify %d)" % (
                 now, getattr(self, "screen", "?"), self.notify_mode()))
         self.focused = now
+        if DROID[0] is not None:
+            DROID[0].glview.STAGE.focus(now)
+        if not now and self.voice is not None and self.voice.state == "play" and \
+                isinstance(self.voice.sound, sound.Clip):
+            self.voice.pause()           # nobody sees it
+        if not now and sound.CLIP[0] is not None:
+            sound.CLIP[0].hide()
 
     def notify_mode(self):
         """0 off, 1 in-app banner, 2 system popup (Settings > Notifications)."""
@@ -943,7 +959,7 @@ class App:
         boot_log("native crypto: %d, full check: %d" % (tgcrypto.NATIVE, self.client.verify))
         try:
             import oggopus
-            tgclient.OPUS_OK[0] = oggopus.available()
+            tgclient.OPUS_OK[0] = oggopus.available() or sound.engine() is not None
         except:
             pass
         boot_log("opus decoder: %d" % tgclient.OPUS_OK[0])
@@ -1927,6 +1943,7 @@ class App:
             m.append((tr(u"Pinned message"), self.jump_pinned))
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
             m.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
+            m.append((tr(u"Video call"), lambda self=self, k=key: self.telegram_call(k, 1)))
         if self.can_phone(key):
             m.append((tr(u"Call %s") % one_line(self.client.short_name(key), 20),
                       lambda self=self, k=key: self.call_peer(k)))
@@ -2176,12 +2193,21 @@ class App:
         fi = m.get("file")
         au = m.get("audio")
         video = bool(fi and fi.get("mime", "")[:6] == "video/")
-        if m.get("photo") and not video:
+        tune = self.tune(m)
+        if tune is not None:
+            self.play_here(tune)
+        elif m.get("photo") and not video:
             self.view_photo(m)
+        elif self.plays_here(m):
+            self.play_video(m)
         elif au and au.get("voice") and voice.native() is not None:
             self.play_voice(m)      # inside the chat
         elif au and tgclient.audio_playable(au):
             self.play_audio(m)
+        elif not au and fi and fileinfo.is_audio(fi["name"]) and tgclient.audio_playable(fi):
+            f = dict(fi)                 # music sent as a file
+            f["title"] = to_u(fi["name"])
+            self.play_audio({"id": m["id"], "audio": f})
         elif au or video or fi:
             self.open_media(m)
         else:
@@ -2221,7 +2247,11 @@ class App:
         au = m.get("audio")
         fi = m.get("file")
         video = bool(fi and fi.get("mime", "")[:6] == "video/")
-        if au and tgclient.audio_playable(au) and not (au.get("voice") and
+        tune = self.tune(m)
+        if tune is not None:
+            items.insert(0, tr(u"Play audio"))
+            acts.insert(0, lambda self=self, t=tune: self.play_here(t))
+        elif au and tgclient.audio_playable(au) and not (au.get("voice") and
                                                        voice.native() is not None):
             items.insert(0, tr(u"Play audio"))
             acts.insert(0, lambda self=self, m=m: self.play_audio(m))
@@ -2233,7 +2263,10 @@ class App:
             if video:
                 label = tr(u"Play video")
             items.insert(0, label)
-            acts.insert(0, lambda self=self, m=m: self.open_media(m))
+            if self.plays_here(m):
+                acts.insert(0, lambda self=self, m=m: self.play_video(m))
+            else:
+                acts.insert(0, lambda self=self, m=m: self.open_media(m))
         elif fi:
             items.insert(0, tr(u"Open file"))
             acts.insert(0, lambda self=self, m=m: self.open_media(m))
@@ -2739,7 +2772,7 @@ class App:
     def wav_for(self, info, path):
         """Voice notes are Ogg Opus, which the phone can't play: decode them once into a
         WAV file next to the download (oggopus.py + tgopusdec). None if that fails."""
-        if not tgclient.is_opus(info):
+        if not tgclient.is_opus(info) or sound.ours(fileinfo.ext_of(path)):
             return path
         wav = path + ".wav"
         if os.path.exists(wav):
@@ -2758,6 +2791,95 @@ class App:
             return None
         self.done_wait()
         return wav
+
+    # ---------------------------------------------------------- loudness
+
+    vol_look = None          # the level on the screen for a moment after a volume key
+    vol_gen = 0
+
+    def volume_name(self):
+        """Calls have a level of their own."""
+        if self.call_audio is not None:
+            return "call_volume"
+        return "volume"
+
+    def volume_level(self):
+        """0..100"""
+        try:
+            return min(max(int(self.cfg.get(self.volume_name(), 70)), 0), 100)
+        except:
+            return 70
+
+    def set_volume(self, level):
+        level = min(max(int(level), 0), 100)
+        self.cfg.set(self.volume_name(), level)
+        if self.call_audio is not None:
+            self.call_audio.set_volume(level)
+            return
+        for t in (self.voice and self.voice.sound,
+                  isinstance(self.view, tgui.PlayerView) and self.view.sound):
+            if t:
+                t.volume(level)
+
+    def volume_keys(self):
+        """The volume keys come to the program that asked last: again after every start of a
+        sound, and a moment later, because the phone's own player asks too."""
+        if sound.engine() is None:
+            return
+        self.take_keys()
+        self.net.later(0.7, self.take_keys)
+
+    def take_keys(self):
+        try:
+            sound.engine().keys(self.volume_key)
+        except:
+            self.log("volume keys: " + err_text())
+
+    def drop_keys(self):
+        """Nothing sounds any more: the keys belong to the phone again."""
+        if sound.engine() is not None:
+            try:
+                sound.engine().keys(None)
+            except:
+                pass
+
+    def volume_key(self, k):
+        self.net.later(0, lambda self=self, k=k: self.safe(self.sound_key, k))
+
+    def sound_key(self, k):
+        """1 louder, -1 quieter; 11.. the buttons of a headset."""
+        if k < 10:
+            self.set_volume(self.volume_level() + 10 * k)
+            self.show_volume()
+        elif isinstance(self.view, tgui.PlayerView):
+            if k == 14:
+                self.play_step(1)
+            elif k == 15:
+                self.play_step(-1)
+            elif k == 16 or (k == 11) != self.view.playing():
+                self.view.toggle()
+        elif self.voice is not None and self.voice.state in ("play", "pause"):
+            v = self.voice
+            if k == 14 or k == 15:
+                self.sound_over(v.id, 29 - 2 * k)        # 1 next, -1 previous
+            elif k == 16 or (k == 11) != (v.state == "play"):
+                if v.state == "play":
+                    v.pause()
+                else:
+                    v.play()
+
+    def show_volume(self):
+        self.vol_look = self.volume_level()
+        self.vol_gen = self.vol_gen + 1
+        gen = self.vol_gen
+
+        def clear(self=self, gen=gen):
+            if self.vol_gen == gen:
+                self.vol_look = None
+                self.cfg.save()
+                self.redraw()
+        self.net.later(1.5, clear)
+        self.redraw()
 
     # ---------------------------------------------------------- voice messages
 
@@ -2780,6 +2902,73 @@ class App:
             return
         self.voice.toggle(info, self.media_path(info))
 
+    def plays_here(self, m):
+        """A video, on a phone that can show it inside RetroTele."""
+        fi = m.get("file")
+        return bool(fi and m.get("photo") and fi.get("mime", "")[:6] == "video/" and
+                    sound.clips())
+
+    def play_video(self, m):
+        """Round ones play inside the chat, the others over the whole screen (tgdroid.Film)."""
+        if m["media"][:13] == "Video message":
+            self.play_here(m["file"])
+            return
+        self.stop_voice()
+        self.screen = "film"
+        self.set_screen("full")
+        v = self.view = DROID[0].Film(self, m)
+        v.show()
+        appuifw.app.menu = [(tr(u"Save video"), lambda self=self, m=m: self.save_file(m)),
+                            (tr(u"Open file"), lambda self=self, m=m: self.open_media(m)),
+                            (tr(u"Back"), self.close_film)]
+        tgui.right_key(self.close_film)
+        self.play_here(m["file"])
+
+    def close_film(self):
+        """Back to the chat, upright first: the phone needs a moment to turn."""
+        v = self.view
+        if self.screen != "film":
+            return
+        self.stop_voice()
+        if v.turned:
+            v.turn(self.close_film)
+            return
+        self.back_to_chat()
+
+    def tune(self, m):
+        """The sound of a message that plays inside the chat, with a line to drag through it
+        (the touch look): music, voice, music sent as a file. None for the rest."""
+        if DROID[0] is None:
+            return None
+        au = m.get("audio")
+        fi = m.get("file")
+        if not au and fi and fileinfo.is_audio(fi["name"]):
+            au = dict(fi)
+            au["title"] = to_u(fi["name"])
+        if not au or not tgclient.audio_playable(au):
+            return None
+        if tgclient.is_opus(au) and voice.native() is None and not sound.ours(au["ext"]):
+            return None
+        return au
+
+    def play_here(self, info):
+        """Play, pause or go on, inside the chat."""
+        self.voice.toggle(info, self.media_path(info))
+
+    def sound_over(self, id, step=1):
+        """A song ended: the next one of the chat follows (step -1: the one before)."""
+        if DROID[0] is None or self.chat_key is None:
+            return
+        songs = []
+        for m in self.chat_messages(self.chat_key):
+            t = self.tune(m)
+            if t is not None and not t.get("voice"):
+                songs.append(t)
+        for i in range(len(songs)):
+            if songs[i]["id"] == id and 0 <= i + step < len(songs):
+                self.play_here(songs[i + step])
+                return
+
     def fetch_voice(self, info, path):
         """Download for the voice player."""
         if not hasattr(self, "downloads"):
@@ -2799,7 +2988,8 @@ class App:
             if self.voice.id == info["id"]:
                 self.voice.stop()
             self.load_failed(e)
-        self.client.download(info, path, ok, fail, lambda done: None)
+        self.client.download(info, path, ok, fail,
+                             lambda done, self=self, id=info["id"]: self.voice.got(id, done))
 
     def record_voice(self):
         key = self.chat_key
@@ -2863,6 +3053,83 @@ class App:
         self.queue = {"items": [(to_u(v.ogg), name, size)], "i": 0, "caption": u"",
                       "key": v.chat, "sent": 0, "note": "voice", "temp": v.ogg}
         self.next_upload()
+
+    # ---------------------------------------------------------- video messages, gallery
+
+    def record_video(self):
+        """A round video message: camera, record, send (tgdroid.VideoNote)."""
+        key = self.chat_key
+        if key is None or not self.client.can_write(key):
+            return
+        if self.upload is not None:
+            appuifw.note(tr(u"An upload is already running."), "info")
+            return
+        self.stop_voice()
+        self.screen = "videonote"
+        self.set_screen("large")
+        self.view = DROID[0].VideoNote(self, key)
+        self.view.show()
+        appuifw.app.menu = [(tr(u"Video from a file"), self.video_from_file),
+                            (tr(u"Cancel"), self.close_note)]
+        tgui.right_key(self.close_note, u"Cancel")
+        self.view.open()
+
+    def video_from_file(self):
+        self.close_note()
+        self.attach_file("video")
+
+    def close_note(self, keep=0):
+        v = self.view
+        if self.screen == "videonote":
+            self.stop_voice()
+            DROID[0].glview.STAGE.leave()
+            self.back_to_chat()
+            v.close(keep)
+
+    def send_note(self, v, path):
+        """The video message is ready and wanted."""
+        self.close_note(1)
+        self.queue = {"items": [(to_u(path), tr(u"Video message"), int(os.path.getsize(path)))],
+                      "i": 0, "caption": u"", "key": v.chat, "sent": 0, "note": "video",
+                      "temp": path}
+        self.next_upload()
+
+    def open_gallery(self):
+        """The phone's photos and videos as a grid, to pick some and send them."""
+        key = self.chat_key
+        if key is None or not self.client.can_write(key):
+            return
+        if self.upload is not None:
+            appuifw.note(tr(u"An upload is already running."), "info")
+            return
+        self.screen = "gallery"
+        self.set_screen("large")
+        self.view = DROID[0].Gallery(self, key)
+        self.view.show()
+        appuifw.app.menu = [(tr(u"Back"), self.close_gallery)]
+        tgui.right_key(self.close_gallery)
+        self.view.open()
+
+    def close_gallery(self):
+        v = self.view
+        if self.screen == "gallery":
+            v.close()
+            self.back_to_chat()
+
+    def send_gallery(self, key, paths, caption):
+        self.close_gallery()
+        items = []
+        for p in paths:
+            try:
+                size = int(os.path.getsize(p))
+            except:
+                size = 0
+            if size > 0:
+                items.append((p, fileinfo.base_name(p), size))
+        if items:
+            self.queue = {"items": items, "i": 0, "caption": caption, "key": key, "sent": 0,
+                          "note": None, "shrink": 1}
+            self.next_upload()
 
     def play_audio(self, m):
         info = m["audio"]
@@ -2974,6 +3241,7 @@ class App:
         v = self.view
         if isinstance(v, tgui.PlayerView):
             v.close()
+            self.drop_keys()
         self.back_to_chat()
 
     def view_photo(self, m):
@@ -3193,6 +3461,7 @@ class App:
         menu = [(tr(u"Send message"), self.back_to_chat)]
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
             menu.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
+            menu.append((tr(u"Video call"), lambda self=self, k=key: self.telegram_call(k, 1)))
         if self.can_phone(key):
             menu.append((tr(u"Call %s") % one_line(self.client.short_name(key), 20),
                          lambda self=self, k=key: self.call_peer(k)))
@@ -3655,7 +3924,31 @@ class App:
         caption = u""
         if q["i"] == 0:
             caption = q["caption"]
+        if q.get("shrink") and fileinfo.is_image(name):
+            self.shrink_upload(q, path, name, size, caption)
+            return
         self.start_upload(q["key"], path, name, size, caption, q.get("note"))
+
+    def shrink_upload(self, q, path, name, size, caption):
+        """Photos from the gallery are sent with 1280 pixels, like Telegram's own apps do."""
+        out = self.media.folder + "send.jpg"
+        self.upload = {"name": name, "size": size, "pct": 0, "key": q["key"], "h": None}
+        self.busy = tr(u"Preparing...")
+        self.redraw()
+
+        def ready(ok, self=self, q=q, path=path, name=name, size=size, caption=caption, out=out):
+            if self.queue is not q:          # cancelled meanwhile
+                return
+            use = path
+            if ok:
+                small = int(os.path.getsize(out))
+                if small > 0:
+                    use, size = to_u(out), small
+            self.start_upload(q["key"], use, name, size, caption)
+
+        def done(ok, self=self, ready=ready):
+            self.net.later(0, lambda self=self, ready=ready, ok=ok: self.safe(ready, ok))
+        gallery.shrink(path, to_u(out), 1280, done)
 
     def start_upload(self, key, path, name, size, caption, note=None):
         self.upload = {"name": name, "size": size, "pct": -1, "key": key, "h": None}
@@ -3862,12 +4155,12 @@ class App:
 
     # ---------------------------------------------------------- Telegram calls
 
-    def telegram_call(self, key):
-        """Start an outgoing Telegram call (signalling only for now)."""
+    def telegram_call(self, key, video=0):
+        """Start an outgoing Telegram call; video: our camera goes on once it is connected."""
         if self.client.call_busy():
             appuifw.note(tr(u"You are already in a call."), "info")
             return
-        self.client.start_call(key)
+        self.client.start_call(key, video)
 
     def call_yield(self):
         try:
@@ -3916,6 +4209,9 @@ class App:
         else:
             ok = ca.start_relay(cs["kb"], cs["out"], cs["conns"], self.audio_changed, iap)
         ca.on_info = self.audio_info
+        ca.set_volume(self.volume_level())
+        self.volume_keys()
+        self.call_alive(ca)
         try:
             ca.set_agc(self.mic_boost())
             ca.set_btexp(self.bt_experimental())
@@ -3940,6 +4236,11 @@ class App:
                                               to_b(getattr(ca, "last_error", u""))))
         if cs.get("auto"):
             self.call_set_route(self.aa_route())     # Settings > Auto-answer calls > Sound
+        if self.client.call_version in ("2.7.7", "7.0.0"):
+            def again(self=self, ca=ca):
+                if self.call_audio is ca and ca.resend():
+                    self.net.later(1, again)
+            self.net.later(1, again)
         self.call_changed()
 
     def audio_signal(self, data):
@@ -3976,6 +4277,9 @@ class App:
         if name == "failed" or name == "ended":
             self.stop_call_video()
         cs = self.client.cs
+        if name == "connected" and cs is not None and cs.get("video") and self.call_video_ok():
+            cs["video"] = 0
+            self.call_toggle_video()
         if cs is not None and cs["state"] != "ended":
             self.redraw()
 
@@ -4270,7 +4574,15 @@ class App:
             except:
                 pass
 
+    def call_alive(self, ca):
+        """The sound helper ends by itself, and frees the microphone, once this stops."""
+        if self.call_audio is ca:
+            ca.alive()
+            self.net.later(5, lambda self=self, ca=ca: self.call_alive(ca))
+
     def stop_call_audio(self):
+        if self.call_audio is not None:
+            self.drop_keys()
         self.stop_call_video()
         self.call_video = None
         ca = self.call_audio
@@ -4292,6 +4604,8 @@ class App:
             if isinstance(self.view, tgui.PlayerView):
                 self.view.close()
             self.stop_voice()
+            self.close_note()                # the call needs the camera
+            self.close_gallery()
             self.call_return = self.screen
             if isinstance(self.view, tgui.RecordView):
                 self.recorder = self.view        # the call needs the microphone; the
@@ -4556,7 +4870,7 @@ class App:
         ret = self.call_return
         if ret == "record" and self.recorder is not None and self.recorder.open:
             self.show_recorder(self.recorder)
-        elif ret in ("chat", "record", "compose") and self.chat_key is not None:
+        elif ret in ("chat", "record", "compose", "film") and self.chat_key is not None:
             self.back_to_chat()
         elif ret == "profile" and self.chat_key is not None:
             self.view_profile()
@@ -4570,7 +4884,7 @@ class App:
         # only a chat on screen in front counts as read: in the background the message
         # stays unread and its notification is shown
         viewing = (self.focused and key == self.chat_key and
-                   self.screen in ("chat", "text", "compose", "filepick", "poll", "record"))
+                   self.screen in ("chat", "text", "compose", "filepick", "poll", "record", "videonote", "gallery"))
         if viewing and not msg["out"]:
             self.client.mark_read(key, msg["id"])
         d = self.dialog_for(key)
@@ -5016,9 +5330,16 @@ class App:
         self.show_chats()
 
     def about(self):
+        if DROID[0] is not None:
+            self.screen = "about"
+            self.view = DROID[0].About(self, u"RetroTele " + VERSION, SUPPORT)
+            self.view.show()
+            appuifw.app.menu = [(tr(u"Back"), self.close_settings)]
+            tgui.right_key(self.close_settings)
+            return
         # a query stays until a key is pressed; its icon leaves no room for "Made by" + the name
         appuifw.query(u"RetroTele " + VERSION + u"\nMade by\nManoj Anasuri\n"
-                      u"github.com/RetroSym/RetroTele", "query")
+                      u"Free app. Support:\n" + to_u(SUPPORT), "query")
 
     def exit(self):
         boot_log("exit requested")
@@ -5030,7 +5351,7 @@ class App:
         self.hash_job = None
         if isinstance(self.view, tgui.PlayerView):
             self.view.close()
-        if isinstance(self.view, tgui.RecordView):
+        if isinstance(self.view, tgui.RecordView) or self.screen in ("videonote", "gallery"):
             self.view.close()
         self.stop_voice()
         if self.voice is not None:
@@ -5040,6 +5361,7 @@ class App:
         if self.client is not None and self.client.call_busy():
             self.client.hang_up()
         self.stop_call_audio()
+        self.drop_keys()
         if self.client is not None and self.client.me is not None:
             self.save_cache()
         self.net.cancel_all()

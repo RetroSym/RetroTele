@@ -10,6 +10,7 @@ import e32
 import graphics
 import key_codes
 from lang import tr
+import sound
 import voice
 
 # ---------------------------------------------------------------- touch
@@ -787,9 +788,13 @@ def _ints(c):
 class SafeDraw:
     """Wraps an Image: PyS60 only accepts plain ints as coordinates, while
     the phone hands out longs (durations, file sizes, big ids)."""
+    gl = 0                      # 1: glview.Rec, a list for the graphics chip
+
     def __init__(self, img):
         self.img = img
         self.size = img.size
+        if getattr(img, "_gl", None):
+            img._gl = None      # about to change: its copy on the chip is old
 
     def clear(self, *a, **k):
         return self.img.clear(*a, **k)
@@ -805,6 +810,9 @@ class SafeDraw:
 
     def ellipse(self, c, **k):
         return self.img.ellipse(tuple(_ints(c)), **k)
+
+    def arc(self, c, a, b, **k):
+        return self.img.arc(tuple(_ints(c)), a, b, **k)
 
     def line(self, c, **k):
         return self.img.line(tuple(_ints(c)), **k)
@@ -847,7 +855,10 @@ class CanvasView:
         else:
             self.canvas = appuifw.Canvas(redraw_callback=self.on_redraw)
         appuifw.app.body = self.canvas
-        c = self.canvas
+        self.bind_keys(self.canvas)
+        self.draw()
+
+    def bind_keys(self, c):
         c.bind(key_codes.EKeyUpArrow, lambda self=self: self.key("up"))
         c.bind(key_codes.EKeyDownArrow, lambda self=self: self.key("down"))
         c.bind(key_codes.EKeyLeftArrow, lambda self=self: self.key("left"))
@@ -858,7 +869,6 @@ class CanvasView:
                 c.bind(ord(ch), lambda self=self, ch=ch: self.key(ch))
             except:
                 pass
-        self.draw()
 
     def size(self):
         try:
@@ -2696,6 +2706,7 @@ class Media:
     is decoded at once (blurry), the real ~320 px picture is downloaded in the
     background (one at a time) and kept on the memory card."""
     LIMIT = 10
+    turn = 0
 
     def __init__(self, app, folder):
         self.app = app
@@ -2755,7 +2766,9 @@ class Media:
                 import tgclient
                 jpg = tgclient.stripped_to_jpeg(info["stripped"])
                 if jpg:
-                    tmp = self.folder + "strip.jpg"
+                    # a turn of four: the last one can still be held by the phone
+                    self.turn = (self.turn + 1) % 4
+                    tmp = self.folder + "strip%d.jpg" % self.turn
                     f = open(tmp, "wb")
                     f.write(jpg)
                     f.close()
@@ -2851,94 +2864,67 @@ class PlayerView(CanvasView):
         CanvasView.__init__(self, app)
         self.info = info
         self.path = path
-        self.sound = None
-        self.pos = 0          # microseconds, while paused
+        self.sound = None     # sound.Track
         self.error = u""
         self.ticking = 0
         self.track = (0, 1)   # (index, count) in the chat's audio playlist
-        self.stopping = 0     # a stop of ours, not the end of the track
 
     def start(self):
         try:
-            import audio
-            self.sound = audio.Sound.open(to_u(self.path))
-            self.sound.play(1, 0, self.on_state)
+            self.sound = sound.Track(self.app, to_u(self.path), self.ended)
+            self.sound.play()
         except:
             import sys
+            self.sound = None
             self.error = tr(u"Cannot play:") + u" " + to_u(str(sys.exc_info()[1]))
         self.tick()
 
-    def on_state(self, prev, cur, err):
-        try:
-            import audio
-            ended = prev == audio.EPlaying and cur == audio.EOpen
-        except:
-            ended = 0
-        if ended and not self.stopping and self.sound is not None and not err:
-            # the track played to its end: the next audio of the chat follows
-            self.app.net.later(0.2, lambda self=self: self.app.view is self and
-                               self.app.play_step(1, 1))
+    def ended(self, err):
+        if err:
+            self.error = tr(u"Cannot play:") + u" %d" % err
+        elif self.app.view is self:
+            self.app.play_step(1, 1)     # the next audio of the chat follows
         self.app.redraw_soon()
 
     def playing(self):
-        try:
-            import audio
-            return self.sound is not None and self.sound.state() == audio.EPlaying
-        except:
-            return 0
+        return self.sound is not None and self.sound.on
 
     def toggle(self):
         if self.sound is None:
             return
         try:
             if self.playing():
-                try:
-                    self.pos = self.sound.current_position()
-                except:
-                    self.pos = 0
-                self.stopping = 1       # stays set while paused: the callback may come later
-                self.sound.stop()
+                self.sound.pause()
             else:
-                self.stopping = 0
-                self.sound.play(1, 0, self.on_state)
-                if self.pos:
-                    try:
-                        self.sound.set_position(self.pos)
-                    except:
-                        pass
+                self.sound.play()
         except:
             import sys
             self.error = to_u(str(sys.exc_info()[1]))
         self.tick()
 
     def skip(self, seconds):
-        if self.sound is None or not self.playing():
-            return
-        try:
-            p = self.sound.current_position() + seconds * 1000000
-            p = max(p, 0)
-            self.sound.set_position(p)
-        except:
-            pass
-        self.draw()
+        if self.sound is not None:
+            self.sound.seek(self.sound.pos() + seconds * 1000)
+            self.draw()
+
+    def times(self):
+        """(position, length) in seconds."""
+        cur = 0
+        total = 0
+        if self.sound is not None:
+            cur = int(self.sound.pos() / 1000)
+            total = int(self.sound.total() / 1000)
+        return cur, total or int(self.info.get("duration", 0))
 
     def close(self):
         s = self.sound
         self.sound = None
         if s is not None:
-            self.stopping = 1
-            try:
-                s.stop()
-            except:
-                pass
-            try:
-                s.close()
-            except:
-                pass
+            s.close()
 
     def tick(self):
         self.draw()
-        if self.sound is not None and self.playing() and not self.ticking:
+        if self.playing() and not self.ticking:
             self.ticking = 1
 
             def again(self=self):
@@ -2982,22 +2968,7 @@ class PlayerView(CanvasView):
         if perf:
             txt(g, (w - width(g, perf, "small")) / 2, cy + 92, perf, 0x8CA2B5, "small", "t")
         # position bar
-        total = 0
-        cur = 0
-        if self.sound is not None:
-            try:
-                total = int(self.sound.duration() / 1000000)
-            except:
-                total = 0
-            try:
-                if self.playing():
-                    cur = int(self.sound.current_position() / 1000000)
-                else:
-                    cur = int(self.pos / 1000000)
-            except:
-                cur = 0
-        if not total:
-            total = int(info.get("duration", 0))
+        cur, total = self.times()
         by = cy + 112
         rrect(g, 20, by, w - 20, by + 5, 2, 0x3A4A5A)
         if total:

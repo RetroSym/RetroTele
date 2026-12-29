@@ -463,7 +463,7 @@ def make_view(*a):
         def paint_head(self, g, w):
             T = tgui
             H = self.HEADER_H
-            g.rectangle((0, 0, w, H), fill=T.BLUE)
+            g.rectangle((0, 0, w, H), fill=T.HEAD)
             x = 10
             if T.TOUCH[0]:
                 T.back_arrow(g, 14, H / 2, T.WHITE)
@@ -482,7 +482,7 @@ def make_view(*a):
         def paint_touch(self, g, w, h):
             """Touch phones: rows at a pixel offset, buttons in the footer."""
             T = tgui
-            g.clear(T.WHITE)
+            g.clear(T.PAPER)
             H = self.HEADER_H
             top = H
             bottom = h - self.FOOT_H
@@ -502,7 +502,7 @@ def make_view(*a):
             y = top - px % RH
             while i < len(rows) and y < bottom:
                 if self.pressed(("row", i)):
-                    g.rectangle((0, y, w, y + RH), fill=0xE9EEF3)
+                    g.rectangle((0, y, w, y + RH), fill=(T.DARK and T.SEL) or 0xE9EEF3)
                 self.paint_row(g, w, y, rows[i], 0)
                 self.hit(0, max(y, top), w, min(y + RH, bottom), ("row", i))
                 y = y + RH
@@ -516,7 +516,7 @@ def make_view(*a):
                                 (2, tr(u"Cancel"), self.cancel)):
                 x1 = n * bw
                 if self.pressed(a):
-                    g.rectangle((x1, bottom, x1 + bw, h), fill=0xC2D9F2)
+                    g.rectangle((x1, bottom, x1 + bw, h), fill=(T.DARK and T.SEL) or 0xC2D9F2)
                 tw = T.width(g, label, "smallb")
                 T.txt(g, x1 + (bw - tw) / 2, bottom + (self.FOOT_H + 12) / 2, label,
                       T.BLUE_DARK, "smallb", "w")

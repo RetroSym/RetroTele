@@ -977,6 +977,8 @@ app.file_picked(p6); app.net.run()
 m = up["media"][0]["media"]
 aa = m["attributes"][0]
 assert aa["_"] == "documentAttributeVideo" and aa["round_message"] == 1 and aa["w"] == 320, aa
+assert tgclient.audio_info({"_": "document", "id": 1, "access_hash": 1, "file_reference": "", "mime_type": "video/mp4",
+                            "attributes": [{"_": "documentAttributeAudio", "duration": 16}, aa]}) is None
 # a non-recording is refused instead of being sent with the wrong type
 del notes[:]; reset_up()
 app.note_mode = "voice"

@@ -8,8 +8,9 @@
  * "tgvideo_frames" (layout: tgvshared.h, read by tgvdisp.pyd).
  *
  * Commands arrive on UDP 127.0.0.1:47012 (ASCII):
- *   S w h fps kbps cam [rot]  (re)start the pipeline; rot = clockwise degrees baked into the
- *                        pixels before encoding: only 0 is implemented (landscape); others are logged and ignored
+ *   S w h fps kbps cam [rot q rrot]  (re)start the pipeline; w h = the size sent; rot / rrot = clockwise
+ *                        degrees the front / rear picture is turned (0, 90, 180, 270); a tall picture
+ *                        that needs no turning is cut out of the middle of a wide one
  *   C n                  switch to camera n, keep encoder/decoder, force a keyframe
  *   K                    request a keyframe
  *   E 1|0                CALL EXPORT on/off: every encoder unit also goes out as one UDP datagram
@@ -49,7 +50,7 @@ static RFs gFs;
 static TFileName gLogPath[3];
 static TInt gLogN = 0;
 static TBool gLogOk = EFalse;
-#define TGV_HELPER_VERSION "0.15.1"
+#define TGV_HELPER_VERSION "0.36.1"
 
 static void Log(TRefByValue<const TDesC8> aFmt, ...)
 {
@@ -240,7 +241,7 @@ static void Status(TRefByValue<const TDesC8> aFmt, ...)
 }
 
 // ---------------------------------------------------------------- export to the call engine
-static const TInt KVMax = 16400;
+static const TInt KVMax = 40016;
 static const TInt KVSlots = 4;
 static TInt gExport = 0;
 static TInt gExpUnits = 0, gExpDrops = 0, gExpPending = 0;
@@ -272,6 +273,30 @@ private:
     TInetAddr iTo;
 };
 static CVOut* gVOut[KVSlots];
+// Command "F <file>": the coded pictures go into a file (video notes); "F" ends it. For every
+// unit a 32-bit time (ms, User::NTickCount), a 32-bit length and the Annex-B data.
+static RFile gNote;
+static TBool gNoteOn = EFalse;
+static void NoteFile(const TDesC8& aPath)
+{
+    if (gNoteOn) { gNote.Close(); gNoteOn = EFalse; }
+    if (!aPath.Length()) return;
+    TFileName p;
+    p.Copy(aPath.Left(p.MaxLength()));
+    TInt e = gNote.Replace(gFs, p, EFileWrite);
+    gNoteOn = e == KErrNone;
+    Log(_L8("note file err=%d"), e);
+}
+static void NoteUnit(const TDesC8& aUnit, TInt aMs)
+{
+    if (!gNoteOn) return;
+    TInt32 head[2];
+    head[0] = aMs;
+    head[1] = aUnit.Length();
+    TInt e = gNote.Write(TPtrC8((const TUint8*)head, 8));
+    if (e == KErrNone) e = gNote.Write(aUnit);
+    if (e != KErrNone) { Log(_L8("note file write err=%d"), e); NoteFile(KNullDesC8); }
+}
 static void ExportUnit(const TDesC8& aUnit)
 {
     if (!gExport) return;
@@ -352,6 +377,17 @@ static void ScanNal(const TDesC8& d, TBool& aVcl, TBool& aIdr, TBool& aSps, TBoo
     if (!start) aVcl = ETrue;
 }
 
+// where the first picture's start code begins
+static TInt VclAt(const TDesC8& d)
+{
+    for (TInt i = 0; i + 3 < d.Length(); i++) {
+        if (d[i] || d[i + 1] || d[i + 2] != 1) continue;
+        TInt t = d[i + 3] & 0x1F;
+        if (t == 1 || t == 5) return i;
+    }
+    return 0;
+}
+
 static TInt gQuality = 50;          // encoder "picture quality" 0..100 (command S, 7th number)
 
 // latency ring: capture timestamp (us, unique) -> NowMs at capture
@@ -361,7 +397,10 @@ static TInt gLatNext = 0;
 static void LatNote(TInt64 aTs, TInt aMs) { gLat[gLatNext].iTs = aTs; gLat[gLatNext].iMs = aMs; gLatNext = (gLatNext + 1) & 31; }
 static TInt LatFind(TInt64 aTs)
 {
-    for (TInt i = 0; i < 32; i++) if (gLat[i].iTs == aTs && aTs != 0) return gLat[i].iMs;
+    for (TInt i = 0; i < 32; i++) {
+        TInt64 d = gLat[i].iTs - aTs;
+        if (aTs != 0 && d > -900 && d < 900) return gLat[i].iMs;      // the graphics chip rounds the time stamps
+    }
     return -1;
 }
 
@@ -592,8 +631,18 @@ static CDec* gDecoder;
 //     restarted (state 6) at most KRxRestarts times
 //   - pictures go to the chunk as planar 4:2:0 (decimated 2x above 240x320) at most every
 //     KRxPubMs; tgvdisp.pyd converts them to RGB
-static const TInt KRxMaxW = 240, KRxMaxH = 480;
-static const TInt KRxQ = 10, KRxPubMs = 90, KRxRestarts = 3, KRxKeyGapMs = 4000, KRxLossGapMs = 1500;
+// slots in the queue / how many are used: a busy moment on the 808 lasts longer than 10 pictures at
+// 30 a second, and a full queue freezes the picture until the next IDR (1-5 s); it decodes one in 5 ms
+static const TInt KRxQ = 45, KRxRestarts = 3, KRxKeyGapMs = 4000, KRxLossGapMs = 1500;
+// largest peer picture and its bit rate: S60v3 phones; RxLimits() raises them on a Nokia 808
+static TInt KRxMaxW = 240, KRxMaxH = 480;
+static TInt KRxPubMs = 90, gRxKbps = 100, gRxKbpsUp = 150, gRxQMax = 10, gRxGoodArea = 176 * 320;
+static void RxLimits()
+{
+    TInt h = 0;
+    HAL::Get(HALData::EDisplayYPixels, h);
+    if (h >= 640) { KRxMaxW = 360; KRxMaxH = 640; KRxPubMs = 60; gRxKbps = 600; gRxKbpsUp = 700; gRxQMax = KRxQ; gRxGoodArea = 360 * 640; }
+}
 static TInt gRxProfile = 0, gRxLevel = 0, gRxW = 0, gRxH = 0;
 static TInt gRxFrags = 0, gRxAuIn = 0;
 static const TInt KRxMax = 1300, KRxFragSz = 1200, KRxFragMax = 40;
@@ -643,7 +692,7 @@ static void RxFlushQueue()
 static void RxPublish(const h264dec_frame& f)
 {
     if (!H || !gDec) return;
-    TInt step = (f.width > 240 || f.height > 320) ? 2 : 1;
+    TInt step = (KRxMaxW <= 240 && (f.width > 240 || f.height > 320)) ? 2 : 1;
     TInt w = (f.width / step) & ~1, h = (f.height / step) & ~1;
     TInt len = w * h * 3 / 2;
     if (w < 2 || h < 2 || w > TGV_MAX_W || h > TGV_MAX_H || len > TGV_DEC_CAP) return;
@@ -781,7 +830,7 @@ static TInt RxStartThread()
     gRxThreadOpen = ETrue;
     gRxWaitIdr = 1;
     gRxStarted = 1;
-    Log(_L8("rx: software H.264 decoder thread up (stack %d KB, priority normal, queue %d, limit %dx%d)"), stack / 1024, KRxQ, KRxMaxW, KRxMaxH);
+    Log(_L8("rx: software H.264 decoder thread up (stack %d KB, priority normal, queue %d, limit %dx%d)"), stack / 1024, gRxQMax, KRxMaxW, KRxMaxH);
     return KErrNone;
 }
 
@@ -878,7 +927,7 @@ static void RxUnit(const TUint8* aAu, TInt aLen, TInt aIdr)
     Mem::Copy(copy, aAu, aLen);
     TBool overflow = EFalse;
     gRx->iLock.Wait();
-    if (gRx->iCount >= KRxQ) {
+    if (gRx->iCount >= gRxQMax) {
         // the decoder fell behind: throw the backlog away, restart at an IDR
         while (gRx->iCount > 0) {
             User::Free(gRx->iQ[gRx->iHead].iData);
@@ -920,12 +969,13 @@ static void RxSecond(TInt aTickMs)
     HSet(TGV_W_RX_ERR, err);
     HSet(TGV_W_RX_DEC, 3);              // 3 = software decoder (h264dec)
     // REMB: 100 kbit/s keeps the peer small; 150 after 20 smooth seconds at <= 176x320
-    TBool smooth = dDec >= 8 && dDrop == 0 && dErr == 0 && avg > 0 && avg < 35000 && gRx->iW * gRx->iH <= 176 * 320;
+    TBool smooth = dDec >= 8 && dDrop == 0 && dErr == 0 && avg > 0 && avg < 35000 && gRx->iW * gRx->iH <= gRxGoodArea;
     gRxSmoothS = smooth ? gRxSmoothS + 1 : 0;
     TInt want = gRxRemb;
-    if (gRxRemb == 0) want = 100;
-    if (gRxSmoothS >= 20) want = 150;
-    if (dDrop > 3 || (gRxW > 0 && gRxW * gRxH > 176 * 320) || avg > 50000) want = 100;
+    if (gRxRemb == 0) want = gRxKbps;
+    if (gRxSmoothS >= 20) want = gRxKbpsUp;
+    if (dDrop > 3 || (gRxW > 0 && gRxW * gRxH > gRxGoodArea) || avg > 50000)
+        want = gRxW * gRxH > gRxGoodArea ? 100 : gRxKbps;
     if (want != gRxRemb) {
         gRxRemb = want;
         TBuf8<8> b;
@@ -1013,6 +1063,7 @@ private:
 };
 
 // ---------------------------------------------------------------- encoder
+static TInt gSide = 0;            // command U: Nokia 808, see CCam::Open
 static const TInt KPool = 2;      // at most 2 frames in the encoder: later ones are dropped
 
 class CEnc : public CBase, public MMMFDevVideoRecordObserver
@@ -1030,8 +1081,9 @@ public:
     TBool iStarted;
     TInt iT0Ms;
     TInt iUnits;
+    TBool iHw, iWantIdr;
 
-    CEnc() {}
+    CEnc(TBool aHw) { iHw = aHw; }
     ~CEnc()
     {
         if (iRec && iStarted) iRec->Stop();
@@ -1055,7 +1107,7 @@ public:
             iPic[i]->iData.iRawData = iPtr[i];
             iBusy[i] = EFalse;
         }
-        const TUid uid = TUid::Uid(0x20001c13);
+        const TUid uid = TUid::Uid(iHw ? 0x10204c25 : 0x20001c13);
         Log(_L8("step enc: CMMFDevVideoRecord::NewL"));
         iRec = CMMFDevVideoRecord::NewL(*this);
         Log(_L8("step enc: SelectEncoderL 0x%08x"), uid.iUid);
@@ -1078,6 +1130,8 @@ public:
             fmt.iYuvFormat.iAspectRatioNum = 1;
             fmt.iYuvFormat.iAspectRatioDenom = 1;
             fmt.iYuvFormat.iCoefficients = (TYuvCoefficients)0x01000001;
+            fmt.iYuvFormat.iPattern = EYuv420Chroma1;           // the graphics chip lists nothing but takes this
+            fmt.iYuvFormat.iDataLayout = EYuvDataPlanar;
         }
         Log(_L8("enc input fmt: found=%d coeff=%d pattern=%d layout=%d (list %d)"), (TInt)found,
             (TInt)fmt.iYuvFormat.iCoefficients, (TInt)fmt.iYuvFormat.iPattern, (TInt)fmt.iYuvFormat.iDataLayout, inf.Count());
@@ -1095,8 +1149,10 @@ public:
         CleanupStack::PopAndDestroy(info);
         Log(_L8("step enc: SetSourceMemoryL %d fps const=1 realtime=1"), aFps);
         iRec->SetSourceMemoryL((TReal)aFps, ETrue, ETrue);
-        Log(_L8("step enc: SetMinRandomAccessRate 0.2 (IDR about every 5 s, more on PLI)"));
-        iRec->SetMinRandomAccessRate(0.2);
+        // square = a video message: its file can only begin at an IDR, so they come often
+        TReal idrs = aSz.iWidth == aSz.iHeight ? 2.0 : 0.2;
+        Log(_L8("step enc: SetMinRandomAccessRate %d/10 a second (more on PLI)"), (TInt)(idrs * 10));
+        iRec->SetMinRandomAccessRate(idrs);
         Log(_L8("step enc: Initialize"));
         iRec->Initialize();
         gPump->Run(10000, &iInitDone);
@@ -1136,6 +1192,7 @@ public:
         TVideoPicture* p = iPic[k];
         iPtr[k]->SetLength(iFrameBytes);
         p->iOptions = TVideoPicture::ETimestamp;
+        if (iWantIdr) { p->iOptions |= TVideoPicture::EReqInstantRefresh; iWantIdr = EFalse; }
         p->iTimestamp = TTimeIntervalMicroSeconds(aTsUs);
         iBusy[k] = ETrue;
         TRAPD(err, iRec->WritePictureL(p));
@@ -1147,6 +1204,7 @@ public:
 
     void KeyFrame()
     {
+        if (iHw) { iWantIdr = ETrue; return; }               // it does not know PictureLoss
         if (iRec && iStarted) { Log(_L8("enc: PictureLoss (keyframe request)")); iRec->PictureLoss(); }
     }
 
@@ -1178,10 +1236,13 @@ public:
             }
             if (idr) { gSt.iKeys++; HSet(TGV_W_KEYS, gSt.iKeys); }
             if (sps || pps) {
-                if (sps && !vcl) gParams.Zero();
-                if (gParams.Length() + b->iData.Length() <= gParams.MaxLength() && !vcl) gParams.Append(b->iData);
+                // the 808's chip puts them in front of the first picture, in one unit
+                TPtrC8 head(b->iData.Left(vcl ? VclAt(b->iData) : b->iData.Length()));
+                if (sps) gParams.Zero();
+                if (gParams.Length() + head.Length() <= gParams.MaxLength()) gParams.Append(head);
             }
             ExportUnit(b->iData);
+            NoteUnit(b->iData, iT0Ms + (TInt)(b->iCaptureTimestamp.Int64() / 1000));
             if (gDecoder && gEncToDec) gDecoder->Write(b->iData, b->iCaptureTimestamp.Int64());
             iRec->ReturnBuffer(b);
         }
@@ -1193,6 +1254,33 @@ public:
 static CEnc* gEncoder;
 
 // ---------------------------------------------------------------- camera
+static TInt gRot[2] = { 0, 0 };      // clockwise degrees per camera (0 rear, 1 front)
+
+// One plane, turned and cut out of the middle: aSrc is aSw x aSh, aDst gets aW x aH
+static void MapPlane(const TUint8* aSrc, TInt aSw, TInt aSh, TUint8* aDst, TInt aW, TInt aH, TInt aRot)
+{
+    TBool side = aRot == 90 || aRot == 270;
+    TInt nw = side ? aH : aW, nh = side ? aW : aH;       // the wanted shape as the sensor sees it
+    TInt cw = aSw, ch = aSw * nh / nw;
+    if (ch > aSh) { ch = aSh; cw = aSh * nw / nh; }
+    TInt step = (cw << 16) / nw;
+    TInt x0 = ((aSw - cw) / 2 << 16) + step / 2, y0 = ((aSh - ch) / 2 << 16) + step / 2;
+    TInt x1 = x0 + (nw - 1) * step, y1 = y0 + (nh - 1) * step;
+    for (TInt y = 0; y < aH; y++) {
+        TInt sx, sy, dx = 0, dy = 0;
+        if (aRot == 90)       { sx = x0 + y * step; sy = y1; dy = -step; }
+        else if (aRot == 180) { sx = x1; sy = y1 - y * step; dx = -step; }
+        else if (aRot == 270) { sx = x1 - y * step; sy = y0; dy = step; }
+        else                  { sx = x0; sy = y0 + y * step; dx = step; }
+        for (TInt x = 0; x < aW; x++) {
+            *aDst++ = aSrc[(sy >> 16) * aSw + (sx >> 16)];
+            sx += dx; sy += dy;
+        }
+    }
+}
+// Nokia's ECamUIOrientationOverrideCustomAPI.h (not in the SDK): the wsini screen mode, before Reserve()
+class MUiOrientation { public: virtual void SetOrientationModeL(TInt aMode) = 0; };
+
 class CCam : public CBase, public MCameraObserver
 {
 public:
@@ -1201,7 +1289,8 @@ public:
     TInt iIdx, iW, iH, iSIdx, iRIdx, iRate100;
     TBool iCapturing, iPoweredOn, iIsReserved;
     TInt iLastTs;
-    TBool iVf;
+    TBool iVf, iMap;
+    TInt iRot, iSw, iSh;
     TUint8* iYuv;
 
     CCam() { iVf = EFalse; iYuv = NULL; }
@@ -1211,9 +1300,21 @@ public:
     TInt Open(TInt aIdx, TInt aW, TInt aH, TInt aFps)
     {
         iIdx = aIdx;
+        iRot = gRot[aIdx == 1];
+        iMap = iRot != 0 || aH > aW || gSide;
+        TInt outW = aW, outH = aH;
+        if (iRot == 90 || iRot == 270) { aW = outH; aH = outW; }     // the shape at the sensor
         Log(_L8("step cam%d: NewL"), aIdx);
         TRAPD(ne, iCam = CCamera::NewL(*this, aIdx));
         if (ne != KErrNone || !iCam) { Log(_L8("cam%d NewL err=%d"), aIdx, ne); return ne ? ne : KErrNotFound; }
+        if (gSide && aIdx == 0) {
+            // Belle turns the rear picture upright by cutting a wide strip out of the sensor's view.
+            // Told that the screen is sideways it leaves the whole view, and we turn it ourselves.
+            MUiOrientation* o = (MUiOrientation*)iCam->CustomInterface(TUid::Uid(0x2001E2AE));
+            TInt oe = KErrNotSupported;
+            if (o) { TRAP(oe, o->SetOrientationModeL(1)); }
+            Log(_L8("cam%d whole view err=%d"), aIdx, oe);
+        }
         TInt tries = 0;
         for (; tries < 4; tries++) {
             iReserved = 0; iReserveErr = 0;
@@ -1249,7 +1350,7 @@ public:
             (TInt)ci.iOptionsSupported, (TInt)ci.iExposureModesSupported, (TInt)ci.iWhiteBalanceModesSupported,
             (TInt)ci.iFlashModesSupported, ci.iMinZoom, ci.iMaxZoom, ci.iMaxDigitalZoom);
         // size: exact match, else the largest one not bigger than requested
-        TInt best = -1, bestArea = 0, exact = -1;
+        TInt best = -1, bestArea = 0, exact = -1, over = -1, overArea = 0x7fffffff;
         for (TInt s = 0; s < ci.iNumVideoFrameSizesSupported; s++) {
             TSize sz;
             iCam->EnumerateVideoFrameSizes(sz, s, CCamera::EFormatYUV420Planar);
@@ -1258,12 +1359,14 @@ public:
             TInt area = sz.iWidth * sz.iHeight;
             if (sz.iWidth <= aW && sz.iHeight <= aH && sz.iWidth <= TGV_CAM_W && sz.iHeight <= TGV_CAM_H &&
                 area > bestArea) { best = s; bestArea = area; }
+            if (sz.iWidth >= aW && sz.iHeight >= aH && area < overArea) { over = s; overArea = area; }
         }
-        iSIdx = exact >= 0 ? exact : best;
+        iSIdx = exact >= 0 ? exact : (iMap && over >= 0 ? over : best);
         if (iSIdx < 0) return KErrNotSupported;
         TSize cs;
         iCam->EnumerateVideoFrameSizes(cs, iSIdx, CCamera::EFormatYUV420Planar);
         iW = cs.iWidth; iH = cs.iHeight;
+        if (iRot == 0 && iW == outW && iH == outH) iMap = EFalse;
         TInt rIdx = 0; TReal32 bestD = 1000;
         for (TInt r = 0; r < ci.iNumVideoFrameRatesSupported; r++) {
             TReal32 rate = 0;
@@ -1274,7 +1377,14 @@ public:
         TReal32 chosen = 0;
         iCam->EnumerateVideoFrameRates(chosen, rIdx, CCamera::EFormatYUV420Planar, iSIdx);
         iRIdx = rIdx; iRate100 = (TInt)(chosen * 100);
-        Log(_L8("cam%d: size idx=%d (%dx%d, wanted %dx%d) rate idx=%d (%d/100 fps)"), aIdx, iSIdx, iW, iH, aW, aH, iRIdx, iRate100);
+        Log(_L8("cam%d: size idx=%d (%dx%d, wanted %dx%d) rate idx=%d (%d/100 fps) turn=%d"), aIdx, iSIdx, iW, iH, aW, aH, iRIdx, iRate100, iRot);
+        if (iMap) {
+            iSw = iW; iSh = iH;
+            iW = outW; iH = outH;                          // the size sent
+            User::Free(iYuv);
+            iYuv = (TUint8*)User::Alloc(iW * iH * 3 / 2);
+            if (!iYuv) return KErrNoMemory;
+        }
         return KErrNone;
     }
 
@@ -1391,7 +1501,16 @@ public:
         TDesC8* d = NULL;
         TRAPD(err, d = aB->DataL(0));
         if (err || !d) { Err(); aB->Release(); return; }
-        Deliver(d->Ptr(), d->Length());
+        if (iMap && d->Length() >= iSw * iSh * 3 / 2) {
+            const TUint8* s = d->Ptr();
+            TInt sn = iSw * iSh, n = iW * iH;
+            MapPlane(s, iSw, iSh, iYuv, iW, iH, iRot);
+            MapPlane(s + sn, iSw / 2, iSh / 2, iYuv + n, iW / 2, iH / 2, iRot);
+            MapPlane(s + sn + sn / 4, iSw / 2, iSh / 2, iYuv + n + n / 4, iW / 2, iH / 2, iRot);
+            Deliver(iYuv, n * 3 / 2);
+        } else {
+            Deliver(d->Ptr(), d->Length());
+        }
         aB->Release();
     }
 };
@@ -1399,6 +1518,11 @@ static CCam* gCam;
 
 // ---------------------------------------------------------------- pipeline
 static TInt gW = 176, gHt = 144, gFps = 15, gKbps = 128, gCamIdx = 0;
+
+// the size asked for with S is the front camera's; the rear one stands upright (gSide)
+static TInt gAskW = 176, gAskH = 144;
+static TInt CamW(TInt aCam) { return gSide && aCam == 0 ? gAskH : gAskW; }
+static TInt CamH(TInt aCam) { return gSide && aCam == 0 ? gAskW : gAskH; }
 
 static void StopPipeline()
 {
@@ -1464,11 +1588,16 @@ static TInt BuildEnc(TSize sz)
 {
     delete gEncoder; gEncoder = NULL;
     HSet(TGV_W_ENC_OK, 0);
-    CEnc* e = new CEnc;
-    if (!e) return KErrNoMemory;
-    gEncoder = e;
-    TRAPD(ee, e->StartL(sz, gFps, gKbps));
-    Log(_L8("enc start err=%d"), ee);
+    TInt ee = KErrNone;
+    for (TInt hw = gSide ? 1 : 0; hw >= 0; hw--) {          // the graphics chip first where there is one
+        CEnc* e = new CEnc(hw);
+        if (!e) return KErrNoMemory;
+        gEncoder = e;
+        TRAP(ee, e->StartL(sz, gFps, gKbps));
+        Log(_L8("enc start err=%d (chip %d)"), ee, hw);
+        if (!ee) break;
+        delete gEncoder; gEncoder = NULL;
+    }
     if (ee) { Err(); delete gEncoder; gEncoder = NULL; } else HSet(TGV_W_ENC_OK, 1);
     return ee;
 }
@@ -1485,7 +1614,6 @@ static TInt BeginCam(CCam* c)
     return gOrder == 2 ? c->BeginViewFinder() : c->Begin();
 }
 
-static TInt gRotation = 0;     // degrees baked into the pixels before encoding: 0 only (landscape QCIF)
 static void StartPipeline(TInt aW, TInt aH, TInt aFps, TInt aKbps, TInt aCam)
 {
     StopPipeline();
@@ -1494,7 +1622,8 @@ static void StartPipeline(TInt aW, TInt aH, TInt aFps, TInt aKbps, TInt aCam)
     if (aFps < 1 || aFps > 30) aFps = 15;
     if (aKbps < 16 || aKbps > 2000) aKbps = 128;
     if (aCam < 0 || aCam > 1) aCam = 0;
-    gW = aW; gHt = aH; gFps = aFps; gKbps = aKbps; gCamIdx = aCam;
+    gAskW = aW; gAskH = aH;
+    gW = CamW(aCam); gHt = CamH(aCam); gFps = aFps; gKbps = aKbps; gCamIdx = aCam;
     HSet(TGV_W_STATE, 0);
     HSet(TGV_W_ORDER, gOrder + 1);
     ResetStats();
@@ -1536,7 +1665,7 @@ static void SwitchCamera(TInt aNew)
     CCam* c = new CCam;
     if (!c) { Err(); return; }
     gCam = c;
-    TInt e = c->Open(aNew, gW, gHt, gFps);
+    TInt e = c->Open(aNew, CamW(aNew), CamH(aNew), gFps);
     if (e != KErrNone) {
         Log(_L8("camera %d open failed err=%d, going back to %d"), aNew, e, old);
         Err();
@@ -1544,7 +1673,7 @@ static void SwitchCamera(TInt aNew)
         c = new CCam;
         if (!c) return;
         gCam = c;
-        e = c->Open(old, gW, gHt, gFps);
+        e = c->Open(old, CamW(old), CamH(old), gFps);
         if (e != KErrNone) { Log(_L8("camera %d reopen failed err=%d"), old, e); HSet(TGV_W_STATE, 3); return; }
         aNew = old;
     }
@@ -1886,10 +2015,16 @@ static void DoQuit()
     CActiveScheduler::Stop();
 }
 
+// Heartbeat ("W", every 5 s from Python). An app that crashed or was replaced never sends "Q":
+// without this the camera stayed on and the next call could not start its own helper.
+static TInt gSecs = 0, gBeat = -1;
+static const TInt KAppGoneSecs = 30;
+
 static void Exec(const TDesC8& aCmd);
 static void Command(const TDesC8& aCmd)
 {
     if (aCmd.Length() == 0) return;
+    if (aCmd[0] == 'W') { gBeat = gSecs; return; }              // never queued: it would replace a real command
     if (aCmd[0] == 'Q') { gQuit = 1; if (!gBusy) DoQuit(); return; }
     if (gBusy && aCmd[0] == 'K') { gWantKey = 1; return; }      // do not let a PLI replace a queued command
     if (gBusy) { gPending.Copy(aCmd.Left(63)); return; }
@@ -1906,17 +2041,30 @@ static void Command(const TDesC8& aCmd)
 }
 static void Exec(const TDesC8& aCmd)
 {
-    TInt v[7];
+    TInt v[8];
     Mem::FillZ(v, sizeof(v));
-    TInt n = ParseInts(aCmd.Mid(1), v, 7);
+    TInt n = ParseInts(aCmd.Mid(1), v, 8);
     switch (aCmd[0]) {
     case 'S':
         Log(_L8("cmd S (%d args)"), n);
-        gRotation = (n >= 6) ? v[5] : 0;
+        gRot[1] = (n >= 6 && v[5] % 90 == 0) ? v[5] % 360 : 0;
+        gRot[0] = (n >= 8 && v[7] % 90 == 0) ? v[7] % 360 : 0;
         gQuality = (n >= 7 && v[6] >= 10 && v[6] <= 100) ? v[6] : 50;
-        if (gRotation != 0) Log(_L8("cmd S: rotation %d not implemented, sending landscape"), gRotation);
         if (n >= 5) StartPipeline(v[0], v[1], v[2], v[3], n >= 5 ? v[4] : 0);
         else Log(_L8("cmd S: need 5 numbers"));
+        break;
+    case 'F': {
+        TPtrC8 path = aCmd.Mid(1);
+        if (path.Length() && path[0] == ' ') path.Set(path.Mid(1));
+        NoteFile(path);
+        if (path.Length()) {
+            NoteUnit(gParams, NowMs());
+            if (gEncoder) gEncoder->KeyFrame();
+        }
+        break;
+    }
+    case 'U':
+        gSide = v[0] ? 1 : 0;
         break;
     case 'L':
         gLoopDec = v[0] ? 1 : 0;
@@ -1987,7 +2135,6 @@ private:
 };
 
 // once per second: stats to the chunk, a status line to Python, a log line every 5 s
-static TInt gSecs = 0;
 static TInt StatTick(TAny*)
 {
     TInt now = NowMs();
@@ -2026,6 +2173,11 @@ static TInt StatTick(TAny*)
     if (++gSecs % 5 == 0)
         Log(_L8("stats: cap=%d.%d enc=%d.%d dec=%d.%d fps lat=%d ms %d B/s err=%d drops=%d keys=%d"), capF / 10, capF % 10,
             encF / 10, encF % 10, decF / 10, decF % 10, gSt.iLat, bps, gSt.iErrors, gSt.iDrops, gSt.iKeys);
+    if (gBeat >= 0 && gSecs - gBeat > KAppGoneSecs && !gQuit) {
+        Log(_L8("app gone: no heartbeat for %d s"), gSecs - gBeat);
+        gQuit = 1;
+        if (!gBusy) DoQuit();
+    }
     return 0;
 }
 
@@ -2111,6 +2263,7 @@ GLDEF_C TInt E32Main()
     TInt p = 0;
     if (HAL::Get(HAL::ENanoTickPeriod, p) == KErrNone && p > 0) gTickUs = p;
     Log(_L8("mirror start: tgvideo.exe " TGV_HELPER_VERSION " built " __DATE__ " " __TIME__ ", %d log files"), gLogN);
+    RxLimits();
     TRAPD(err, RunL());
     if (err) Log(_L8("fatal err=%d"), err);
     StopPipeline();

@@ -12,6 +12,7 @@
 # never close()d while the app runs, so ONE shared status socket is kept.
 
 import sys
+import time
 import types
 import socket
 import e32
@@ -43,6 +44,25 @@ OVER_BUDGET = 130       # percent of the target bit rate that counts as a bad se
 # rotation extension, so a portrait picture would need rotating by us. Only 0 (landscape,
 # the sensor's natural QCIF 176x144) is implemented in tgvideo.exe; others are logged there.
 VIDEO_ROTATION_DEG = 0
+REAR_ROTATION_DEG = 0
+FAST = [0]              # seconds between looks for a new picture; 0: with every tick
+
+
+def upright():
+    """Nokia 808: the whole view of both cameras, coded by its graphics chip. The front camera's
+    picture is wide and upright already; the rear one is turned and stands (tgvideo.exe, U 1)."""
+    global VIDEO_ROTATION_DEG, REAR_ROTATION_DEG
+    LEVELS[:] = [(640, 480, 15, 700, 60), (448, 336, 15, 350, 50), (320, 240, 12, 160, 50)]
+    VIDEO_ROTATION_DEG = 0
+    REAR_ROTATION_DEG = 90
+    FAST[0] = 0.06
+
+def inside(w, h, bw, bh):
+    """Largest even size of the shape w x h that fits into bw x bh."""
+    if bw * h > bh * w:
+        return (bh * w / h) & ~1, bh & ~1
+    return bw & ~1, (bw * h / w) & ~1
+
 
 CAM_REAR = 0
 CAM_FRONT = 1
@@ -162,6 +182,7 @@ class CallVideo:
         self.resent_s = 0
         self.t_switch = 0
         self.timer = None
+        self.ftimer = None
         self.sock = None
         self.tgvdisp = None
         self.attached = 0
@@ -306,7 +327,8 @@ class CallVideo:
         self.last_drops = drops
         loss = self.peer_loss()
         bad = 0
-        if fps10 < SLOW_FPS10 and cap10 - fps10 > 20:
+        # the 808 keeps up (20 ms a picture); its encoder leaves out pictures of a dark, still scene
+        if not FAST[0] and fps10 < SLOW_FPS10 and cap10 - fps10 > 20:
             bad = 1
         if newdrops >= 3:
             bad = 1
@@ -408,8 +430,24 @@ class CallVideo:
         self.state = newstate
         self.timer = e32.Ao_timer()
         self.timer.after(TICK, self.tick)
+        if FAST[0]:
+            self.ftimer = e32.Ao_timer()
+            self.ftimer.after(FAST[0], self.look)
         self.changed()
         return 1
+
+    def look(self):
+        """Touch phones: a new picture is shown at once, not with the next tick."""
+        if not self.helper_up() or self.stopping:
+            return
+        t = time.time()
+        if self.state == S_RUNNING or self.state == S_RXIDLE:
+            try:
+                self.update_frames()
+            except:
+                self.errors = self.errors + 1
+        # painting gets at most a third of the time: camera, codecs and sound need the rest
+        self.ftimer.after(max(FAST[0], min(1.0, 2 * (time.time() - t))), self.look)
 
     def start_rx(self):
         """Peer video only: launch the helper without the camera so the peer's picture can be
@@ -578,7 +616,8 @@ class CallVideo:
     # ------------------------------------------------------------ progress
     def params(self):
         w, h, fps, kbps, q = LEVELS[self.level]
-        return "S %d %d %d %d %d %d %d" % (w, h, fps, kbps, self.cam, VIDEO_ROTATION_DEG, q)
+        return "S %d %d %d %d %d %d %d %d" % (w, h, fps, kbps, self.cam, VIDEO_ROTATION_DEG, q,
+                                               REAR_ROTATION_DEG)
 
     def tick(self):
         if self.state == S_IDLE or self.state == S_FAILED or self.stopping:
@@ -639,6 +678,11 @@ class CallVideo:
         if self.watchdog():
             return
         hs = self.hstate
+        if self.ticks % 25 == 1:
+            self.send("W")                       # heartbeat: the helper quits when the app is gone
+        if hs == 1 and self.ticks % 5 == 0 and (
+                self.state == S_RXSTART or self.state == S_STARTING):
+            self.send("T")                       # left over from an app that died: take it over
         if hs == -1 and self.ticks > 0 and self.ticks % 10 == 0 and (
                 self.state == S_RXSTART or self.state == S_STARTING):
             self.send("P")                       # the hello may have been missed: ask again
@@ -648,14 +692,20 @@ class CallVideo:
                 self.set_fwd(1)
                 self.state = S_RXIDLE
                 self.log("helper ready for the peer's picture")
+                if self.want_send:               # our camera was asked for while it started
+                    self.state = S_STARTING
+                    self.ticks = 0
                 self.changed()
             elif self.ticks > 60:
                 self.rx_on = 0
                 self.fail(u"Peer video helper did not start")
         elif self.state == S_RXIDLE:
-            self.update_frames()
+            if not FAST[0]:
+                self.update_frames()
         elif self.state == S_STARTING:
             if hs == 2:
+                if FAST[0]:
+                    self.send("U 1")
                 self.send("L 0")             # no loopback decoder: the self-view uses the camera frames
                 self.set_fwd(self.rx_on)
                 self.send(self.params())
@@ -690,7 +740,8 @@ class CallVideo:
             if self.t_switch and self.ticks - self.t_switch == 12:
                 self.send("K")                       # belt and braces after a camera switch
                 self.changed()
-            self.update_frames()
+            if not FAST[0]:
+                self.update_frames()
 
     # ------------------------------------------------------------ self-view
     def attach(self):
@@ -718,7 +769,7 @@ class CallVideo:
         self.inf = inf
         if inf is None:
             return
-        if self.state == S_RUNNING and self.show_self and self.ticks % 2 == 0:
+        if self.state == S_RUNNING and self.show_self and (FAST[0] or self.ticks % 2 == 0):
             self.update_self(inf)       # about 2.5 pictures per second: each one repaints the screen
         if self.rx_on and inf[I_RX_STATE] == 2:
             self.update_peer(inf)
@@ -747,6 +798,8 @@ class CallVideo:
         if self.self_box is not None:
             w = self.self_box[0]          # drawn at the corner's size by tgvdisp (flag 8)
             h = self.self_box[1]
+            if FAST[0]:
+                w, h = inside(inf[I_PREV_W], inf[I_PREV_H], w, h)
             fit = 8
         elif w >= 300:
             w = w / 2

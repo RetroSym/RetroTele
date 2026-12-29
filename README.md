@@ -21,11 +21,11 @@ changes still need a run on the phone, their log lines are in `E:\retrotele_log.
 
 Not supported yet / known issues:
 
-- **Video notes are sent from a file, not recorded in the app.** Record a clip with the phone's camera first, then use *Send video note*.
+- **Video notes are sent from a file, not recorded in the app** (the Nokia 808 version records them). Record a clip with the phone's camera first, then use *Send video note*.
 - **Bluetooth and wired headsets in calls.** They are ignored: calls always use the phone microphone and the phone speaker or earpiece (key 2 toggles); RetroTele asks the phone to keep the call audio on its own speaker/earpiece even when a headset is connected. (Modern earbuds such as the Galaxy Buds 2 Pro connect to the N79 for music (A2DP) only. An experimental Bluetooth routing exists behind a config flag, see docs/CALL-277-SPEC.md.)
 - If call audio ever stays silent, restart the phone (the Nokia VoIP audio service can get stuck).
 
-## Nokia 808 PureView (Symbian Belle, touch): 0.36.0, pre-release
+## Nokia 808 PureView (Symbian Belle, touch): 0.37.0, pre-release
 
 <p>
 <img src="docs/screens/808-chat.jpg" width="180" alt="A chat with a picture, voice messages and a file">
@@ -44,18 +44,38 @@ S60v3 phones is separate and still uses 1.4.5. The touch screens (`pys60/tgdroid
   play in the bubble, files, polls, reactions, day labels, the pinned message and a jump-to-newest button
 - typing inside the chat with the phone's own split keyboard, which stays open after Send; an emoji
   panel; reply (swipe a message to the left) and edit
+- voice and video calls: front and rear camera, tap the small picture to swap it with the big one
+- a gallery of the phone's photos and videos to pick from (up to 10 at once, with a caption); other
+  files go through the file list
+- round video messages: record up to a minute with either camera, look at it, send it; they play in
+  the chat, in their own circle
+- voice messages and music (MP3, M4A, AAC, WMA, WAV, FLAC, Ogg Vorbis and Opus) play in the chat, in
+  their own bubble, with a line to drag to another place
+- videos open full screen inside RetroTele: tap for the controls, double tap the left or right side to
+  jump 10 seconds, turn button, swipe up or down to close
+- the volume keys work in music, videos, voice messages and calls
+- the screens are drawn by the phone's graphics chip (OpenGL ES 2.0). A phone without that chip gets
+  the same screens, drawn by the processor
 - voice recorder, picture viewer, profile, topics and Settings in the same look, dark or light
   (Settings > Theme)
 
 The softkeys are hidden so the chat gets their space; the phone's status bar stays. Sign-in,
-Connection, calls and the phone's own questions still use the older look.
+Connection and the phone's own questions still use the older look.
 
-**Tested on a Nokia 808** (28 to 29 December 2026): chat list, scrolling, tabs, search field, archive, profile
-pictures, chats, pictures, playing and recording voice messages, typing, emoji, sending, the reply and
-edit panels, menus, Settings, both themes. Scrolling ran at 46 frames a second in the chat list and
-74 in a chat. The screens are drawn by the processor, not the graphics chip.
-**Not tested with this version:** calls, sending files, stickers or a recorded voice message, sending a
-reaction, forum topics, a new sign-in, other Symbian^3 / Anna / Belle phones.
+**Tested on a Nokia 808** (28 to 29 December 2026), with 0.37.0: chat list, chats, side menu, Settings, both
+themes, typing, emoji, the long-press and attach menus, pictures, sending a video from the gallery;
+voice messages and music in the chat with the seek line; recording, looking at, sending and playing a
+video message; full-screen video with its controls, turned, and after leaving the app and coming back.
+With 0.36.1, not repeated since: voice and video calls to a current official Telegram app with both
+cameras, recording voice messages, sending photos from the gallery, sending and playing FLAC, M4A, MP3, Ogg, Opus,
+WAV and WMA.
+Measured on the phone: lists, page slides and menus move at 60 to 68 frames a second in the dark theme
+and 44 to 57 in the light one.
+**Not tested with this version:** calls, incoming calls, sending stickers or a recorded voice message,
+sending a reaction, forum topics, a new sign-in, drawing without the graphics chip on a phone (only on
+a PC), other Symbian^3 / Anna / Belle phones.
+Known limits: videos in the gallery show an icon and their length, no picture; the loudspeaker button is
+missing while your own camera is on; a video takes one to two seconds to start.
 
 Install on the 808:
 
@@ -64,7 +84,7 @@ Install on the 808:
 2. Install `pips.sis`, then `Python_2.0.0.sis` (Python for S60 2.0.0).
 3. If *RetroTele S^3* 0.35.0 is installed, uninstall it. This version has another UID (0xE7A3D5B8) and
    would sit beside it. The login in `RetroTele\` is kept.
-4. Install `RetroTele-808-0.36.0.sis`, on E: or the drive you like.
+4. Install `RetroTele-808-0.37.0.sis`, on E: or the drive you like.
 
 Sign in with a **QR code** (Telegram > Settings > Devices > Link Desktop Device). The phone-number
 login stays as a fallback.
@@ -197,6 +217,8 @@ The Nokia component belongs to its owner and is included only for convenience; i
 Emoji images: [Twemoji](https://github.com/twitter/twemoji) by Twitter, Inc and other contributors, licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). The sprite sheets in `pys60/assets/` are built by `tools/emoji/make_emoji.py`.
 
 Touch icons: [Material icons](https://github.com/google/material-design-icons) by Google, licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The ones used are in `tools/touch/svg/`; `tools/touch/make_touch.py` builds `pys60/assets/touch.png` from them.
+
+Sound on the 808: the decoders of [RetroYTM](https://github.com/RetroSym/RetroYTM), published as [audio-decoders-cpp](https://github.com/RetroSym/audio-decoders-cpp). They include [minimp3](https://github.com/lieff/minimp3) (CC0), [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett (public domain / MIT) and [Opus](https://opus-codec.org/) (BSD). `native/tgplay/build.sh` copies them from a RetroYTM checkout next to this one.
 
 RetroTele is an independent client. It is not made or endorsed by Telegram.
 

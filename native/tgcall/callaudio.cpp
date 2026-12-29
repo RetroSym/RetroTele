@@ -86,7 +86,7 @@ static const TBtCombo KBtCombos[] = {
     { 2, 1, 0, 0, "streams closed, Bluetooth output, then streams opened (no-preference device)" }
 };
 const TInt KBtCombosN = 8;    /* here -> tgvideo.exe: peer video, see PumpRx */
-const TInt KVideoMax = 16400;       /* largest unit datagram (c277 C277_VAU_MAX + 'V') */
+const TInt KVideoMax = 40016;       /* largest unit datagram (c277 C277_VAU_MAX + 'V') */
 
 static TInt NowUs()
 {
@@ -246,6 +246,7 @@ public:
         iBtLinks = -2;
         iBtWant = -1;
         iBtOut = -1;
+        iLoud = 70;
         iBtCombo = 1;      /* default: Bluetooth output, then the streams re-opened */
     }
     ~CRunner()
@@ -396,8 +397,6 @@ public:
                    CVoIPUtilityFactory::EVoIPCall, iUp))) return;
         if (!Check(_L8("CreateBuffer"), iFactory->CreateBuffer(iPlayBuf,
                    CVoIPDataBuffer::EStandard))) return;
-        if (!Check(_L8("DnSetFormat"), iDn->SetFormat(EPCM16, iDnFmt))) return;
-        Check(_L8("DnFmtObserver"), iDnFmt->SetObserver(*this));
         {
             RArray<TVoIPCodecFormat> fu, fd;
             TInt eu = iFactory->GetSupportedUplinkFormats(fu);
@@ -409,9 +408,13 @@ public:
             for (TInt i = 0; i < fd.Count() && fl.Length() < 190; i++) fl.AppendFormat(_L8(" 0x%x"), (TInt)fd[i]);
             fl.Append('\n');
             Write(fl);
+            // Belle put a 10 ms G.711 into the list: PCM16 is 6 there and 5 means iLBC
+            iPcm16 = fu.Find((TVoIPCodecFormat)6) >= 0 ? (TVoIPCodecFormat)6 : EPCM16;
             fu.Close(); fd.Close();
         }
-        if (!Check(_L8("UpSetFormat"), iUp->SetFormat(EPCM16, iUpFmt))) return;
+        if (!Check(_L8("DnSetFormat"), iDn->SetFormat(iPcm16, iDnFmt))) return;
+        Check(_L8("DnFmtObserver"), iDnFmt->SetObserver(*this));
+        if (!Check(_L8("UpSetFormat"), iUp->SetFormat(iPcm16, iUpFmt))) return;
         Check(_L8("UpFmtObserver"), iUpFmt->SetObserver(*this));
         if (!Check(_L8("DnOpen"), iDn->Open(*this))) return;
         Check(_L8("UpOpen"), iUp->Open(*this));
@@ -440,9 +443,9 @@ public:
         TInt e = KErrNone;
         if (!iDn) e = iFactory->CreateDownlinkStream(TVersion(1, 0, 0), CVoIPUtilityFactory::EVoIPCall, iDn);
         if (e == KErrNone && !iUp) e = iFactory->CreateUplinkStream(TVersion(1, 0, 0), CVoIPUtilityFactory::EVoIPCall, iUp);
-        if (e == KErrNone) e = iDn->SetFormat(EPCM16, iDnFmt);
+        if (e == KErrNone) e = iDn->SetFormat(iPcm16, iDnFmt);
         if (e == KErrNone && iDnFmt) iDnFmt->SetObserver(*this);
-        if (e == KErrNone) e = iUp->SetFormat(EPCM16, iUpFmt);
+        if (e == KErrNone) e = iUp->SetFormat(iPcm16, iUpFmt);
         if (e == KErrNone && iUpFmt) iUpFmt->SetObserver(*this);
         if (e == KErrNone) e = iDn->Open(*this);
         if (e == KErrNone) e = iUp->Open(*this);
@@ -461,6 +464,13 @@ public:
         }
         return RouteDev(iWantRoute);
     }
+    void ApplyLoud()
+    {
+        TInt mv = 0;
+        if (!iDn || !iStarted) return;
+        iDn->GetMaxVolume(mv);
+        Check(_L8("SetVolume"), iDn->SetVolume(mv * iLoud / 100));
+    }
     void MaybeStart()
     {
         if (!iDnOpen || !iUpOpen || iStarted) return;
@@ -475,7 +485,7 @@ public:
         }
         Check(_L8("SetAudioDevice"), iDn->SetAudioDevice(StreamDev()));
         iDn->GetMaxVolume(mv);
-        Check(_L8("SetVolume"), iDn->SetVolume(mv * 70 / 100));
+        ApplyLoud();
         iUp->GetMaxGain(mg);
         Check(_L8("SetGain"), iUp->SetGain(mg));
         if (!Check(_L8("DnStart"), iDn->Start())) return;
@@ -548,6 +558,19 @@ public:
                 lb.Format(_L8("control: mute %d\n"), iMuted ? 1 : 0);
                 Write(lb);
                 SendInfo('M', iMuted ? 1 : 0);
+                return ETrue;
+            }
+            if (n == 4 && aData[0] == 'L') {     /* loudness of the other side, "L000" to "L100" */
+                TLex8 lex(aData.Mid(1));
+                TInt v = 0;
+                if (lex.Val(v) == KErrNone && v >= 0 && v <= 100) {
+                    iLoud = v;
+                    ApplyLoud();
+                }
+                return ETrue;
+            }
+            if (n == 1 && aData[0] == 'P') {     /* the app is still there, every 5 s */
+                iAppMs = NowMs();
                 return ETrue;
             }
             if (n >= 3 && aData[0] == 'b' && aData[1] == ' ') {
@@ -1445,7 +1468,7 @@ public:
                 delete iUp; iUp = NULL;
                 iUpOpen = EFalse;
                 TInt e = iFactory ? iFactory->CreateUplinkStream(TVersion(1, 0, 0), CVoIPUtilityFactory::EVoIPCall, iUp) : KErrNotReady;
-                if (e == KErrNone && iUp) e = iUp->SetFormat(EPCM16, iUpFmt);
+                if (e == KErrNone && iUp) e = iUp->SetFormat(iPcm16, iUpFmt);
                 if (e == KErrNone && iUpFmt) iUpFmt->SetObserver(*this);
                 if (e == KErrNone && iUp) { iUpReopen = ETrue; e = iUp->Open(*this); }
                 lb.Format(_L8("audio: uplink re-open err %d\n"), e);
@@ -2027,6 +2050,11 @@ public:
     void DoTick()
     {
         iTicks++;
+        if (iAppMs && NowMs() - iAppMs > 30000) {      /* the app is gone: free the microphone */
+            Write(_L8("control: no sign of the app for 30 s\n"));
+            CActiveScheduler::Stop();
+            return;
+        }
         TInt avg = iEncFrames > iLastEnc ? iEncUs / (iEncFrames - iLastEnc) : 0;
         TBuf8<320> line;
         if (iV7 && iS7) {
@@ -2115,11 +2143,11 @@ public:
             }
             if (iRxWant && iS->vrx.started) {
                 TBuf8<300> rl;
-                rl.Format(_L8("rx %d pk %d au %d idr %d lost %d dropau %d late %d waitau %d pli %d rr %d rtx %d fwd %d sent %d ssrc %d reord %d gapto %d nack %d nofwd %d\n"),
+                rl.Format(_L8("rx %d pk %d au %d idr %d lost %d dropau %d late %d waitau %d pli %d rr %d rtx %d fwd %d sent %d ssrc %d reord %d gapto %d nack %d nofwd %d arr %d\n"),
                           iTicks, (TInt)iS->vrx.n_pk, (TInt)iS->vrx.n_au, (TInt)iS->vrx.n_idr, (TInt)iS->vrx.n_lost,
                           (TInt)iS->vrx.n_drop_au, (TInt)iS->vrx.n_late, (TInt)iS->vrx.n_wait, (TInt)iS->rx_pli_sent,
                           (TInt)iS->rx_rr_sent, (TInt)iS->rx_nack_rtx, iRxFwd, iRxAu, (TInt)iS->vrx.ssrc,
-                          (TInt)iS->vrx.n_reordered, (TInt)iS->vrx.n_gap_timeout, (TInt)iS->rx_nack_sent, (TInt)iS->rx_nofwd);
+                          (TInt)iS->vrx.n_reordered, (TInt)iS->vrx.n_gap_timeout, (TInt)iS->rx_nack_sent, (TInt)iS->rx_nofwd, (TInt)iS->tw.n_sent);
                 Write(rl);
             }
             if (iNetOk && iStatusName.Length()) SendStatus(iStatusName);
@@ -2212,6 +2240,7 @@ private:
     CVoIPFormatIntfc* iUpFmt;
     CVoIPDataBuffer* iPlayBuf;
     RArray<TVoIPCodecFormat> iFormats;
+    TVoIPCodecFormat iPcm16;
     RSocketServ iSs;
     RSocket iSock;
     TInetAddr iDest;
@@ -2223,6 +2252,8 @@ private:
     TInt iRingHead, iRingCount;
     TBool iDnOpen, iUpOpen, iStarted, iNetOk;
     TBool iMuted;
+    TInt iLoud;                    /* 0..100, "L" command */
+    TInt iAppMs;                   /* the app's last "P", 0 when it never sent one */
     TInt iWantRoute;
     TBool iPlaying, iEverRecv;
     TInt iPlc;
@@ -2314,6 +2345,8 @@ static void RunL()
 
 GLDEF_C TInt E32Main()
 {
+    // sound before pictures: at the default priority a video call lost a third of the microphone frames
+    RProcess().SetPriority(EPriorityHigh);
     CTrapCleanup* cleanup = CTrapCleanup::New();
     TRAPD(err, RunL());
     delete cleanup;

@@ -90,6 +90,7 @@ typedef struct {
     int sr_started;
     u32 sr_next, wall_unix, wall_now;
     u32 pli_n, fir_n, nack_n, twcc_n, remb_n, rtcp_rx;
+    c277_twcc tw;              /* arrival times of the peer's packets */
     u32 rr_fraction, rr_lost, rr_jitter;
     int rr_have;
     int idr_req;                                 /* tgvideo.exe should produce an IDR */

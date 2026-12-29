@@ -71,6 +71,13 @@ class Image(object):
     def ellipse(self, coords, fill=None, outline=None, width=1):
         self._xy(coords)
 
+    def arc(self, coords, start, end, fill=None, outline=None, width=1):
+        self._xy(coords)
+
+    def save(self, path, callback=None, format=None, quality=75):
+        open(path, "wb").write("\xff\xd8small\xff\xd9")
+        callback(0)
+
     def line(self, coords, outline=None, width=1, fill=None):
         self._xy(coords)
 

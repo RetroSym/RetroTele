@@ -3,7 +3,9 @@ import os, sys, tempfile, struct
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(here, "fake_s60")); sys.path.insert(0, os.path.join(here, ".."))
 import appuifw, audio, tgcall
-import retrotele, tgui, voice, fileinfo
+import retrotele, tgui, voice, fileinfo, sound
+ours = sound.engine
+sound.engine = lambda: None              # first without tgplay, as on S60 3rd Edition
 
 tgui.CanvasView.size = lambda self: (240, 292)
 TMP = tempfile.mkdtemp() + os.sep
@@ -134,5 +136,24 @@ q = TMP + "d.ogg"
 open(q, "wb").write("OggS" + "\0" * 24 + "OpusHead" + "\1\1" + struct.pack("<H", 312) + "\0" * 40 +
                     "OggS\0\4" + struct.pack("<q", 48000 * 7 + 312) + "\0" * 30)
 assert fileinfo.ogg_duration(q) == 7.0 and fileinfo.media_info("d.ogg", q)["duration"] == 7
+open(q, "wb").write("OggS" + "\0" * 24 + "\1vorbis" + "\0" * 4 + "\2" + struct.pack("<I", 44100) + "\0" * 40 +
+                    "OggS\0\4" + struct.pack("<q", 44100 * 9) + "\0" * 30)
+assert fileinfo.media_info("d.ogg", q)["duration"] == 9
+open(q, "wb").write("RIFF\0\0\0\0WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 8000, 16000, 2, 16) +
+                    "data\0\0\0\0" + "\0" * 48000)
+assert fileinfo.media_info("d.wav", q)["duration"] == 3
+open(q, "wb").write("\0" * 30 + "a1dcab8c47a9cf118ee400c00c205365".decode("hex") + "\0" * 48 +
+                    struct.pack("<QQQ", 5 * 10 ** 7, 0, 1000))
+assert fileinfo.media_info("d.wma", q)["duration"] == 4
 open(q, "wb").write("junk"); assert fileinfo.media_info("d.ogg", q)["duration"] == 0
+
+# with tgplay (Nokia 808) the Ogg file plays as it is, no WAV
+import tgplay
+sound.engine = ours
+p.stop(); app.screen = "chat"; app.play_voice(msg(1)); net.run()
+assert tgplay.calls[-1] == ("open", unicode(TMP + "f1.ogg")) and p.look("f1") == ("play", 0, 0), tgplay.calls[-3:]
+tgplay.cb["open"]("open", 0, 9000); assert p.look("f1")[0] == "play" and ("play",) in tgplay.calls
+app.play_voice(msg(1)); assert p.state == "pause" and tgplay.calls[-1] == ("pause",)
+app.play_voice(msg(1)); assert tgplay.calls[-3:-1] == [("seek", 4000), ("play",)]
+tgplay.cb["open"]("end", 0, 0); net.run(); assert p.state == "" and tgplay.calls[-1] == ("close",)
 print "voice OK"

@@ -11,6 +11,7 @@ import tgcrypto
 import tl
 import mtproto
 import fileinfo
+import sound
 from mtproto import RpcError
 from lang import tr
 
@@ -227,6 +228,8 @@ def audio_info(doc):
     for at in doc.get("attributes", []):
         if at["_"] == "documentAttributeAudio":
             a = at
+        elif at["_"] == "documentAttributeVideo":
+            return None              # Telegram marks the sound of a round video too
         elif at["_"] == "documentAttributeFilename":
             name = at.get("file_name", "")
     if a is None and mime[:6] != "audio/":
@@ -351,7 +354,7 @@ def audio_playable(info):
     if is_opus(info):
         return OPUS_OK[0]
     if info.get("ext") == "flac":
-        return 0
+        return sound.ours("flac")
     return 1
 
 
@@ -1524,6 +1527,8 @@ class Client:
                      "min_layer": 65, "max_layer": 92,
                      "library_versions": ["2.7.7", "5.0.0", "7.0.0", "8.0.0", "9.0.0",
                                           "10.0.0", "11.0.0", "12.0.0", "13.0.0"]}
+        elif cs.get("video") and self.call_version != "2.4.4":
+            p = self.CALL_PROTOCOL_277          # our 7.0.0 engine has no video
         else:
             p = self.call_protocol
         self.log("call announces protocol: udp_p2p=%s udp_reflector=%s layers %s-%s versions=%s" % (
@@ -1632,11 +1637,12 @@ class Client:
                    "conns": [], "fp": 0, "kb": "", "emoji": ""}
         return self.cs
 
-    def start_call(self, key):
+    def start_call(self, key, video=0):
         """Outgoing Telegram call to user key 'u<id>'. False if busy."""
         if self.call_busy():
             return 0
         cs = self.new_call(key, 1)
+        cs["video"] = video
         self.call_state(cs, "calling", "Calling...")
 
         def fail(e, self=self, cs=cs):
@@ -1677,7 +1683,8 @@ class Client:
                                     % 2147483647),
                    "g_a_hash": tgcrypto.sha256(gab),
                    "protocol": self.protocol_for(cs)}
-            # a normal call is always a voice call; video is turned on during the call
+            if video:
+                req["video"] = 1
             self.call(req, sent, fail)
         self.get_dh_config(have, fail)
         return 1
@@ -1793,6 +1800,8 @@ class Client:
             cs["g_a_hash"] = c.get("g_a_hash", "")
             pr = c.get("protocol") or {}
             cs["peer_protocol"] = pr
+            if c.get("video") and "2.7.7" in (pr.get("library_versions") or []):
+                cs["video"] = 1
             self.log("call incoming protocol: udp_p2p=%s udp_reflector=%s min_layer=%s "
                      "max_layer=%s versions=%s" % (pr.get("udp_p2p"), pr.get("udp_reflector"),
                      pr.get("min_layer"), pr.get("max_layer"), str(pr.get("library_versions"))))
@@ -2329,6 +2338,11 @@ class Upload:
         elif fileinfo.is_audio(self.name) or fileinfo.is_video(self.name):
             info = fileinfo.media_info(self.name, self.path)
             if fileinfo.is_audio(self.name):
+                # Telegram turns every audio/ogg into a voice message
+                if fileinfo.ext_of(self.name) == "opus":
+                    m["mime_type"] = "audio/opus"
+                elif m["mime_type"] == "audio/ogg":
+                    m["mime_type"] = "audio/x-vorbis+ogg"
                 a = {"_": "documentAttributeAudio", "duration": info["duration"]}
                 if info["title"]:
                     a["title"] = info["title"].encode("utf-8")

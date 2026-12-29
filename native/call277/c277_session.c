@@ -386,6 +386,12 @@ static void rx_tick(c277_session *s, u32 now)
         if (k > 0) k = c277_conn_build(&s->tr, now, C277_MSG_VIDEO, s->rtpb, (u32)k, 0, s->tmp, C277_OUT_MAX);
         if (k > 0 && push_wrapped(s, peer, s->tmp, (u32)k) == 0) { s->rx_nack_sent++; s->rx_nack_at = now ? now : 1; }
     }
+    if (s->tw.count > 0 && have_room(s) && (s->tw.next == 0 || LATER(now, s->tw.next))) {
+        k = c277_twcc_build(&s->tw, s->rtpb, C277_OUT_MAX, s->vtx.ssrc, s->vrx.ssrc);
+        if (k > 0) k = c277_conn_build(&s->tr, now, C277_MSG_VIDEO, s->rtpb, (u32)k, 0, s->tmp, C277_OUT_MAX);
+        if (k > 0 && push_wrapped(s, peer, s->tmp, (u32)k) == 0) s->tw.n_sent++;
+        s->tw.next = now + 100UL;
+    }
     if (s->vrx.need_idr && s->rx_fwd && s->rx_pli_sent > 0 && (u32)(now - s->rx_pli_at) >= 2500UL) s->rx_pli_due = 1;
     if (s->rx_pli_due && have_room(s) && (s->rx_pli_at == 0 || (u32)(now - s->rx_pli_at) >= 800UL)) {
         k = c277_rtcp_build_pli(s->rtpb, C277_OUT_MAX, s->vtx.ssrc, s->vrx.ssrc);
@@ -561,12 +567,13 @@ static void cb_tr(void *user, int type, const u8 *body, u32 blen)
     cap_msg(s, 1, type, body, blen);
     if (type == C277_MSG_VIDEO) {
         if (c277_rtp_is_rtcp(body, blen)) peer_rtcp(s, body, blen);
-        else peer_video_rtp(s, body, blen);
+        else { c277_twcc_put(&s->tw, body, blen, 2, s->cur_now); peer_video_rtp(s, body, blen); }
         return;
     }
     if (type == C277_MSG_REQUESTVIDEO) { s->req_video_n++; return; }
     if (type == C277_MSG_AUDIO) {
         if (c277_rtp_is_rtcp(body, blen)) { peer_rtcp(s, body, blen); return; }
+        c277_twcc_put(&s->tw, body, blen, 1, s->cur_now);
         if (c277_rtp_parse(body, blen, &h) < 0 || h.pt != C277_RTP_PT || h.plen == 0) return;
         s->n_rtp_rx++;
         s->audio_seen = 1;

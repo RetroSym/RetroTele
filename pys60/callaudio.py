@@ -65,6 +65,7 @@ class CallAudio:
         self.route = 1
         self.want_mute = 0
         self.want_route = 1
+        self.want_volume = 70
         self.want_agc = 1         # mic boost: 0 off, 1 normal (AGC), 2 high
         self.want_bt = 1          # Bluetooth headset combination (tgcallaudio KBtCombos), 0..7
         self.want_btexp = 0       # experimental Bluetooth routing in the helper (off by default)
@@ -80,6 +81,7 @@ class CallAudio:
         self.v277 = 0
         self.on_signal = None
         self.helper_ready = 0
+        self.sigs = []          # all signalling of this call, see resend()
         self.sig_queue = []
         self.want_video = 0       # 1: tgvideo.exe feeds us encoder units, announce video to the peer
         self.video_active = 0     # helper says our video is announced (RemoteMediaState Active)
@@ -222,6 +224,7 @@ class CallAudio:
         self.ver = ver
         self.helper_ready = 0
         self.sig_queue = []
+        self.sigs = []
         self.state = ""
         self.sent_init = 0
         self.want_mute = 0
@@ -258,11 +261,23 @@ class CallAudio:
         held back until the helper says 'S ready', then sent in order."""
         if not self.v277 or not self.running:
             return
+        self.sigs.append(data)
         if not self.helper_ready:
             if len(self.sig_queue) < 64:
                 self.sig_queue.append(data)
             return
         self._sendto("G" + data)
+
+    def resend(self):
+        """Until the call has sound, everything the peer signalled goes to the helper again: on
+        the 808 it starts the audio for half a second and messages arriving then get lost. It
+        drops the ones it already has. 0 when there is no need any more."""
+        if not self.running or self.state in ("connected", "failed", "ended"):
+            return 0
+        if self.helper_ready:
+            for d in self.sigs[-32:]:
+                self._sendto("G" + d)
+        return 1
 
     def _helper_ready(self):
         if self.helper_ready:
@@ -424,6 +439,7 @@ class CallAudio:
         self._sendto("A%d" % self.want_agc)
         self._sendto("J%d" % self.want_btexp)
         self._sendto("X%d" % self.want_bt)
+        self._sendto("L%03d" % self.want_volume)
         if self.want_video:
             self._sendto("V1")
         if self.want_rx:
@@ -483,6 +499,14 @@ class CallAudio:
         """Logs a Bluetooth test answer in the helper's log together with the audio levels."""
         self._sendto("Y" + text[:60])
 
+    def set_volume(self, level):
+        """0..100: how loud the other side is."""
+        self.want_volume = level
+        self._sendto("L%03d" % level)
+
+    def alive(self):
+        self._sendto("P")
+
     def set_route(self, n):
         if n < 0 or n > 2:
             return
@@ -518,6 +542,7 @@ class CallAudio:
         self.on_signal = None
         self.helper_ready = 0
         self.sig_queue = []
+        self.sigs = []
         self.state = ""
         self.muted = 0
         self.route = 1

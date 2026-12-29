@@ -11,7 +11,7 @@
 
 #define C277_VPT          96        /* the one H264 format we offer -> first dynamic payload type */
 #define C277_VMTU         1000      /* max RTP payload bytes per packet */
-#define C277_VAU_MAX      16384     /* largest access unit accepted */
+#define C277_VAU_MAX      40000     /* largest access unit accepted */
 #define C277_VNAL_MAX     24
 #define C277_VPS_MAX      128       /* cached SPS / PPS size */
 #define C277_VEXT_ID      2         /* transport-wide-cc one-byte header extension id (video) */
@@ -85,6 +85,24 @@ int c277_rtcp_build_pli(u8 *out, u32 cap, u32 sender, u32 media);
 int c277_rtcp_build_rr(u8 *out, u32 cap, u32 sender, u32 media, u32 fraction, u32 cum_lost,
                        u32 ext_hi_seq, u32 jitter);
 int c277_rtcp_build_remb(u8 *out, u32 cap, u32 sender, u32 media, u32 bitrate_bps);
+
+/* ---- transport-cc feedback (draft-holmer-rmcat-transport-wide-cc-extensions-01): when each of the
+ * peer's packets arrived. Its bandwidth estimate only grows with this; without it the picture
+ * stayed at 176x320. */
+#define C277_TWCC_MAX 128
+typedef struct {
+    int started;
+    u16 base;                             /* first sequence number not reported yet */
+    u32 count;                            /* base .. base + count - 1 are in the table */
+    u8  got[C277_TWCC_MAX];
+    u32 at[C277_TWCC_MAX];                /* arrival, ms */
+    u8  fb;                               /* feedback packet counter */
+    u32 next, n_sent;
+} c277_twcc;
+/* rtp: a received RTP packet; ext_id: 1 audio, 2 video */
+void c277_twcc_put(c277_twcc *t, const u8 *rtp, u32 n, int ext_id, u32 now);
+/* The feedback about everything since the last one; its length, 0 = nothing to report. */
+int  c277_twcc_build(c277_twcc *t, u8 *out, u32 cap, u32 sender, u32 media);
 
 /* ---- receiver (peer's video): RFC 6184 depacketizer -> Annex-B access units.
  * Packets must arrive in order; a gap or a damaged access unit discards the picture

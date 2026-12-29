@@ -6,7 +6,8 @@ import os
 
 MIMES = {
     "mp3": "audio/mpeg", "m4a": "audio/mp4", "aac": "audio/aac", "amr": "audio/amr",
-    "wav": "audio/x-wav", "ogg": "audio/ogg", "mp4": "video/mp4", "3gp": "video/3gpp",
+    "wav": "audio/x-wav", "ogg": "audio/ogg", "oga": "audio/ogg", "opus": "audio/ogg",
+    "flac": "audio/flac", "wma": "audio/x-ms-wma", "mp4": "video/mp4", "3gp": "video/3gpp",
     "avi": "video/x-msvideo", "mkv": "video/x-matroska", "pdf": "application/pdf",
     "txt": "text/plain", "zip": "application/zip", "rar": "application/x-rar-compressed",
     "7z": "application/x-7z-compressed", "apk": "application/vnd.android.package-archive",
@@ -20,7 +21,7 @@ MIMES = {
     "bmp": "image/bmp",
 }
 IMAGE_EXT = ["jpg", "jpeg", "png", "gif", "bmp"]
-AUDIO_EXT = ["mp3", "m4a", "aac", "amr", "wav", "ogg"]
+AUDIO_EXT = ["mp3", "m4a", "aac", "amr", "wav", "ogg", "oga", "opus", "flac", "wma"]
 VIDEO_EXT = ["mp4", "3gp"]
 MP4_EXT = ["mp4", "3gp", "m4a"]
 
@@ -313,24 +314,57 @@ def mp4_info(path):
     return info["dur"], info["w"], info["h"]
 
 
+def le(b):
+    """Little-endian number as a float: no long ints on the old phones."""
+    v = 0.0
+    for i in range(len(b) - 1, -1, -1):
+        v = v * 256 + ord(b[i])
+    return v
+
+
+def wav_duration(path):
+    f = open(path, "rb")
+    b = f.read(44)
+    f.close()
+    if b[:4] != "RIFF" or b[12:16] != "fmt ":
+        return None
+    return (os.path.getsize(path) - 44) / le(b[28:32])
+
+
+def wma_duration(path):
+    """The play time in the ASF file properties, less the preroll that it includes."""
+    f = open(path, "rb")
+    b = f.read(8192)
+    f.close()
+    i = b.find("\xa1\xdc\xab\x8c\x47\xa9\xcf\x11\x8e\xe4\x00\xc0\x0c\x20\x53\x65")
+    if i < 0:
+        return None
+    return le(b[i + 64:i + 72]) / 10000000.0 - le(b[i + 80:i + 88]) / 1000.0
+
+
 def ogg_duration(path):
-    """Seconds of an Ogg Opus file: the last page's position, always in 1/48000 s."""
+    """Seconds of an Ogg file: the last page's position, in 1/48000 s for Opus and
+    in samples for Vorbis."""
     f = None
     try:
         try:
             f = open(path, "rb")
             head = f.read(64)
             i = head.find("OpusHead")
-            if i < 0:
-                return None
-            skip = ord(head[i + 10]) + ord(head[i + 11]) * 256
+            if i >= 0:
+                skip = le(head[i + 10:i + 12])
+                rate = 48000.0
+            else:
+                i = head.find("\x01vorbis")
+                if i < 0:
+                    return None
+                skip = 0
+                rate = le(head[i + 12:i + 16])
             f.seek(0, 2)
             f.seek(max(f.tell() - 66000, 0))      # a page is at most 65307 bytes
             tail = f.read()
             i = tail.rfind("OggS")
-            b = tail[i + 6:i + 10]
-            pos = ord(b[0]) + ord(b[1]) * 256 + ord(b[2]) * 65536 + ord(b[3]) * 16777216.0
-            return max(pos - skip, 0) / 48000.0
+            return max(le(tail[i + 6:i + 10]) - skip, 0) / rate
         except:
             pass
     finally:
@@ -355,8 +389,22 @@ def media_info(name, path):
             d = mp3_duration(path)
             if d:
                 out["duration"] = int(d + 0.5)
-        elif e == "ogg":
+        elif e == "flac":
+            f = open(path, "rb")
+            b = f.read(42)
+            f.close()
+            if b[:4] == "fLaC":
+                rate = ord(b[18]) * 4096 + ord(b[19]) * 16 + ord(b[20]) / 16
+                n = float(ord(b[21]) & 15)
+                for c in b[22:26]:
+                    n = n * 256 + ord(c)
+                out["duration"] = int(n / rate + 0.5)
+        elif e in ("ogg", "oga", "opus"):
             d = ogg_duration(path)
+            if d:
+                out["duration"] = max(int(d + 0.5), 1)
+        elif e in ("wav", "wma"):
+            d = (e == "wav" and wav_duration(path)) or (e == "wma" and wma_duration(path))
             if d:
                 out["duration"] = max(int(d + 0.5), 1)
         elif e in MP4_EXT:
@@ -368,6 +416,37 @@ def media_info(name, path):
     except:
         pass
     return out
+
+
+def exif_turn(path):
+    """Degrees clockwise a photo has to be turned to stand upright (its EXIF orientation)."""
+    try:
+        f = open(path, "rb")
+        d = f.read(4096)
+        f.close()
+        i = d.find("Exif\x00\x00")
+        if d[:2] != "\xff\xd8" or i < 0:
+            return 0
+        t = i + 6
+        big = d[t:t + 2] == "MM"
+
+        def num(at, n, d=d, big=big):
+            b = d[at:at + n]
+            v = 0
+            if not big:
+                b = list(b)
+                b.reverse()
+            for c in b:
+                v = v * 256 + ord(c)
+            return v
+        at = t + num(t + 4, 4)
+        for k in range(num(at, 2)):
+            e = at + 2 + k * 12
+            if num(e, 2) == 0x112:
+                return {3: 180, 6: 90, 8: 270}.get(num(e + 8, 2), 0)
+    except:
+        pass
+    return 0
 
 
 def exif_thumb(path):

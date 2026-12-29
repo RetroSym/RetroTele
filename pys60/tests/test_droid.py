@@ -1,10 +1,33 @@
 # The Telegram for Android screens of touch phones (tgdroid.py), painted without a phone.
-# Run: ../tools/mamba/py27/bin/python2 tests/test_droid.py
+# Run: ../tools/mamba/py27/bin/python2 tests/test_droid.py        drawn by the graphics chip
+#      ../tools/mamba/py27/bin/python2 tests/test_droid.py cpu    painted, as on other phones
 import sys, os, struct, tempfile, time
+if "cpu" in sys.argv:
+    sys.modules["tggl"] = None          # cannot be imported, like on phones without the chip
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "fake_s60"))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import appuifw, graphics, e32
+
+
+class Timer(object):
+    """Fires when the test says so (on the phone everything runs in one thread)."""
+    due = []
+
+    def after(self, sec, cb=None):
+        self.cb = cb
+        Timer.due.append(self)
+
+    def cancel(self):
+        if self in Timer.due:
+            Timer.due.remove(self)
+
+
+def tick():
+    due, Timer.due = Timer.due, []
+    for t in due:
+        t.cb()
+e32.Ao_timer = Timer
 
 # the fakes know JPEG pictures only, and masks as big as the picture
 Image = graphics.Image
@@ -46,6 +69,12 @@ D.install()
 retrotele.DROID[0] = D
 retrotele.InlineEditor = D.Editor
 tgui.CanvasView.size = lambda self: (360, 614)
+
+
+class Canvas(appuifw._Dummy):
+    size = (360, 614)
+appuifw.Canvas = Canvas
+CHIP = "cpu" not in sys.argv
 errors = []
 
 NOW = int(time.time())
@@ -115,6 +144,7 @@ for dark in (1, 0):
     v = app.list_view
     app.show_chats()
     assert isinstance(v, D.ChatList) and v.max_px == 30 * 72 - 514
+    assert v.on_chip() == CHIP, errors
     bad()
     # the finger: a drag down the list scrolls it, a tap opens the row under it
     v.pointer("down", 180, 500); v.pointer("drag", 180, 480); v.pointer("drag", 180, 300)
@@ -191,7 +221,7 @@ for dark in (1, 0):
     assert app.inline is not None and app.screen == "compose", app.screen
     app.editor.box["t"] = u"hello world " * 12
     app.poll_inline(app.inline, 1)
-    assert c.kbd and c.text[:5] == u"hello" and c.foot(tgui.SafeDraw(c.buf), 360, 614)[1] == 306
+    assert c.kbd and c.text[:5] == u"hello" and c.foot(tgui.SafeDraw(Image.new((360, 614))), 360, 614)[1] == 306
     c.render(); bad()
     c.send()
     assert app.client.sent[-1][1][:5] == u"hello" and app.inline is not None and app.inline.get() == u""
@@ -209,6 +239,175 @@ for dark in (1, 0):
     app.show_settings(); app.view.scroll_by(200); app.view.render(); bad()
     app.close_settings()
 
+# calls: every state paints, buttons do what they show, the tap on a video hides them
+class Audio:
+    want_mute = 0; want_route = 1; v277 = 1; peer_video = -1; peer_asked = 0; bt_links = 0
+    def set_video(self, f): pass
+
+
+class Video:
+    cam = 1; state = 3; on = 1
+    def active(self): return self.on
+    def status_text(self): return u""
+    def set_self_box(self, b): self.box = b
+    def set_peer_box(self, b): self.pbox = b
+    def frame(self): return Image.new(self.box), self.box[0], self.box[1]
+    def peer_frame(self): return Image.new(self.pbox), self.pbox[0], self.pbox[1]
+    pbox = (360, 480)
+
+app.client.call_version = "2.7.7"
+app.view = v = D.CallScreen(app)
+app.screen = "call"
+acts = lambda: [a for x1, y1, x2, y2, a in v.hits]
+for st in ("calling", "ringing", "incoming", "connected", "ended"):
+    app.client.cs = {"key": "u1", "state": st, "start": NOW, "emoji": "a b", "text": "Call ended"}
+    v.show(); bad()
+    assert (app.call_primary in acts()) == (st == "incoming"), st
+app.client.cs["state"] = "connected"
+app.call_audio = Audio(); app.audio_state = "connected"
+v.draw(); bad()
+assert app.call_toggle_video in acts() and app.call_cycle_route in acts()
+app.client.call_version = "7.0.0"; v.draw()                    # that engine has no video
+assert app.call_toggle_video not in acts() and app.call_toggle_mute in acts()
+app.client.call_version = "2.7.7"; app.call_video = Video(); v.draw(); bad()
+assert app.call_switch_camera in acts() and app.call_cycle_route not in acts()
+app.call_audio.peer_video = 2; v.draw(); bad()
+assert app.call_hangup in acts() and app.call_video.box == D.SMALL
+v.exchange(); bad()                                            # a tap on the small picture swaps them
+assert app.call_video.pbox == D.SMALL and app.call_video.box[0] == 360 and v.exchange in acts()
+v.exchange()
+assert app.call_video.box == D.SMALL
+v.flip(); bad()
+assert acts() == [v.flip, v.exchange]
+app.call_audio = app.call_video = app.client.cs = None
+
+# music: our own decoder for FLAC, the loudness, dragging along the line
+import tgplay, sound, voice, gallery, videonote, fileinfo
+app.screen = "chat"; app.back_to_chat = lambda: setattr(app, "screen", "chat")
+song = {"id": "a9", "ext": "flac", "title": "Song", "performer": "X", "duration": 90, "size": 9}
+assert tgclient.audio_playable(song)
+app.chat_key = "h5"; app.voice = voice.Player(app); app.toast_text = None
+app.media.folder = app.dir; path = app.media_path(song)
+open(path, "wb").write("x")
+two = {"id": "f91", "ext": "flac", "name": "b.flac", "mime": "audio/flac", "size": 4000000}
+app.msgs["h5"] = [msg(1, u"", media=u"Music X - Song", audio=song), msg(2, u"", media=u"b.flac", file=two)]
+c = D.Chat(app, "h5"); app.view = c; app.redraw = c.draw; c.show(); bad()
+down = []; app.client.download = lambda *a: down.append(a); app.keep_awake = lambda: None
+app.message_tap(app.msgs["h5"][0]); bad()                 # plays in its bubble: no other screen
+assert app.view is c and app.voice.state == "play" and tgplay.calls[-1][0] == "open"
+tgplay.cb["open"]("open", 0, 90000)
+assert [x[0] for x in tgplay.calls[-3:]] == ["seek", "play", "volume"] and tgplay.calls[-1] == ("volume", 700)
+c.draw(); bad(); assert app.voice.look("a9") == ("play", 4, 90)
+tgplay.cb["keys"](1); app.net.run()
+assert app.volume_level() == 80 and tgplay.calls[-1] == ("volume", 800) and app.vol_look == 80; bad()
+for i in range(5): tgplay.cb["keys"](1)
+app.net.run(); assert app.volume_level() == 100
+app.set_volume(70); app.vol_look = None; c.draw()
+# a finger on the line drags the knob, and the song goes on from there
+x1, y1, x2, y2, a = [z for z in c.hits if type(z[4]) is tuple and z[4][0] == "seek"][0]
+my = (y1 + y2) / 2; mid = (a[2] + a[3]) / 2
+c.pointer("down", a[2] + 3, my); assert c.grab[0] == "a9" and c.tp is None
+c.pointer("drag", mid, my + 40); c.pointer("up", mid, my + 40); bad()
+assert c.grab is None and [x for x in tgplay.calls if x[0] == "seek"][-1] == ("seek", 45000), tgplay.calls[-4:]
+tgplay.cb["keys"](16); app.net.run(); assert app.voice.state == "pause"      # the button of a headset
+tgplay.cb["keys"](16); app.net.run(); assert app.voice.state == "play"
+# the end: the next one of the chat follows, here a file that has to be downloaded first
+tgplay.cb["open"]("end", 0, 0); app.net.run(); bad()
+assert app.voice.id == "f91" and app.voice.state == "load" and down[-1][0]["id"] == "f91"
+down[-1][4](1000000); assert app.voice.part() == 25; c.draw(); bad()
+app.message_tap(app.msgs["h5"][1]); assert app.voice.state == ""; c.draw(); bad()
+app.stop_voice(); assert tgplay.cb["keys"] is None; app.chat_key = "u1"
+# a call has a loudness of its own
+app.call_audio = Audio(); app.call_audio.set_volume = tgplay._log("call")
+app.sound_key(-1); assert tgplay.calls[-1] == ("call", 60) and app.volume_level() == 60
+app.call_audio = None; assert app.volume_level() == 70
+
+# gallery: newest first, pick, caption, photos made smaller
+pics = unicode(tempfile.mkdtemp() + os.sep)
+os.mkdir(pics + "100")
+for i, n in enumerate(["a.jpg", "b.mp4", "100/c.JPG", "d.txt"] + ["x%d.png" % i for i in range(40)]):
+    open(pics + n, "wb").write("\xff\xd8" + "x" * 50); os.utime(pics + n, (NOW - i, NOW - i))
+gallery.filepick.SEP = "/"; gallery.FOLDERS[:] = [pics[1:-1]]
+gallery.filepick.drives = lambda: [u""]
+app.media.folder = app.dir
+app.open_gallery(); v = app.view
+while v.finder.on: app.net.run()
+v.render(); bad()
+got = [os.path.basename(r[1]) for r in v.finder.rows]
+assert got[:4] == ["a.jpg", "b.mp4", "c.JPG", "x0.png"] and len(got) == 43, got
+assert tgplay.calls[-1][0] == "thumb" and tgplay.calls[-1][1:] == (pics + "a.jpg", 118, 0, 0)
+tgplay.cb["thumb"](0, 118, 118); app.net.run(); app.net.run()
+assert v.thumbs.have[pics + "a.jpg"][0] is not None and v.thumbs.have[pics + "b.mp4"][0] is None
+v.render(); bad()
+v.touch_act(("pick", pics + "100/c.JPG")); v.touch_act(("pick", pics + "a.jpg")); bad()
+assert v.send in [a for x1, y1, x2, y2, a in v.hits]
+v.scroll_by(5000); v.render(); bad()
+assert v.hits and v.px == v.max_px
+ups = []
+app.start_upload = lambda *a: ups.append(a)
+v.caption = u"cap"; v.send()
+assert app.screen == "chat" and not v.finder.on and tgplay.calls[-1][1:] == (pics + "100/c.JPG", 1280, 0, 1), (app.screen, tgplay.calls[-3:], errors[-3:])
+tgplay.cb["thumb"](0, 1280, 960); app.net.run()
+assert ups[0][:3] == ("u1", app.dir + "send.jpg", "c.JPG") and ups[0][4] == u"cap", ups
+app.upload_done("c.JPG"); tgplay.cb["thumb"](-1, 0, 0); app.net.run()
+assert ups[1][1:3] == (pics + "a.jpg", "a.jpg") and ups[1][4] == u""        # as it is
+app.upload = app.queue = None
+
+# video message
+videonote.callvideo.CallVideo.launch = lambda self, st: setattr(self, "state", st) or 1
+videonote.callvideo.CallVideo.stop = lambda self: setattr(self, "state", 0)
+sent = []; videonote.callvideo.CallVideo.send = lambda self, d: sent.append(d)
+app.record_video(); v = app.view
+assert isinstance(v, D.VideoNote); bad()
+v.begin(); assert v.state == "ready"                            # no camera yet
+v.rec.cam.state = videonote.callvideo.S_RUNNING
+v.rec.cam.img = Image.new((300, 300)); v.rec.cam.img_size = (300, 300); v.rec.cam.last_dec = 1
+assert v.rec.cam.params() == "S 384 384 15 480 1 0 70 90" and v.rec.cam.send("E 1") and not sent
+v.draw(); bad()
+v.begin(); assert v.state == "rec" and sent[-1] == "F " + v.rec.base + ".v" and tgplay.calls[-1][2] == " AAC"
+v.rec.t0 -= 61; v.draw(); bad(); v.tick()                       # a minute is the most
+assert v.state == "work" and sent[-1] == "F" and tgplay.calls[-1] == ("rec_stop",)
+videonote.mp4mux.make = lambda v, a, o, w, h, r: open(o, "wb").write("mp4") or 60000
+v.make(); assert v.state == "review"; bad()
+if v.on_chip():                                                 # plays in its own circle
+    import tggl, glview
+    app.voice = app.voice or retrotele.voice.Player(app)
+    hole = lambda: [q[1:5] for g in tggl.state["layer"][glview.PAGES[glview.STAGE.depth()]] for q in g[4] if q[0] == -2]
+    v.watch(); clip = tggl.state["clip"]; clip[0](0, 0, 5000); assert clip[1] == 1 and not hole()
+    clip[0](1, 0, 100); app.net.run(); v.draw(); assert hole() == [(30, 90, 300, 300)], hole()
+    v.watch(); assert clip[1] == 0; bad()
+v.send(); assert app.screen == "chat" and ups[-1][5] == "video" and os.path.exists(ups[-1][1]), ups[-1]
+app.upload_done(u"x"); assert not os.path.exists(ups[-1][1])
+app.record_video(); app.view.go_back(); assert app.screen == "videonote" or 1
+app.close_note(); assert app.screen == "chat"
+bad()
+
+# signalling is given to the helper again until the call has sound
+import callaudio
+ca = callaudio.CallAudio(); sent = []
+ca._sendto = sent.append
+ca.running = ca.v277 = 1; ca.state = "connecting"
+ca.send_signaling("one"); assert ca.resend() and sent == []    # helper not up yet
+ca._helper_ready(); n = sent.count("Gone")
+ca.resend(); assert (n, sent.count("Gone")) == (1, 2), sent
+ca.state = "connected"; assert not ca.resend() and sent.count("Gone") == 2
+
+import gallery
+t = gallery.taken
+assert t("2026-12-28-1089.jpg", 1) > t("2026-12-28-1083.jpg", 9e9) > t("2026-12-27-1099.jpg", 5)
+import calendar
+for y, m, d in ((2026, 12, 28), (2024, 2, 29), (2024, 3, 1), (2027, 1, 1), (2000, 1, 31)):
+    assert t("%d-%02d-%02d-0000.jpg" % (y, m, d), 1) == calendar.timegm((y, m, d, 12, 0, 0))
+assert t("IMG_1.jpg", 7) == 7 and t("a-b-c-d.jpg", 7) == 7
+
+# a video message is a circle without a bubble; with a name or a reply it sits in one
+v = D.Chat(app, "h5"); g = tgui.SafeDraw(Image.new((360, 640)))
+r = msg(900, u"", media=u"Video message 0:16", photo={"id": "p1", "w": 320, "h": 320, "badge": "Video message 0:16"})
+l = v.new_lay(g, r, 360, 0, 1, 1, [], None, 0)
+assert l["bare"] and l["parts"][0][3] == (240, 240), l
+assert not v.new_lay(g, r, 360, 1, 1, 1, [], None, 0)["bare"]
+v.paint_message(g, 360, 0, r, l, 0, None, 0)
+
 # lines of the message box join up to the text again
 g = tgui.SafeDraw(Image.new((8, 8)))
 t = u"one two three four five\n\nsix sevensevensevensevenseven"
@@ -219,4 +418,94 @@ c = D.Cache(); c.LIMIT = 100000
 for i in range(50):
     c.put(i, Image.new((100, 100)))
 assert c.size <= c.LIMIT and c.get(49) is not None and c.get(0) is None
+
+app.toast_text = None; app.about(); bad(); v = app.view
+assert app.screen == "about" and v.title.endswith(retrotele.VERSION) and v.code.size == (246, 246)
+
+if CHIP:
+    # the chip's list: rows lie at their place in the whole list and the chip scrolls them
+    import tggl, glview
+    S = glview.STAGE; app.toast_text = None
+    app.show_chats(); v = app.list_view; v.px = 0.0; v.fresh_until = 0; v.draw()
+    assert S.stack == [("ChatList", None)] and tggl.state["order"][0] == glview.PAGES[0]
+    rolls = lambda: [g for g in tggl.state["layer"][S.depth() and 1 or 0] if g[3] and g[3][0][0] == 1][0]
+    ys = [q[2] for q in rolls()[4]]
+    assert ys[0] == 100 and ys[1] == 172 and max(ys) >= 614, ys
+    n0 = tggl.state["layer"][0]
+    v.pointer("down", 180, 500); v.pointer("drag", 180, 470); v.pointer("drag", 180, 440)
+    n1 = tggl.state["layer"][0]
+    v.pointer("drag", 180, 420)
+    assert tggl.state["layer"][0] is n1, "a small drag needs no painting"
+    assert tggl.state["var"][glview.ROLL] == 80.0 == v.px, tggl.state["var"]
+    v.pointer("up", 180, 420); v.fling = None; v.draw()
+    assert [q[2] for q in rolls()[4]][0] == 100, "content stays where it is"
+    # a fling: the chip moves, the screen follows
+    v.fling = [2000.0, time.time()]; v.glide()
+    assert tggl.state["var"][glview.ROLL] == 480.0
+    v.glide(); assert v.fling is None and v.px == 480.0, v.px
+    # a chat slides in over the list; a finger pushes it off again
+    c = D.Chat(app, "h5"); app.view = c; app.screen = "chat"; c.show()
+    assert S.slide == "in" and tggl.state["order"][:3] == (0, glview.L_SHADE, 1) and tggl.state["var"][glview.PAGE] == 0
+    S.settled(); assert tggl.state["order"] == (1,), (tggl.state["order"], S.stack, S.toasts, errors[-1:])
+    c.pointer("down", 20, 300); c.pointer("drag", 120, 300); c.pointer("drag", 260, 300)
+    assert S.slide == "drag" and tggl.state["var"][glview.PAGE] == 240.0, S.slide
+    back = []; c.go_back = lambda: back.append(1)
+    c.pointer("up", 260, 300); app.net.run()
+    assert back and S.slide == "out"
+    app.show_chats(); S.settled(); assert S.depth() == 0 and tggl.state["order"] == (0,)
+    # the drawer follows the finger
+    v.dx = 0.0; v.tab = 0; v.px = 0.0; v.draw()
+    v.pointer("down", 10, 300); v.pointer("drag", 60, 300); v.pointer("drag", 260, 300)
+    assert isinstance(v.pop, D.Drawer) and 0.3 < tggl.state["var"][glview.POP] < 0.8, tggl.state["var"][glview.POP]
+    v.pointer("up", 260, 300); assert v.pop is not None
+    v.close_pop(); assert v.pop is None
+    # opening a chat again and again leaves nothing behind on the chip
+    import gc; gc.disable(); names = []
+    for i in range(4):
+        app.chat_view = c = D.Chat(app, "h5"); app.view = c; c.show(); S.settled(); names.append(tggl.stats()[5])
+        app.chat_view = None; app.view = app.list_view; app.view.show(); S.settled()
+    assert names[1] == names[-1] and not c.near, names; gc.enable()
+    # a round video plays inside the chat, behind a hole over its still picture
+    info = {"id": "f900", "ext": "mp4", "size": 9, "mime": "video/mp4", "name": "file.mp4"}
+    r["file"] = info; app.msgs["h5"] = [r]; app.voice = retrotele.voice.Player(app)
+    p = app.media_path(info)
+    if not os.path.isdir(os.path.dirname(p)): os.makedirs(os.path.dirname(p))
+    open(p, "wb").write("x")
+    app.chat_key = "h5"; c = D.Chat(app, "h5"); app.view = c; app.screen = "chat"; c.show(); S.settled()
+    holes = lambda: [q[1:5] for g in tggl.state["layer"][1] for q in g[4] if q[0] in (-2, -3)]
+    app.redraw = c.draw; app.message_tap(r); clip = tggl.state["clip"]
+    assert app.voice.state == "play" and not holes(), (app.voice.state, errors[-2:])
+    clip[0](0, 0, 16000); assert clip[1] == 1
+    clip[0](1, 0, 100); app.net.run(); assert len(holes()) == 2 and holes()[0][2:] == (240, 240), holes()
+    app.message_tap(r); assert app.voice.state == "pause" and clip[1] == 0 and holes()
+    app.message_tap(r); assert app.voice.state == "play" and clip[1] == 1
+    app.app_focus(1); app.app_focus(0); assert app.voice.state == "pause"; app.app_focus(1)
+    c.draw(); assert not holes(); app.message_tap(r); app.net.run(); assert holes()    # the preview until it plays again
+    clip[0](2, 0, 0); app.net.run(); assert app.voice.state == "" and not holes()
+    app.net.run(); assert tggl.state["clip"] is None and not errors[-1:] == ["x"], errors[-1:]
+    # any other video over the whole screen, with buttons and a line to drag
+    v2 = dict(r); v2["media"] = u"Video 0:20"; v2["photo"] = {"id": "p2", "w": 320, "h": 180, "badge": "Video 0:20"}
+    app.msgs["h5"] = [v2]; app.back_to_chat = lambda: retrotele.App.back_to_chat(app); app.update_chat_menu = lambda: None
+    app.redraw = lambda: app.view.draw()
+    app.message_tap(v2); f = app.view; clip = tggl.state["clip"]; page = lambda: tggl.state["layer"][glview.PAGES[S.depth()]]
+    assert isinstance(f, D.Film) and app.screen == "film" and f.size() == (360, 640) and S.whole, errors[-2:]
+    clip[0](0, 0, 16000); clip[0](1, 0, 100); app.net.run()
+    hole = lambda: [q[1:5] for g in page() for q in g[4] if q[0] == -2]
+    assert hole() == [(0, 219, 360, 202)], hole()
+    x1, y1, x2, y2, a = [z for z in f.hits if type(z[4]) is tuple and z[4][0] == "seek"][0]
+    f.pointer("down", a[3], (y1 + y2) / 2); f.pointer("up", a[3], (y1 + y2) / 2); assert clip[2] == 15700, clip
+    f.tap(); assert not f.bars_on; n = len(f.hits); f.tapped = (0, 0); f.tap(); assert f.bars_on and len(f.hits) > n
+    f.turn(); assert f.size() == (640, 360) and hole()[0][3] == 360 and f.turned, (f.size(), hole())
+    f.pointer("down", 300, 100); f.pointer("drag", 300, 160); f.pointer("drag", 300, 250); f.draw(); assert f.dy > 70 and hole()[0][1] == f.dy
+    f.pointer("up", 300, 250); app.net.run(); app.net.run(); app.net.run()
+    assert app.screen == "chat" and S.size == (360, 614) and not S.whole and tggl.state["hold"] == 0, (app.screen, S.size)
+    # screens that paint by themselves hide the chip's window
+    S.leave(); assert not tggl.state["shown"]
+    app.show_chats(); assert tggl.state["shown"] and v.on_chip()
+    # a chip that stops working: the painted screens come back
+    tggl.stats = lambda: (0, 0, 0, 0, 0, 0, -12301)
+    def broken(*a): raise RuntimeError("graphics error -12301")
+    tggl.quad = broken; errors[:] = []; v.draw()
+    assert S.lib is None and not v.on_chip() and v.buf is not None
+    assert [e for e in errors if e.find("given up") >= 0], errors
 print "touch screens OK"

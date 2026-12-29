@@ -212,6 +212,7 @@ Could not load	Не удалось загрузить	Не вдалося зав
 Call %s	Позвонить: %s	Зателефонувати: %s	%s anrufen	Llamar a %s	Appeler %s	Ligar a %s	Ara: %s
 %d chats marked as read	Прочитано чатов: %d	Прочитано чатів: %d	%d Chats als gelesen markiert	%d chats marcados como leídos	%d chats marqués comme lus	%d conversas marcadas como lidas	%d sohbet okundu olarak işaretlendi
 Telegram call	Звонок Telegram	Дзвінок Telegram	Telegram-Anruf	Llamada de Telegram	Appel Telegram	Chamada Telegram	Telegram araması
+Video call	Видеозвонок	Відеодзвінок	Videoanruf	Videollamada	Appel vidéo	Videochamada	Görüntülü arama
 (no text)	(нет текста)	(без тексту)	(kein Text)	(sin texto)	(pas de texte)	(sem texto)	(metin yok)
 Finding message...	Поиск сообщения...	Пошук повідомлення...	Nachricht wird gesucht...	Buscando mensaje...	Recherche du message...	A procurar mensagem...	Mesaj aranıyor...
 That message is not available any more.	Это сообщение больше недоступно.	Це повідомлення більше недоступне.	Diese Nachricht ist nicht mehr verfügbar.	Ese mensaje ya no está disponible.	Ce message n'est plus disponible.	Essa mensagem já não está disponível.	Bu mesaj artık mevcut değil.
@@ -404,6 +405,7 @@ Voice message	Голосовое сообщение	Голосове повід�
 Selected message	Выбранное сообщение	Вибране повідомлення	Ausgewählte Nachricht	Mensaje seleccionado	Message sélectionné	Mensagem selecionada	Seçili mesaj
 Record voice message	Записать голосовое	Записати голосове	Sprachnachricht aufnehmen	Grabar mensaje de voz	Enregistrer un vocal	Gravar mensagem de voz	Sesli mesaj kaydet
 This voice message cannot be played.	Не удалось воспроизвести голосовое.	Не вдалося відтворити голосове.	Diese Sprachnachricht kann nicht abgespielt werden.	No se puede reproducir este mensaje de voz.	Impossible de lire ce message vocal.	Não é possível reproduzir esta mensagem de voz.	Bu sesli mesaj oynatılamıyor.
+This video cannot be played.	Не удалось воспроизвести видео.	Не вдалося відтворити відео.	Dieses Video kann nicht abgespielt werden.	No se puede reproducir este vídeo.	Impossible de lire cette vidéo.	Não é possível reproduzir este vídeo.	Bu video oynatılamıyor.
 Too short, nothing was recorded.	Слишком коротко, ничего не записано.	Надто коротко, нічого не записано.	Zu kurz, nichts wurde aufgenommen.	Demasiado corto, no se grabó nada.	Trop court, rien n'a été enregistré.	Muito curto, nada foi gravado.	Çok kısa, hiçbir şey kaydedilmedi.
 The microphone is not available.	Микрофон недоступен.	Мікрофон недоступний.	Das Mikrofon ist nicht verfügbar.	El micrófono no está disponible.	Le micro n'est pas disponible.	O microfone não está disponível.	Mikrofon kullanılamıyor.
 Could not prepare the recording.	Не удалось подготовить запись.	Не вдалося підготувати запис.	Die Aufnahme konnte nicht vorbereitet werden.	No se pudo preparar la grabación.	Impossible de préparer l'enregistrement.	Não foi possível preparar a gravação.	Kayıt hazırlanamadı.
@@ -450,3 +452,13 @@ Photo or file	Фото или файл	Фото або файл	Foto oder Datei	
 Search	Поиск	Пошук	Suche	Buscar	Rechercher	Procurar	Ara
 Video message	Видеосообщение	Відеоповідомлення	Videonachricht	Videomensaje	Message vidéo	Mensagem de vídeo	Görüntülü mesaj
 Voice file	Голосовой файл	Голосовий файл	Sprachdatei	Archivo de voz	Fichier vocal	Ficheiro de voz	Ses dosyası
+Gallery	Галерея	Галерея	Galerie	Galería	Galerie	Galeria	Galeri
+No photos or videos on this phone.	На этом телефоне нет фото и видео.	На цьому телефоні немає фото й відео.	Keine Fotos oder Videos auf diesem Telefon.	No hay fotos ni vídeos en este teléfono.	Aucune photo ni vidéo sur ce téléphone.	Não há fotos nem vídeos neste telemóvel.	Bu telefonda fotoğraf veya video yok.
+Looking for photos...	Поиск фото...	Пошук фото...	Fotos werden gesucht...	Buscando fotos...	Recherche des photos...	A procurar fotos...	Fotoğraflar aranıyor...
+Add a caption...	Добавить подпись...	Додати підпис...	Beschriftung hinzufügen...	Añadir un comentario...	Ajouter une légende...	Adicionar legenda...	Açıklama ekle...
+Photos and videos: %d	Фото и видео: %d	Фото й відео: %d	Fotos und Videos: %d	Fotos y vídeos: %d	Photos et vidéos : %d	Fotos e vídeos: %d	Fotoğraf ve video: %d
+At most 10 at a time.	Не более 10 за раз.	Не більше 10 за раз.	Höchstens 10 auf einmal.	Como máximo 10 a la vez.	10 au maximum à la fois.	No máximo 10 de cada vez.	Bir seferde en fazla 10.
+Starting the camera...	Включение камеры...	Увімкнення камери...	Kamera startet...	Iniciando la cámara...	Démarrage de la caméra...	A iniciar a câmara...	Kamera açılıyor...
+The camera is not available.	Камера недоступна.	Камера недоступна.	Die Kamera ist nicht verfügbar.	La cámara no está disponible.	La caméra n'est pas disponible.	A câmara não está disponível.	Kamera kullanılamıyor.
+Up to one minute	До одной минуты	До однієї хвилини	Bis zu einer Minute	Hasta un minuto	Une minute au maximum	Até um minuto	En fazla bir dakika
+Video from a file	Видео из файла	Відео з файлу	Video aus einer Datei	Vídeo de un archivo	Vidéo depuis un fichier	Vídeo de um ficheiro	Dosyadan video

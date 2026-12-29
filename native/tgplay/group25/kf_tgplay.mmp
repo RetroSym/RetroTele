@@ -1,0 +1,36 @@
+// kf_tgplay.pyd: music engine and volume keys (Python for S60 2.0, Nokia 808).
+// "import tgplay" finds it through the kf_ prefix. Built by ..\build.sh.
+TARGET        kf_tgplay.pyd
+TARGETTYPE    dll
+UID           0x1000008d 0xE7A3D529
+CAPABILITY    NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID      0
+
+NOSTRICTDEF
+DEFFILE       ..\eabi\tgplay.def
+EPOCALLOWDLLDATA
+
+MACRO         YT_OWN_CONTAINERS
+MACRO         RYTMN_NO_STL
+MACRO         YT_MP3_VFP
+
+SYSTEMINCLUDE \epoc32\include\python25
+SYSTEMINCLUDE \epoc32\include\stdapis
+SYSTEMINCLUDE \epoc32\include
+SYSTEMINCLUDE \epoc32\include\mmf\server
+USERINCLUDE   .. ..\ytm ..\ytm\mp3 ..\ytm\opus\include
+
+SOURCEPATH    ..
+SOURCE        tgplay.cpp record.cpp thumb.cpp
+SOURCEPATH    ..\ytm
+SOURCE        pcm_audio.cpp volkeys.cpp
+SOURCE        flac.cpp resample.cpp omtp.cpp mp3dec.cpp vorbisdec.cpp opusdec.cpp id3.cpp
+SOURCEPATH    ..\ytm\mp3
+SOURCE        minimp3_impl.c
+SOURCEPATH    ..\ytm\vorbis
+SOURCE        vorbis_impl.c
+
+STATICLIBRARY mp3vfp.lib opusdec.lib
+LIBRARY       python25.lib euser.lib efsrv.lib libc.lib libm.lib mmfdevsound.lib
+LIBRARY       imageconversion.lib fbscli.lib
+LIBRARY       remconcoreapi.lib remconinterfacebase.lib

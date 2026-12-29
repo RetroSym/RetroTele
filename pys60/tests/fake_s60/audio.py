@@ -1,6 +1,7 @@
 """Fake PyS60 audio for PC tests."""
 ENotReady, EOpen, EPlaying, ERecording = 0, 1, 2, 3
 played = []
+states = []       # the callbacks of play()
 
 
 class Sound(object):
@@ -14,6 +15,7 @@ class Sound(object):
 
     def play(self, times=1, interval=0, callback=None):
         played.append(self.name)
+        states.append(callback)
         self.st = EPlaying
 
     def stop(self):

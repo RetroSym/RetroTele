@@ -4,6 +4,9 @@
 
 import os
 import sys
+import time
+import fileinfo
+import sound
 from lang import tr
 
 
@@ -55,14 +58,13 @@ def convert(app, encode, src, dst, wanted, done):
 
 
 class Player:
-    """Plays one voice message while its chat stays on the screen."""
+    """Plays one voice message, song or video while its chat stays on the screen."""
 
     def __init__(self, app):
         self.app = app
         self.id = None        # the message being played (its audio id)
         self.state = ""       # "", "load" (download, convert), "play", "pause"
         self.sound = None
-        self.pos = 0          # microseconds, while paused
         self.temp = None      # the WAV made for playing, removed before the next one
         self.gen = 0          # one more for every start and stop: old callbacks do nothing
 
@@ -79,6 +81,9 @@ class Player:
         self.stop()
         self.id = info["id"]
         self.state = "load"
+        self.done = 0         # bytes of the download, and all of them
+        self.size = info.get("size", 0)
+        self.asked = 0
         if os.path.exists(path):
             self.prepare(path)
         else:
@@ -90,9 +95,30 @@ class Player:
         if self.id == info["id"] and self.state == "load" and self.sound is None:
             self.prepare(path)
 
+    def got(self, id, done):
+        """More of the download is there."""
+        if self.id == id and self.state == "load":
+            self.done = done
+            if time.time() - self.asked > 0.4:
+                self.asked = time.time()
+                self.show()
+
+    def part(self):
+        """0..100, how much of the download is there."""
+        return int(min(self.done * 100.0 / max(self.size, 1), 100))
+
+    def seek(self, id, permille):
+        if self.id == id and self.sound is not None:
+            self.sound.seek(int(self.sound.total() * float(permille) / 1000))
+            self.show()
+
     def prepare(self, path):
-        if path[-4:].lower() not in (".ogg", ".oga") and path[-5:].lower() != ".opus":
-            self.open(self.id, path)         # an mp3 or amr sent as a voice message
+        ext = fileinfo.ext_of(path)
+        if fileinfo.is_video(path):
+            self.open(self.id, path, sound.Clip)
+            return
+        if ext not in ("ogg", "oga", "opus") or sound.ours(ext):
+            self.open(self.id, path)         # as it is
             return
         wav = path[:path.rfind(".")] + ".wav"
         if self.temp == wav and os.path.exists(wav):
@@ -113,42 +139,37 @@ class Player:
             self.app.log("voice: " + str(sys.exc_info()[1]))
             self.fail(tr(u"This voice message cannot be played."))
 
-    def open(self, id, path):
-        """Play a file the phone knows."""
+    def open(self, id, path, kind=sound.Track):
+        """Play a file sound.Track knows, or a round video."""
         self.close_sound()
         self.id = id
-        self.pos = 0
         try:
-            import audio
-            if type(path) is not type(u""):
-                path = unicode(path, "utf-8")
-            self.sound = audio.Sound.open(path)
+            self.sound = kind(self.app, path, self.ended)
         except:
             self.app.log("voice: " + str(sys.exc_info()[1]))
             self.fail(tr(u"This voice message cannot be played."))
             return
         self.play()
 
+    def ended(self, err):
+        if err:
+            self.app.log("voice: error %d" % err)
+            self.fail(tr(u"This voice message cannot be played."))
+        else:
+            id = self.id
+            self.stop()
+            self.app.sound_over(id)
+
     def play(self):
         self.gen = self.gen + 1
-        gen = self.gen
-
-        def on_state(prev, cur, err, self=self, gen=gen):
-            import audio
-            if prev == audio.EPlaying and cur == audio.EOpen and self.gen == gen:
-                # its end; the sound cannot be closed inside its own callback
-                self.app.net.later(0, lambda self=self, gen=gen:
-                                   self.gen == gen and self.stop())
         try:
-            self.sound.play(1, 0, on_state)
-            self.state = "play"
-            if self.pos:
-                self.sound.set_position(self.pos)
+            self.sound.play()
         except:
             self.app.log("voice: " + str(sys.exc_info()[1]))
             self.fail(tr(u"This voice message cannot be played."))
             return
-        self.tick(gen)
+        self.state = "play"
+        self.tick(self.gen)
 
     def tick(self, gen):
         if self.gen != gen or self.state != "play":
@@ -157,43 +178,29 @@ class Player:
         self.app.net.later(1, lambda self=self, gen=gen: self.tick(gen))
 
     def show(self):
-        if self.app.screen in ("chat", "record"):
+        if self.app.screen in ("chat", "record", "film", "videonote"):
             self.app.redraw()
 
     def pause(self):
-        try:
-            self.pos = self.sound.current_position()
-        except:
-            self.pos = 0
-        self.gen = self.gen + 1          # the callback of this stop is not the end
+        self.gen = self.gen + 1
         self.state = "pause"
-        try:
-            self.sound.stop()
-        except:
-            pass
+        self.sound.pause()
         self.show()
 
     def close_sound(self):
         s = self.sound
         self.sound = None
         if s is not None:
-            try:
-                s.stop()
-            except:
-                pass
-            try:
-                s.close()
-            except:
-                pass
+            s.close()
 
     def stop(self):
         self.gen = self.gen + 1
         was = self.state
         self.state = ""
         self.id = None
-        self.pos = 0
         self.close_sound()
         if was:
+            self.app.drop_keys()
             self.show()
 
     def forget(self):
@@ -203,20 +210,24 @@ class Player:
             self.temp = None
 
     def fail(self, text):
+        title = tr(u"Voice message")
+        if isinstance(self.sound, sound.Clip):
+            title = tr(u"Video")
+            text = tr(u"This video cannot be played.")
         self.stop()
-        self.app.show_toast(tr(u"Voice message"), text)
+        self.app.show_toast(title, text)
+
+    def clip(self, id):
+        """The video of that message while it plays or waits, else None."""
+        s = self.sound
+        if self.id == id and isinstance(s, sound.Clip):
+            return s
+        return None
 
     def look(self, id):
         """(state, seconds played, seconds in all or 0) of a message, None if not this one."""
         if not self.state or self.id != id:
             return None
-        cur = self.pos
-        total = 0
-        if self.sound is not None:
-            try:
-                if self.state == "play":
-                    cur = self.sound.current_position()
-                total = int(self.sound.duration() / 1000000)
-            except:
-                pass
-        return self.state, int(cur / 1000000), total
+        if self.sound is None:
+            return self.state, 0, 0
+        return self.state, int(self.sound.pos() / 1000), int(self.sound.total() / 1000)

@@ -35,7 +35,7 @@ if [ ! -f cert/retrotele_key.pem ]; then
   openssl rsa -in cert/retrotele_key.pem -traditional -out cert/retrotele_key.pem
 fi
 
-MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py voice.py tgclient.py tgsrp.py tgui.py tgdroid.py tgqr.py lang.py lang_ru.py lang_uk.py lang_de.py lang_es.py lang_fr.py lang_pt.py lang_tr.py callaudio.py callvideo.py filepick.py v7probe.py oggopus.py"
+MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py sound.py voice.py tgclient.py tgsrp.py tgui.py tgdroid.py glview.py tgqr.py lang.py lang_ru.py lang_uk.py lang_de.py lang_es.py lang_fr.py lang_pt.py lang_tr.py callaudio.py callvideo.py filepick.py gallery.py videonote.py mp4mux.py v7probe.py oggopus.py"
 # built-in api_id/api_hash (git-ignored apikey.py; without it users enter their own key)
 [ -f apikey.py ] && MODULES="$MODULES apikey.py"
 for f in retrotele.py launcher.py $MODULES; do python3 tools/check_py22.py "$f" >/dev/null; done
@@ -59,6 +59,8 @@ make_app() {   # $1 = build folder, $2 = 1 to include the call helpers
   [ -f native/kf_tgvdisp.pyd ] && cp native/kf_tgvdisp.pyd "$D/extras/sys/bin/"
   cp native/kf_tgopusdec.pyd "$D/extras/sys/bin/"      # plays voice messages (oggopus.py)
   cp native/kf_tgbox.pyd "$D/extras/sys/bin/"          # typing inside the chat, softkey bar
+  cp native/kf_tgplay.pyd "$D/extras/sys/bin/"         # music, volume keys (sound.py)
+  cp native/kf_tggl.pyd "$D/extras/sys/bin/"          # screens drawn by the graphics chip (glview.py)
   cp native/kf_tgcall.pyd "$D/extras/sys/bin/"         # records and plays voice messages (voice.py)
   if [ "$2" = 1 ]; then
     cp native/tgcallaudio.exe native/tgbtroute.exe native/tgvideo.exe "$D/extras/sys/bin/"

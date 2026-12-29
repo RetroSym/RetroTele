@@ -35,6 +35,12 @@ class CallAudio:
         self.ver = "277"
         CallAudio.instances.append(self)
 
+    def set_volume(self, level):
+        self.volume = level
+
+    def alive(self):
+        pass
+
     def start_relay(self, key, is_outgoing, connections, on_state, iap=0):
         self.relay = (key, is_outgoing, connections)
         self.on_state = on_state
@@ -57,6 +63,9 @@ class CallAudio:
 
     def send_signaling(self, data):
         self.signals.append(data)
+
+    def resend(self):
+        return 0
 
     def helper_state(self, name):
         self.on_state(name)

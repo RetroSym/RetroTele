@@ -375,6 +375,83 @@ int c277_rtcp_build_remb(u8 *out, u32 cap, u32 sender, u32 media, u32 bitrate_bp
     return 24;
 }
 
+void c277_twcc_put(c277_twcc *t, const u8 *p, u32 n, int ext_id, u32 now)
+{
+    u32 pos, end, d;
+    if (n < 16 || !(p[0] & 0x10)) return;
+    pos = 12 + 4 * (u32)(p[0] & 15);
+    if (pos + 4 > n || p[pos] != 0xBE || p[pos + 1] != 0xDE) return;
+    end = pos + 4 + 4 * (((u32)p[pos + 2] << 8) | p[pos + 3]);
+    pos += 4;
+    if (end > n) return;
+    while (pos < end) {
+        u32 id = p[pos] >> 4, len = (u32)(p[pos] & 15) + 1;
+        if (p[pos] == 0) { pos++; continue; }
+        if (id == 15 || pos + 1 + len > end) return;
+        if ((int)id == ext_id && len == 2) {
+            u16 seq = (u16)(((u32)p[pos + 1] << 8) | p[pos + 2]);
+            if (!t->started) { t->started = 1; t->base = seq; }
+            d = (u16)(seq - t->base);
+            if (d >= 0x8000UL) return;                      /* late: already reported as missing */
+            if (d >= C277_TWCC_MAX) {
+                memset(t->got, 0, sizeof(t->got));
+                t->base = seq; t->count = 0; d = 0;
+            }
+            if (t->got[d]) return;
+            t->got[d] = 1; t->at[d] = now;
+            if (d + 1 > t->count) t->count = d + 1;
+            return;
+        }
+        pos += 1 + len;
+    }
+}
+
+int c277_twcc_build(c277_twcc *t, u8 *out, u32 cap, u32 sender, u32 media)
+{
+    u8 sym[C277_TWCC_MAX];
+    u32 i, k, n, ref, first = 0;
+    long prev, d;
+    if (t->count == 0 || cap < 20 + 2 * (C277_TWCC_MAX / 7 + 1) + 2 * C277_TWCC_MAX + 3) return 0;
+    while (!t->got[first]) first++;                         /* the last one in the table is there */
+    ref = t->at[first] / 64;
+    out[0] = 0x8F; out[1] = 205;
+    put32(out + 4, sender); put32(out + 8, media);
+    put16(out + 12, t->base); put16(out + 14, t->count);
+    out[16] = (u8)(ref >> 16); out[17] = (u8)(ref >> 8); out[18] = (u8)ref; out[19] = t->fb++;
+    prev = (long)(t->at[first] - ref * 64) * -1;            /* relative to the first arrival */
+    for (i = 0; i < t->count; i++) {
+        sym[i] = 0;
+        if (!t->got[i]) continue;
+        d = ((long)(int)(t->at[i] - t->at[first]) - prev) * 4;   /* 250 us steps */
+        sym[i] = (u8)(d >= 0 && d <= 255 ? 1 : 2);
+        prev = (long)(int)(t->at[i] - t->at[first]);
+    }
+    n = 20;
+    for (i = 0; i < t->count; i += 7) {                     /* status vectors, 7 two-bit symbols */
+        u32 v = 3;
+        for (k = 0; k < 7; k++) v = (v << 2) | (i + k < t->count ? sym[i + k] : 0);
+        put16(out + n, v); n += 2;
+    }
+    prev = (long)(t->at[first] - ref * 64) * -1;
+    for (i = 0; i < t->count; i++) {
+        if (!sym[i]) continue;
+        d = ((long)(int)(t->at[i] - t->at[first]) - prev) * 4;
+        prev = (long)(int)(t->at[i] - t->at[first]);
+        if (sym[i] == 1) out[n++] = (u8)d;
+        else {
+            if (d > 32767) d = 32767;
+            if (d < -32768L) d = -32768L;
+            put16(out + n, (u32)d & 0xFFFFUL); n += 2;
+        }
+    }
+    while (n & 3) out[n++] = 0;
+    put16(out + 2, n / 4 - 1);
+    t->base = (u16)(t->base + t->count);
+    t->count = 0;
+    memset(t->got, 0, sizeof(t->got));
+    return (int)n;
+}
+
 /* ---------------------------------------------------------------- receiver */
 
 void c277_vrx_init(c277_vrx *v)

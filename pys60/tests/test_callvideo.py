@@ -13,6 +13,7 @@ def mod(name, **kw):
 
 STARTED = []
 SENT = []
+BEATS = []
 SLEPT = []
 
 
@@ -34,7 +35,9 @@ class FakeSock:
     def __init__(self, *a): self.cb = None
     def bind(self, a): self.addr = a
     def recvfrom(self, n, f, cb): self.cb = cb
-    def sendto(self, d, f, a): SENT.append((d, a))
+    def sendto(self, d, f, a):
+        if d == "W": BEATS.append(d)
+        else: SENT.append((d, a))
 
 mod("socket", AF_INET=2, SOCK_DGRAM=2, socket=FakeSock)
 
@@ -86,7 +89,7 @@ v.tick()                                   # helper silent: nothing sent yet
 assert SENT == []
 v.on_status("T hello")
 v.tick()
-assert SENT[-1] == ("S 176 144 15 128 1 0 80", ("127.0.0.1", 47012)), SENT
+assert SENT[-1] == ("S 176 144 15 128 1 0 80 0", ("127.0.0.1", 47012)), SENT
 assert SENT[-2][0] == "L 0"                # no loopback decoder (QCIF-only, not needed)
 assert v.state == cv.S_WAIT_RUN
 assert ca.sent == []                       # nothing announced before the camera runs
@@ -134,7 +137,7 @@ for i in range(cv.BAD_LIMIT - 1):
 assert v8.level == 0
 del SENT[:]
 v8.on_status(SLOW % 0)
-assert v8.level == 1 and SENT[-1][0] == "S 176 144 15 90 1 0 65", (v8.level, SENT)
+assert v8.level == 1 and SENT[-1][0] == "S 176 144 15 90 1 0 65 0", (v8.level, SENT)
 assert v8.status_text().find(u"adjusting") >= 0
 for i in range(120):
     v8.tick()
@@ -147,7 +150,7 @@ assert v8.level == 1
 del SENT[:]
 for i in range(cv.BAD_LIMIT):
     v8.on_status(BIG % 0)
-assert v8.level == 2 and SENT[-1][0] == "S 176 144 12 56 1 0 50", (v8.level, SENT)
+assert v8.level == 2 and SENT[-1][0] == "S 176 144 12 56 1 0 50 0", (v8.level, SENT)
 for i in range(120):
     v8.tick()
 v8.audio.loss = 200
@@ -159,7 +162,7 @@ v8.audio.loss = 0
 del SENT[:]
 for i in range(cv.UP_SECONDS):
     v8.on_status("T 1 1 176 144 130 125 0 40 5000 0 0 1 0")
-assert v8.level == 1 and SENT[-1][0] == "S 176 144 15 90 1 0 65", (v8.level, SENT)
+assert v8.level == 1 and SENT[-1][0] == "S 176 144 15 90 1 0 65 0", (v8.level, SENT)
 for i in range(120):
     v8.tick()
 for i in range(cv.BAD_LIMIT):
@@ -226,7 +229,7 @@ del SENT[:]
 v2.start(cv.CAM_REAR)
 v2.on_status("T 2")
 v2.tick()
-assert SENT[-1][0] == "S 176 144 15 128 0 0 80"
+assert SENT[-1][0] == "S 176 144 15 128 0 0 80 0"
 v2.on_status("T 1 0 176 144 0 0 0 0 0 0 0 1 1")
 v2.tick()
 assert v2.state == cv.S_RUNNING
@@ -334,7 +337,7 @@ HDR[28] = 2
 del STARTED[:], SENT[:]
 assert vr.start(cv.CAM_FRONT) == 1 and STARTED == [] and vr.state == cv.S_STARTING and vr.active()
 vr.tick()
-assert [d for d, a in SENT] == ["L 0", "S 176 144 15 128 1 0 80"], SENT
+assert [d for d, a in SENT] == ["L 0", "S 176 144 15 128 1 0 80 0"], SENT
 vr.on_status("T 1 1 176 144 150 150 0 12 7500 0 0 1 0")
 vr.tick()
 assert vr.state == cv.S_RUNNING and cax.sent[-1] == "V1"
@@ -374,7 +377,7 @@ del STARTED[:], SENT[:]
 vw.stop_send()                              # not active: nothing happens
 assert vw.start(cv.CAM_FRONT) == 1 and STARTED == [] and vw.state == cv.S_STARTING
 vw.tick()
-assert [d for d, a in SENT][-2:] == ["L 0", "S 176 144 15 128 1 0 80"], SENT
+assert [d for d, a in SENT][-2:] == ["L 0", "S 176 144 15 128 1 0 80 0"], SENT
 # a helper that is known to be running is reused when started again
 vq = cv.CallVideo(callaudio_fake.CallAudio(), None, None)
 vq.hstate = 2
@@ -521,4 +524,21 @@ assert vp.hstate == -1 and vp.state == cv.S_IDLE
 del STARTED[:]
 vp.start_rx()
 assert STARTED == ["tgvideo.exe"] and vp.state == cv.S_RXSTART
+# a helper left over from an app that died still runs its camera: it is stopped and taken over
+vl = cv.CallVideo(callaudio_fake.CallAudio(), None, LOG.append)
+vl.start_rx()
+del SENT[:], BEATS[:]
+vl.on_status("T 1 0 240 320 150 110 0 0 18000 0 3 1 0")
+for i in range(6): vl.tick()
+assert [d for d, a in SENT] == ["T"] and vl.state == cv.S_RXSTART, SENT
+vl.on_status("T 2 0 0 0 0 0 0 0 0 0 0 0 0"); vl.tick()
+assert vl.state == cv.S_RXIDLE
+for i in range(50): vl.tick()
+assert len(BEATS) == 3, BEATS                # every 5 s: the helper quits after 30 s without one
+# our camera asked for while the helper still starts for the peer's picture: both come up
+vb = cv.CallVideo(callaudio_fake.CallAudio(), None, LOG.append)
+vb.start_rx(); vb.start(cv.CAM_FRONT)
+vb.on_status("T hello"); vb.tick(); vb.tick()
+assert vb.state == cv.S_WAIT_RUN and SENT[-1][0].startswith("S ") and vb.fwd_on == 1, vb.state
+assert cv.inside(640, 480, 120, 150) == (120, 90) and cv.inside(480, 640, 120, 150) == (112, 150)
 print "test_callvideo OK"

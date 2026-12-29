@@ -47,6 +47,12 @@ ICONS = {
     "apps": ("apps", 24), "text": ("chat", 24), "plus": ("add", 26),
     "group17": ("people", 17), "getdown": ("file_download", 28), "sticker": ("emoji_emotions", 24),
     "tag": ("local_offer", 24),
+    "speaker30": ("volume_up", 30), "mic30": ("mic", 30), "micoff30": ("mic_off", 30),
+    "video30": ("videocam", 30), "videooff30": ("videocam_off", 30), "call30": ("call", 32),
+    "end30": ("call_end", 32), "flip30": ("flip_camera_ios", 30),
+    "back10": ("replay_10", 30),
+    "on10": ("forward_10", 30), "loud": ("volume_up", 22), "gallery": ("photo_library", 24),
+    "turn": ("fullscreen", 30), "play40": ("play_arrow", 40), "pause40": ("pause", 40), "check": ("check", 18), "play20": ("play_arrow", 20), "video20": ("videocam", 20),
 }
 
 
@@ -169,11 +175,13 @@ def emoji():
 
 def main():
     parts = [("c%d" % d, circle(d)) for d in
-             list(range(4, 50, 2)) + [54, 56, 60, 72, 96, 120]]
+             list(range(4, 50, 2)) + [54, 56, 60, 72, 96, 120, 144, 168]]
     parts += [(n, svg(f, s)) for n, (f, s) in ICONS.items()]
     t = tail()
     parts += [("tailr", t), ("taill", t.transpose(Image.FLIP_LEFT_RIGHT)),
               ("tick1", ticks(0)), ("tick2", ticks(1)), ("horn", megaphone()),
+              ("ring", shape(24, 24, lambda g: g.ellipse(
+                  (SS, SS, 23 * SS - 1, 23 * SS - 1), outline=255, width=2 * SS))),
               ("fab", shadow(56, 4)), ("fade", fade(120, 5))]
     sheet, index = pack(parts)
     sheet.save(os.path.join(OUT, "touch.png"), optimize=True)
