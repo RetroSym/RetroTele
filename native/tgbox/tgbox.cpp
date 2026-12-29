@@ -9,6 +9,14 @@
  *   right_key(text)                        -> the label of the app's right softkey
  *   get(box) -> text     add(box, text) at the cursor     close(box): box is invalid afterwards
  *
+ * Touch phones with split-screen input (Belle, kf_tgbox.pyd):
+ *   open(text, paper, ink, font_px, line_px, lines, flags)   flags: CEikEdwin editor flags
+ *   look(box[, cursor]) -> (keyboard, cursor, text): keyboard is 1 while the phone's keyboard
+ *                     covers the lower part of the screen. Belle paints every editor white, so the
+ *                     app shows this one 1 pixel small and draws the text
+ *   bars(softkeys[, status_layout]) -> (x, y, w, h): shows or hides the softkey bar, gives the
+ *                     app's canvas the room, returns where it is on the screen
+ *
  * Paragraphs are separated by U+2029. Errors raise RuntimeError(<Symbian error>).
  */
 #include <e32std.h>
@@ -19,6 +27,7 @@
 #include <eikon.hrh>
 #include <eikbtgpc.h>
 #include <eikaufty.h>
+#include <eikspane.h>
 #include <avkon.hrh>
 #include <frmtlay.h>
 #include <txtfrmat.h>
@@ -35,6 +44,7 @@ class CBox : public CCoeControl
 {
 public:
     void ConstructL(CEikAppUi* aUi, const TDesC& aText, TRgb aPaper, TRgb aInk);
+    void HandleResourceChange(TInt aType);
     ~CBox();
     TInt PlaceL(TInt aLeft, TInt aBottom, TInt aWidth, TInt aLineH);
     TKeyResponse OfferKeyEventL(const TKeyEvent& aKey, TEventCode aType);
@@ -42,6 +52,8 @@ public:
     CCoeControl* ComponentControl(TInt) const { return iEdwin; }
     CEikEdwin* iEdwin;
     TInt iSend;
+    TInt iKbd;
+    TInt iFontPx, iLinePx, iLines, iFlags;
 private:
     void FocusChanged(TDrawNow aDraw) { if (iEdwin) iEdwin->SetFocus(IsFocused(), aDraw); }
     void Draw(const TRect&) const;
@@ -60,16 +72,17 @@ void CBox::ConstructL(CEikAppUi* aUi, const TDesC& aText, TRgb aPaper, TRgb aInk
     iEdwin->SetContainerWindowL(*this);
     iEdwin->SetMopParent(this);
     iEdwin->ConstructL(EEikEdwinNoHorizScrolling | EEikEdwinNoAutoSelection |
-                       EEikEdwinInclusiveSizeFixed, 0, KTextLimit, KMaxLines);
+                       EEikEdwinInclusiveSizeFixed, 0, KTextLimit, iLines);
     iEdwin->SetBackgroundColorL(iPaper);
     iEdwin->SetAknEditorAllowedInputModes(EAknEditorAllInputModes);
     iEdwin->SetAknEditorCase(EAknEditorTextCase);
+    if (iFlags) iEdwin->SetAknEditorFlags(iFlags);
 
     CGraphicsDevice* dev = iCoeEnv->ScreenDevice();
     TCharFormat cf;
     TCharFormatMask cm;
     cf.iFontSpec = CEikonEnv::Static()->NormalFont()->FontSpecInTwips();
-    cf.iFontSpec.iHeight = dev->VerticalPixelsToTwips(KFontPixels);
+    cf.iFontSpec.iHeight = dev->VerticalPixelsToTwips(iFontPx);
     cf.iFontSpec.iFontStyle.SetStrokeWeight(EStrokeWeightNormal);
     cf.iFontPresentation.iTextColor = aInk;
     cm.SetAttrib(EAttFontHeight);
@@ -80,7 +93,7 @@ void CBox::ConstructL(CEikAppUi* aUi, const TDesC& aText, TRgb aPaper, TRgb aInk
     CParaFormat* pf = CParaFormat::NewLC();
     TParaFormatMask pm;
     pf->iLineSpacingControl = CParaFormat::ELineSpacingExactlyInTwips;
-    pf->iLineSpacingInTwips = dev->VerticalPixelsToTwips(KLinePixels);
+    pf->iLineSpacingInTwips = dev->VerticalPixelsToTwips(iLinePx);
     pm.SetAttrib(EAttLineSpacing);
     pm.SetAttrib(EAttLineSpacingControl);
     CParaFormatLayer* pl = CParaFormatLayer::NewL(pf, pm);
@@ -106,21 +119,31 @@ void CBox::Draw(const TRect&) const
     gc.DrawRect(Rect());
 }
 
+// Belle: the split keyboard opened (0x2001E2C0) or closed (0x2001E2C1)
+void CBox::HandleResourceChange(TInt aType)
+{
+    CCoeControl::HandleResourceChange(aType);
+    if (aType == 0x2001E2C0 || aType == 0x2001E2C2) iKbd = 1;
+    else if (aType == 0x2001E2C1 || aType == 0x2001E2C3) iKbd = 0;
+}
+
 // The editor always has the height of KMaxLines and the window shows its first lines, so a
 // text of up to KMaxLines lines never scrolls when the window grows.
 TInt CBox::PlaceL(TInt aLeft, TInt aBottom, TInt aWidth, TInt aLineH)
 {
-    TRect ed(TPoint(0, 0), TSize(aWidth, aLineH * KMaxLines));
+    TRect ed(TPoint(0, 0), TSize(aWidth, aLineH * iLines));
     if (iEdwin->Rect() != ed) {
         iEdwin->SetRect(ed);
         iEdwin->SetCursorPosL(iEdwin->TextLength(), EFalse);
     }
     TInt n = iEdwin->TextLayout()->NumFormattedLines();
-    n = Max(1, Min(n, KMaxLines));
+    n = Max(1, Min(n, iLines));
     TPoint org = iUi->ClientRect().iTl;     // the canvas starts at the client area
     TRect r(org + TPoint(aLeft, aBottom - n * aLineH), TSize(aWidth, n * aLineH));
+    if (iFlags) r.SetSize(TSize(1, 1));      // touch phones: see look()
     if (TRect(PositionRelativeToScreen(), Size()) != r) SetRect(r);
     if (!iStacked) {
+        iEdwin->SetCursorPosL(iEdwin->TextLength(), EFalse);
         ActivateL();
         iUi->AddToStackL(this);
         iStacked = ETrue;
@@ -152,12 +175,17 @@ static PyObject* None()
     return Py_None;
 }
 
-static CBox* NewBoxL(const TDesC& aText, TRgb aPaper, TRgb aInk)
+static CBox* NewBoxL(const TDesC& aText, TRgb aPaper, TRgb aInk, TInt aFont, TInt aLine,
+                     TInt aLines, TInt aFlags)
 {
     CEikonEnv* env = CEikonEnv::Static();
     if (!env || !env->EikAppUi()) User::Leave(KErrNotReady);
     CBox* b = new (ELeave) CBox;
     CleanupStack::PushL(b);
+    b->iFontPx = aFont;
+    b->iLinePx = aLine;
+    b->iLines = aLines;
+    b->iFlags = aFlags;
     b->ConstructL(env->EikAppUi(), aText, aPaper, aInk);
     CleanupStack::Pop(b);
     return b;
@@ -179,11 +207,12 @@ static TRgb Rgb(int c)            // TRgb's own one-number form is 0xBBGGRR
 static PyObject* tb_open(PyObject* /*self*/, PyObject* args)
 {
     Py_UNICODE* s;
-    int n, paper = 0xFFFFFF, ink = 0x101418;
-    if (!PyArg_ParseTuple(args, "u#|ii", &s, &n, &paper, &ink)) return NULL;
+    int n, paper = 0xFFFFFF, ink = 0x101418, fp = KFontPixels, lp = KLinePixels, ml = KMaxLines;
+    int flags = 0;
+    if (!PyArg_ParseTuple(args, "u#|iiiiii", &s, &n, &paper, &ink, &fp, &lp, &ml, &flags)) return NULL;
     CBox* b = NULL;
     TPtrC text((const TUint16*)s, n);
-    TRAPD(err, b = NewBoxL(text, Rgb(paper), Rgb(ink)));
+    TRAPD(err, b = NewBoxL(text, Rgb(paper), Rgb(ink), fp, lp, ml, flags));
     if (err) return Fail(err);
     PyObject* o = PyCObject_FromVoidPtr(b, NULL);
     if (!o) delete b;
@@ -238,6 +267,23 @@ static PyObject* tb_add(PyObject* /*self*/, PyObject* args)
     return None();
 }
 
+// set(box, text): replaces everything; the keyboard stays open
+static PyObject* tb_set(PyObject* /*self*/, PyObject* args)
+{
+    PyObject* o;
+    Py_UNICODE* s;
+    int n;
+    if (!PyArg_ParseTuple(args, "Ou#", &o, &s, &n)) return NULL;
+    CBox* b = Box(o);
+    if (!b) return NULL;
+    TPtrC text((const TUint16*)s, Min(n, KTextLimit));
+    TRAPD(err, b->iEdwin->SelectAllL(); b->iEdwin->ClearSelectionL();
+          b->iEdwin->SetTextL(&text); b->iEdwin->HandleTextChangedL();
+          b->iEdwin->SetCursorPosL(text.Length(), EFalse));
+    if (err) return Fail(err);
+    return None();
+}
+
 static PyObject* tb_close(PyObject* /*self*/, PyObject* args)
 {
     PyObject* o;
@@ -273,12 +319,60 @@ static PyObject* tb_right_key(PyObject* /*self*/, PyObject* args)
     return None();
 }
 
+static PyObject* tb_look(PyObject* /*self*/, PyObject* args)
+{
+    PyObject* o;
+    int cur = -1;
+    if (!PyArg_ParseTuple(args, "O|i", &o, &cur)) return NULL;
+    CBox* b = Box(o);
+    if (!b) return NULL;
+    HBufC* t = NULL;
+    TInt err = KErrNone;
+    if (cur >= 0) {
+        TRAP(err, b->iEdwin->SetCursorPosL(Min(cur, b->iEdwin->TextLength()), EFalse));
+    }
+    if (!err) {
+        TRAP(err, t = b->iEdwin->GetTextInHBufL());
+    }
+    if (err) return Fail(err);
+    PyObject* r = Py_BuildValue("(iiu#)", b->iKbd, b->iEdwin->CursorPos(),
+                                t ? t->Ptr() : (const TUint16*)L"", t ? t->Length() : 0);
+    delete t;
+    return r;
+}
+
+static void BarsL(TBool aKeys, TInt aLayout, TRect& aRect)
+{
+    CEikonEnv* env = CEikonEnv::Static();
+    if (!env || !env->AppUiFactory() || !env->EikAppUi()) User::Leave(KErrNotReady);
+    if (aLayout && env->AppUiFactory()->StatusPane())
+        env->AppUiFactory()->StatusPane()->SwitchLayoutL(aLayout);
+    CEikButtonGroupContainer* cba = env->AppUiFactory()->Cba();
+    if (cba) cba->MakeVisible(aKeys);
+    aRect = env->EikAppUi()->ClientRect();
+    CCoeControl* body = env->EikAppUi()->TopFocusedControl();    // appuifw's container
+    if (body) body->SetRect(aRect);
+}
+
+static PyObject* tb_bars(PyObject* /*self*/, PyObject* args)
+{
+    int keys, layout = 0;
+    if (!PyArg_ParseTuple(args, "i|i", &keys, &layout)) return NULL;
+    TRect r;
+    TRAPD(err, BarsL(keys, layout, r));
+    if (err) return Fail(err);
+    return Py_BuildValue("(iiii)", r.iTl.iX, r.iTl.iY, r.Width(), r.Height());
+}
+
 static const PyMethodDef tb_methods[] = {
+    {"look", (PyCFunction)tb_look, METH_VARARGS, NULL},
+    {"bars", (PyCFunction)tb_bars, METH_VARARGS, NULL},
     {"right_key", (PyCFunction)tb_right_key, METH_VARARGS, NULL},
     {"open", (PyCFunction)tb_open, METH_VARARGS, NULL},
     {"poll", (PyCFunction)tb_poll, METH_VARARGS, NULL},
     {"get", (PyCFunction)tb_get, METH_VARARGS, NULL},
     {"add", (PyCFunction)tb_add, METH_VARARGS, NULL},
+    {"set", (PyCFunction)tb_set, METH_VARARGS, NULL},
     {"close", (PyCFunction)tb_close, METH_VARARGS, NULL},
     {NULL, NULL, 0, NULL}
 };

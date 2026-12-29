@@ -25,27 +25,49 @@ Not supported yet / known issues:
 - **Bluetooth and wired headsets in calls.** They are ignored: calls always use the phone microphone and the phone speaker or earpiece (key 2 toggles); RetroTele asks the phone to keep the call audio on its own speaker/earpiece even when a headset is connected. (Modern earbuds such as the Galaxy Buds 2 Pro connect to the N79 for music (A2DP) only. An experimental Bluetooth routing exists behind a config flag, see docs/CALL-277-SPEC.md.)
 - If call audio ever stays silent, restart the phone (the Nokia VoIP audio service can get stuck).
 
-## Nokia 808 PureView (Symbian Belle, touch): new, not yet tried on a phone
+## Nokia 808 PureView (Symbian Belle, touch): 0.36.0, pre-release
 
-`pys60/build_sis_808.sh` builds RetroTele for the Nokia 808 on **Python for S60 2.0.0**
-(the N79 build is unchanged and still uses 1.4.5):
+<p>
+<img src="docs/screens/808-chat.jpg" width="180" alt="A chat with a picture, voice messages and a file">
+<img src="docs/screens/808-emoji.jpg" width="180" alt="Typing with the emoji panel open">
+<img src="docs/screens/808-settings.jpg" width="180" alt="Settings in the dark theme">
+<img src="docs/screens/808-light.jpg" width="180" alt="The same chat in the light theme">
+</p>
 
-- full 360x640 screens drawn with smooth (antialiased) text, made for touch: tap to open, drag
-  to scroll with fling, long press for the message or chat menu, swipe between folder tabs, a
-  back arrow in every header, swipe right from the left edge to go back
-- the same app and features as on the N79; the compiled crypto, the video self-view and the
-  Opus decoder are rebuilt for Python 2.5 (`kf_tgnative.pyd`, `kf_tgvdisp.pyd`,
-  `kf_tgopusdec.pyd`, see `native/setup_python25_sdk.sh`)
-- log in with a **QR code** (Telegram > Settings > Devices > Link Desktop Device) and a built-in API key, as in 0.23.0: nothing to set up first; the phone-number login stays as a fallback
-- from Symbigram: incoming voice messages play (Opus decoded in the app), and you can join or
-  leave channels and groups, and open `t.me/name` or invite links (`t.me/+...`) from *New chat*
+`pys60/build_sis_808.sh` builds RetroTele for touch phones on **Python for S60 2.0.0**. The build for
+S60v3 phones is separate and still uses 1.4.5. The touch screens (`pys60/tgdroid.py`) follow
+**Telegram for Android**:
 
-Install order on the 808: `pips.sis`, then `Python_2.0.0.sis` (Python for S60 2.0.0), then
-`RetroTele-808.sis`: one package with everything, the app and the call helpers. **The phone must
-be hacked (Open4All on, see below)**, because the call helpers need capabilities a self-signed
-package can't get. Whether the N79 call helpers work on Belle is untested.
+- chat list with real profile pictures, folder tabs that follow the finger, unread badges, ticks, a
+  side menu, search in the title bar and a long-press menu
+- chats with message bubbles, profile pictures beside group messages, pictures, voice messages that
+  play in the bubble, files, polls, reactions, day labels, the pinned message and a jump-to-newest button
+- typing inside the chat with the phone's own split keyboard, which stays open after Send; an emoji
+  panel; reply (swipe a message to the left) and edit
+- voice recorder, picture viewer, profile, topics and Settings in the same look, dark or light
+  (Settings > Theme)
 
-It uses UID 0xE7A3D5B8, so it is a separate app from the N79 build.
+The softkeys are hidden so the chat gets their space; the phone's status bar stays. Sign-in,
+Connection, calls and the phone's own questions still use the older look.
+
+**Tested on a Nokia 808** (28 to 29 December 2026): chat list, scrolling, tabs, search field, archive, profile
+pictures, chats, pictures, playing and recording voice messages, typing, emoji, sending, the reply and
+edit panels, menus, Settings, both themes. Scrolling ran at 46 frames a second in the chat list and
+74 in a chat. The screens are drawn by the processor, not the graphics chip.
+**Not tested with this version:** calls, sending files, stickers or a recorded voice message, sending a
+reaction, forum topics, a new sign-in, other Symbian^3 / Anna / Belle phones.
+
+Install on the 808:
+
+1. The phone must be hacked, with Open4All on (see below): the call helpers need capabilities a
+   self-signed package can't get.
+2. Install `pips.sis`, then `Python_2.0.0.sis` (Python for S60 2.0.0).
+3. If *RetroTele S^3* 0.35.0 is installed, uninstall it. This version has another UID (0xE7A3D5B8) and
+   would sit beside it. The login in `RetroTele\` is kept.
+4. Install `RetroTele-808-0.36.0.sis`, on E: or the drive you like.
+
+Sign in with a **QR code** (Telegram > Settings > Devices > Link Desktop Device). The phone-number
+login stays as a fallback.
 
 ## Requirements: a hacked (unlocked) phone
 
@@ -173,6 +195,10 @@ The Nokia component belongs to its owner and is included only for convenience; i
 ## Credits
 
 Emoji images: [Twemoji](https://github.com/twitter/twemoji) by Twitter, Inc and other contributors, licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). The sprite sheets in `pys60/assets/` are built by `tools/emoji/make_emoji.py`.
+
+Touch icons: [Material icons](https://github.com/google/material-design-icons) by Google, licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The ones used are in `tools/touch/svg/`; `tools/touch/make_touch.py` builds `pys60/assets/touch.png` from them.
+
+RetroTele is an independent client. It is not made or endorsed by Telegram.
 
 ## Source code of components
 

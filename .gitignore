@@ -21,3 +21,5 @@ pys60/apikey.py
 # written by the PC tests
 *retrotele_log.txt
 native/opus/out/
+# made by the PC tests
+pys60/seed.bin

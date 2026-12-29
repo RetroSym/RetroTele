@@ -27,7 +27,11 @@
 #include <e32base.h>
 #include <e32std.h>
 #include "loopback.h"
+#if PY_VERSION_HEX < 0x02050000
 #include <libc/sys/reent.h>
+#else                               // Open C (kf_tgcall.pyd) cleans up a thread by itself
+#define CloseSTDLIB()
+#endif
 #include "tgopus_bench.h"
 #include "voicefile.h"
 #include "voicerec.h"

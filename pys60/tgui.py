@@ -262,7 +262,18 @@ def load_image(path, done, size=None, keepaspect=0):
             elif size is None or tuple(size) == img.size:
                 done(img)
             else:
-                img.resize(size, callback=done, keepaspect=keepaspect)   # done(new or None)
+                # a resize started inside this callback never finishes (seen on the
+                # Nokia 808), so it starts right after it
+                t = e32.Ao_timer()
+
+                def scale(img=img, size=size, done=done, keepaspect=keepaspect, t=t):
+                    def finished(new, img=img, done=done):     # keeps img until then
+                        done(new)
+                    try:
+                        img.resize(size, callback=finished, keepaspect=keepaspect)
+                    except:
+                        done(None)
+                t.after(0, scale)
         except:
             done(None)
     try:
@@ -906,6 +917,10 @@ class CanvasView:
         if dt > 0.4:
             self.app.log("slow paint %s %.2fs" % (self.__class__.__name__, dt))
 
+    def render(self):
+        """draw() when nothing but the position under the finger changed."""
+        self.draw()
+
     def key(self, k):
         pass
 
@@ -954,9 +969,9 @@ class CanvasView:
         events faster than a full screen can be painted)."""
         if time.time() - self.last_draw >= FRAME:
             self.stop_timer("dtimer")
-            self.draw()
+            self.render()
         elif self.dtimer is None:
-            self.later("dtimer", FRAME, self.draw)
+            self.later("dtimer", FRAME, self.render)
 
     def pointer(self, kind, x, y):
         now = time.time()
@@ -971,7 +986,7 @@ class CanvasView:
             else:
                 self.press = hit_find(self.hits, x, y)
                 self.later("ltimer", LONG_PRESS, self.long_fire)
-            self.draw()
+            self.render()
             return
         tp = self.tp
         if tp is None:
@@ -1011,7 +1026,7 @@ class CanvasView:
         if tp["long"]:
             return
         if tp["mode"] is None:
-            self.draw()
+            self.render()
             if not tp["stopped"] and a is not None:
                 # leave the touch event before opening menus or new screens
                 self.app.net.later(0, lambda self=self, a=a: self.act(a))
@@ -1025,14 +1040,14 @@ class CanvasView:
                 tw = x - tp["x0"]
                 if abs(tw) > 60 and abs(tw) > 2 * abs(y - tp["y0"]):
                     self.swipe(tw < 0, tp["x0"], tp["y0"])
-            self.draw()
+            self.render()
             return
         if old and now - old[0][0] >= 0.01:
             v = (old[0][2] - y) / (now - old[0][0])
             if abs(v) > 300:
                 self.fling = [v, now]
                 self.later("ftimer", FRAME, self.glide)
-        self.draw()
+        self.render()
 
     def long_fire(self):
         tp = self.tp
@@ -1041,7 +1056,7 @@ class CanvasView:
         tp["long"] = 1
         a = self.press
         self.press = None
-        self.draw()
+        self.render()
         self.long_press(tp["x0"], tp["y0"], a)
 
     def glide(self):
@@ -1054,7 +1069,7 @@ class CanvasView:
         f[1] = now
         moved = self.scroll_by(f[0] * dt)
         f[0] = f[0] * (0.04 ** dt)        # friction: 4% of the speed left after 1 s
-        self.draw()
+        self.render()
         if not moved or abs(f[0]) < 40:
             self.fling = None
             return

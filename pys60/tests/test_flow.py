@@ -141,10 +141,11 @@ def handle(f):
     if n == "updates.getState":
         return {"_": "updates.state", "pts": 1, "qts": 0, "date": 0, "seq": 0, "unread_count": 0}
     if n == "messages.getDialogs":
+        at = f.get("folder_id", 0)      # the server marks archived chats like this
         return {"_": "messages.dialogs",
-                "dialogs": [{"_": "dialog", "peer": {"_": "peerUser", "user_id": 42}, "top_message": 10, "unread_count": 2,
+                "dialogs": [{"_": "dialog", "peer": {"_": "peerUser", "user_id": 42}, "top_message": 10, "unread_count": 2, "folder_id": at,
                              "read_outbox_max_id": 0, "notify_settings": {"_": "peerNotifySettings"}},
-                            {"_": "dialog", "peer": {"_": "peerChat", "chat_id": 900}, "top_message": 2, "unread_count": 0,
+                            {"_": "dialog", "peer": {"_": "peerChat", "chat_id": 900}, "top_message": 2, "unread_count": 0, "folder_id": at,
                              "notify_settings": {"_": "peerNotifySettings"}}],
                 "messages": [{"_": "message", "id": 10, "peer_id": {"_": "peerUser", "user_id": 42},
                               "from_id": {"_": "peerUser", "user_id": 42}, "date": 1700000000, "message": "hey there"},

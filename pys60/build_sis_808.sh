@@ -58,6 +58,8 @@ make_app() {   # $1 = build folder, $2 = 1 to include the call helpers
   cp native/kf_tgnative.pyd "$D/extras/sys/bin/"
   [ -f native/kf_tgvdisp.pyd ] && cp native/kf_tgvdisp.pyd "$D/extras/sys/bin/"
   cp native/kf_tgopusdec.pyd "$D/extras/sys/bin/"      # plays voice messages (oggopus.py)
+  cp native/kf_tgbox.pyd "$D/extras/sys/bin/"          # typing inside the chat, softkey bar
+  cp native/kf_tgcall.pyd "$D/extras/sys/bin/"         # records and plays voice messages (voice.py)
   if [ "$2" = 1 ]; then
     cp native/tgcallaudio.exe native/tgbtroute.exe native/tgvideo.exe "$D/extras/sys/bin/"
   fi

@@ -445,6 +445,9 @@ BUILTIN_TABS = [(u"All", "all"), (u"Unread", "unread"), (u"Personal", "personal"
                 (u"Groups", "groups"), (u"Channels", "channels")]
 
 
+DROID = [None]          # the module tgdroid on touch phones
+
+
 class App:
     topic = None                   # forum topic open in the chat view (see open_topic)
 
@@ -541,6 +544,8 @@ class App:
         boot_log(to_b(msg))
 
     def status(self, text):
+        if getattr(self, "is_online", 0) and text[:19] == u"Creating secure key":
+            return          # a second connection, for pictures: nothing to wait for
         self.busy = to_u(text)
         self.redraw()
         try:
@@ -624,6 +629,10 @@ class App:
     def set_screen(self, mode):
         self.close_inline(1)        # another screen (a call, say) took over: keep the text
         boot_log("screen %s (%s)" % (self.screen, mode))
+        if DROID[0] is not None:
+            if mode == "normal":
+                DROID[0].bars(1)    # a screen of the phone's own: it needs the softkeys
+            return                  # the others choose for themselves in show()
         try:
             appuifw.app.screen = mode
         except:
@@ -1266,6 +1275,8 @@ class App:
 
     def tab_match(self, spec, r):
         """Does this chat belong in this tab? (the badges count kinds directly)"""
+        if r.get("folder") == 1 and type(spec) is not types.TupleType and spec != "archived":
+            return 0                # archived: only under Archived and in your own folders
         if spec == "all" or spec == "archived":
             return 1
         if spec == "unread":
@@ -1305,8 +1316,10 @@ class App:
         for r in self.dialogs or []:
             if not (r.get("unread") or r.get("mark")):
                 continue
-            n_all = n_all + 1
-            if need_kind:
+            away = r.get("folder") == 1
+            if not away:
+                n_all = n_all + 1
+            if need_kind and not away:
                 kind = cl.peer(r["key"])["kind"]
                 by_kind[kind] = by_kind.get(kind, 0) + 1
             for i in fidx:
@@ -1433,7 +1446,8 @@ class App:
         self.redraw()
 
     def got_archived(self, rows, more):
-        self.archived = rows
+        # the answer starts with the pinned chats of the main list
+        self.archived = [r for r in rows if r.get("folder", 1) == 1]
         self.rows_cache = {}
         if self.screen == "chats":
             self.redraw()
@@ -1579,6 +1593,28 @@ class App:
         if i is not None:
             self.open_chat(found[i])
 
+    def find_rows(self, text):
+        """Touch search: list rows of the chats and contacts whose name holds text."""
+        q0 = to_u(text).strip()
+        q = q0.lower()
+        if not q:
+            return []
+        cl = self.client
+        rows = []
+        seen = {}
+        for r in self.dialogs + (self.archived or []):
+            k = r["key"]
+            if not seen.has_key(k) and to_u(cl.peer_name(k)).lower().find(q) >= 0:
+                seen[k] = 1
+                rows.append(self.decorate(r))
+        for k in self.contacts or []:
+            if not seen.has_key(k) and to_u(cl.peer_name(k)).lower().find(q) >= 0:
+                rows.append({"key": k, "preview": to_u(cl.status_text(k)), "sender": u"",
+                             "time": u"", "online": cl.is_online(k), "contact_row": 1,
+                             "unread": 0, "top": 0})
+        rows.append({"key": "look", "look": q0})
+        return rows
+
     def new_chat(self):
         name = appuifw.query(tr(u"Username or t.me link"), "text")
         if name:
@@ -1637,6 +1673,16 @@ class App:
             else:
                 self.load_failed(e)
         self.client.join_invite(link_hash, ok, fail)
+
+    def mark_one(self, r):
+        """Marks one chat of the list as read."""
+        d = self.dialog_for(r["key"])
+        if d is not None:
+            d["unread"] = 0
+            d["mark"] = 0
+        self.dialogs_changed()
+        self.redraw()
+        self.client.mark_read(r["key"], r.get("top", 0))
 
     MARK_GAP = 0.4        # seconds between readHistory calls (no flood wait on a big folder)
 
@@ -1738,7 +1784,10 @@ class App:
         self.leave_topic()
         self.chat_key = key
         self.screen = "topics"
-        self.set_screen("normal")
+        if DROID[0] is None:
+            self.set_screen("normal")
+        else:
+            self.topics_listbox()
         appuifw.app.title = to_u(self.client.peer_name(key))
         appuifw.app.menu = [(tr(u"Open topic"), self.open_topic_selected),
                             (tr(u"Refresh"), lambda self=self, k=key: self.show_topics(k)),
@@ -1771,6 +1820,14 @@ class App:
         return (one_line(title, 40), one_line(sub, 60))
 
     def topics_listbox(self):
+        if DROID[0] is not None:
+            v = self.view
+            if not isinstance(v, DROID[0].Topics) or v.key_ != self.chat_key:
+                self.view = DROID[0].Topics(self, self.chat_key)
+                self.view.show()
+            else:
+                v.draw()
+            return
         items = []
         for r in self.topic_rows:
             items.append(self.topic_lines(r))
@@ -2091,6 +2148,7 @@ class App:
     def jump_latest(self):
         if isinstance(self.view, tgui.ChatView):
             self.view.sel = len(self.chat_messages(self.chat_key))
+            self.view.up_px = 0.0
             self.view.draw()
 
     def selected_message(self):
@@ -2120,6 +2178,8 @@ class App:
         video = bool(fi and fi.get("mime", "")[:6] == "video/")
         if m.get("photo") and not video:
             self.view_photo(m)
+        elif au and au.get("voice") and voice.native() is not None:
+            self.play_voice(m)      # inside the chat
         elif au and tgclient.audio_playable(au):
             self.play_audio(m)
         elif au or video or fi:
@@ -2161,7 +2221,8 @@ class App:
         au = m.get("audio")
         fi = m.get("file")
         video = bool(fi and fi.get("mime", "")[:6] == "video/")
-        if au and tgclient.audio_playable(au):
+        if au and tgclient.audio_playable(au) and not (au.get("voice") and
+                                                       voice.native() is not None):
             items.insert(0, tr(u"Play audio"))
             acts.insert(0, lambda self=self, m=m: self.play_audio(m))
         elif au and au.get("voice"):
@@ -2231,7 +2292,7 @@ class App:
                                              self.client.peer(me).get("premium")):
             items.append(tr(u"React"))
             acts.append(lambda self=self, m=m: self.react(m))
-        if tgui.DARK and isinstance(self.view, tgui.ChatView):
+        if (tgui.DARK or DROID[0] is not None) and isinstance(self.view, tgui.ChatView):
             self.view.open_sheet(items, acts)
             return
         i = appuifw.popup_menu(items)
@@ -2321,6 +2382,9 @@ class App:
     def react(self, m):
         """Open the reaction strip for this message. Replacing the app body while a
         popup menu is still closing crashes S60, so it is queued just after it."""
+        if DROID[0] is not None and isinstance(self.view, tgui.ChatView):
+            self.view.react_grid(m)
+            return
         self.log("react: opening strip, chat %s message %s" % (self.chat_key, m["id"]))
         self.net.later(0.25, lambda self=self, m=m: self.show_react_strip(m))
 
@@ -2358,10 +2422,18 @@ class App:
         names = []
         for st in sets:
             names.append(one_line(to_u(st["title"]), 30) + u" (%d)" % st["count"])
+        if DROID[0] is not None:
+            items = []
+            for i in range(len(sets)):
+                items.append((names[i], lambda self=self, p=sets[i]: self.load_pack(p)))
+            self.view.open_pop(DROID[0].ListPop(tr(u"Send sticker"), items))
+            return
         i = appuifw.selection_list(names, 1)
         if i is None:
             return
-        pack = sets[i]
+        self.load_pack(sets[i])
+
+    def load_pack(self, pack):
         self.status(tr(u"Loading stickers..."))
         self.client.get_sticker_set(pack, lambda stickers, self=self, pack=pack:
                                     self.net.later(0.25, lambda self=self, p=pack, s=stickers:
@@ -2371,6 +2443,9 @@ class App:
     def show_stickers(self, pack, stickers):
         self.done_wait()
         if self.screen != "chat" or not stickers:
+            return
+        if DROID[0] is not None:
+            self.view.sticker_grid(pack, stickers)
             return
         self.screen = "stickers"
         self.set_screen("large")
@@ -3199,6 +3274,7 @@ class App:
         key = self.chat_key
         if key is None or not self.client.can_write(key):
             return
+        self.close_inline(1)        # touch: Reply was chosen while typing
         self.reply_to = reply_to
         self.editing = editing
         self.screen = "compose"
@@ -3280,7 +3356,7 @@ class App:
         if lines != cv.edit_lines:
             cv.edit_lines = lines
             cv.draw()
-        self.net.later(0.2, lambda self=self, ed=ed: self.poll_inline(ed, 1))
+        self.net.later(getattr(ed, "EVERY", 0.2), lambda self=self, ed=ed: self.poll_inline(ed, 1))
         if send:
             self.send_now()
 
@@ -3423,10 +3499,17 @@ class App:
         if not text:
             appuifw.note(tr(u"Type a message first."), "info")
             return
-        self.close_inline()
         key = self.chat_key
         reply_to = self.reply_to
         editing = getattr(self, "editing", None)
+        stay = 0
+        if DROID[0] is not None and editing is None and self.inline is not None:
+            stay = self.view.kbd    # like Telegram, the keyboard stays for the next message
+        if stay:
+            self.inline.reset()
+            self.reply_to = 0
+        else:
+            self.close_inline()
         if editing is not None:
             self.editing = None
             self.back_to_chat()
@@ -3438,7 +3521,8 @@ class App:
             return
         if self.drafts.has_key(key):
             del self.drafts[key]
-        self.back_to_chat()
+        if not stay:
+            self.back_to_chat()
         self.jump_latest()
         self.status(tr(u"Sending..."))
         self.client.send_text(key, text, lambda m, self=self, key=key, text=text:
@@ -4875,6 +4959,8 @@ class App:
             ("r", tr(u"Notifications"), nmodes[self.notify_mode()], 7),
             ("r", tr(u"Language"), lname, 8),
             ("n", tr(u"Only languages your phone's font can draw are listed.")),
+            ("r", tr(u"Theme"), tr((tgui.DARK and u"Dark") or u"Light"), 13),
+            ("r", tr(u"Text size"), self.text_size_name(self.text_size()), 12),
             ("r", tr(u"Chat background"), tr(tgui.CHAT_BACKGROUNDS[min(self.chat_bg(), len(tgui.CHAT_BACKGROUNDS) - 1)][0]), 10),
             ("h", tr(u"CALLS AND SPEED")),
             ("s", tr(u"Fast mode"), self.cfg.get("verify", default) != "1", 5),
@@ -4888,7 +4974,11 @@ class App:
         ]
         self.screen = "settings"
         self.set_screen("large")
+        scroll = 0
+        if isinstance(self.view, tgui.SettingsView):
+            scroll = self.view.scroll           # back where the tapped row was
         self.view = tgui.SettingsView(self, items)
+        self.view.scroll = scroll
         self.view.show()
         appuifw.app.menu = [(tr(u"Back"), self.close_settings)]
         tgui.right_key(self.close_settings)
@@ -4975,7 +5065,7 @@ class App:
     def run(self):
         appuifw.app.title = APP
         tgui.right_key(self.exit, u"Exit")
-        if tgui.init_touch():
+        if tgui.TOUCH[0] or tgui.init_touch():
             # Nokia 808 and other touch phones: no on-screen arrow pad, portrait
             boot_log("touch screen")
             try:
@@ -5006,8 +5096,20 @@ class App:
             pass
 
 
+def touch_screens():
+    """Touch phones get the screens of Telegram for Android (tgdroid.py)."""
+    global InlineEditor
+    if not tgui.init_touch():
+        return
+    import tgdroid
+    tgdroid.install()
+    InlineEditor = tgdroid.Editor
+    DROID[0] = tgdroid
+
+
 def main():
     try:
+        touch_screens()
         app = App()
         app.run()
         boot_log("app ended normally")

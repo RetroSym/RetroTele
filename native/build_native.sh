@@ -111,10 +111,10 @@ OUT="$EPOCROOT/epoc32/release/gcce/urel/tgvdisp.pyd"
 [ -f "$OUT" ] && cp "$OUT" "$HERE/../pys60/native/tgvdisp.pyd"
 
 # Python for S60 2.0 (Nokia 808 and other Belle / Symbian^3 phones): the same tgnative and
-# tgvdisp / tgopusdec sources built against Python 2.5 as kf_<name>.pyd, used by
+# tgvdisp / tgopusdec / tgbox / tgcall sources built against Python 2.5 as kf_<name>.pyd, used by
 # pys60/build_sis_808.sh. Needs the Python 2.5 headers in \epoc32\include\python25 and
 # python25.dso in \epoc32\release\armv5\lib (see native/README-808.md).
-for m in tgnative tgvdisp tgopusdec; do
+for m in tgnative tgvdisp tgopusdec tgbox tgcall; do
   cd "$HERE/$m/group25"
   bldmake bldfiles >/dev/null 2>&1
   abld build gcce urel 2>&1 | grep -iE "error" || true
