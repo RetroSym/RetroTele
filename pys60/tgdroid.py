@@ -575,15 +575,12 @@ class Avatars(OldAvatars):
 
 # ---------------------------------------------------------------- base
 
-TABS_AWAY = [None]      # tglist.tabs_away: only its chat list has the phone's tabs
 BARS = [None]           # None: as Python for S60 left them, 0: softkeys hidden, 1: shown
 
 
 def bars(keys):
     """Hides the softkey bar (the status bar stays) or brings it back. 0 when the phone
     can't (kf_tgbox.pyd missing)."""
-    if TABS_AWAY[0] is not None:
-        TABS_AWAY[0]()
     if BARS[0] == keys:
         return 1
     try:
@@ -599,7 +596,7 @@ def bars(keys):
 NOW = [None]            # the View on the screen
 
 # menu line -> icon
-ICONS = [(u"Gallery", "gallery"), (u"File", "file"), (u"Reply", "reply"), (u"Forward", "fwd"), (u"Copy text", "copy"), (u"Copy link", "link"),
+ICONS = [(u"Gallery", "gallery"), (u"File", "file"), (u"Reply", "reply"), (u"Forward", "fwd"), (u"Copy text", "copy"), (u"Copy link", "link"), (u"Use this proxy", "link"),
          (u"Delete", "del"), (u"Edit", "pen"), (u"React", "smile"), (u"Save file", "save"),
          (u"Save video", "save"), (u"Save voice message", "save"), (u"Save audio", "save"),
          (u"Save picture (original)", "save"), (u"View picture", "photo"),

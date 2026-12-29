@@ -37,23 +37,15 @@ Made for all Symbian^3, Anna and Belle phones: N8, C7, C6-01, E7, E6, X7, 500, 6
 So far it was tested on the 808 only; reports from other phones are welcome.
 
 `pys60/build_sis_808.sh` builds RetroTele for touch phones on **Python for S60 2.0.0**. The build for
-S60v3 phones is separate and still uses 1.4.5. The chat (`pys60/tgdroid.py`) follows
-**Telegram for Android**; around it are the phone's own controls (`pys60/tglist.py`):
+S60v3 phones is separate and still uses 1.4.5. The screens follow **Telegram for Android**
+(`pys60/tgdroid.py`); yes/no questions and "pick one" lists are the phone's own pop-ups
+(`pys60/tgask.py`).
 
-- the chat list, topics, profiles, every Settings page, new chats, contacts and the file list are the
-  phone's own lists, in the phone's theme. Chat folders are its tabs, actions are in its Options menu,
-  a long press opens its pop-up menu, and questions and text fields are its own as well
-- drawn by RetroTele: the chat with its bubbles, pictures and stickers, the gallery and camera, the
-  sticker pages, the QR code, About and calls. If the phone's lists do not work on a phone, RetroTele
-  goes back to the drawn screens of 0.38.0 by itself
 - **proxy**: MTProto (plain, `dd` and `ee` secrets) and SOCKS5 (with or without a user name and
   password) in *Settings > Connection*, with a switch. `t.me/proxy`, `t.me/socks` and `tg://` proxy links
   work from a message's menu, a bot's button and the search. Sign-in, chats, downloads and uploads use
   it; calls do not (they need UDP). When the proxy fails, RetroTele connects directly and says so,
   or keeps to the proxy if you turn that off
-
-In the chat and elsewhere:
-
 - chat list with real profile pictures, unread badges and ticks
 - chats with message bubbles, profile pictures beside group messages, pictures, voice messages that
   play in the bubble, files, polls, reactions, day labels, the pinned message and a jump-to-newest button
@@ -90,9 +82,12 @@ In the chat and elsewhere:
 
 The softkeys are hidden in the chat, which gets their space; the phone's status bar stays.
 
-**0.39.0 has not run on a phone yet.** Its proxy was tested on a PC against stand-in proxies only.
+**Tested on a Nokia 808 with 0.39.0** (30 December 2026): the proxy settings, a proxy link in a chat, the
+way back to a direct connection when the proxy cannot be reached (about 9 seconds), the phone's own
+questions and lists. Lists move at 61 frames a second, page slides at 61 to 66. **No working proxy was
+tried on a phone:** MTProto and SOCKS5 were tested on a PC against stand-in proxies only.
 
-**Tested on a Nokia 808** (29 December 2026), with 0.38.0: photos and a video with the in-chat camera,
+With 0.38.0 (29 December 2026), not repeated since: photos and a video with the in-chat camera,
 taking, sending and showing them; the picture viewer with double tap and dragging; download progress and
 stopping a download; copy and paste; shared media and the jump to a file; the light theme.
 Stickers: still, animated and video ones in the panel, in the preview and in a chat, sending, the pack

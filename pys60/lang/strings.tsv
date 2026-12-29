@@ -665,7 +665,6 @@ the proxy sent something unknown	прокси прислал неизвестн�
 Use this proxy	Использовать этот прокси	Використати цей проксі	Diesen Proxy verwenden	Usar este proxy	Utiliser ce proxy	Usar este proxy	Bu proxy'yi kullan
 Use this proxy?	Использовать этот прокси?	Використати цей проксі?	Diesen Proxy verwenden?	¿Usar este proxy?	Utiliser ce proxy ?	Usar este proxy?	Bu proxy kullanılsın mı?
 Use	Использовать	Використати	Verwenden	Usar	Utiliser	Usar	Kullan
-Save the changes?	Сохранить изменения?	Зберегти зміни?	Änderungen speichern?	¿Guardar los cambios?	Enregistrer les modifications ?	Salvar as alterações?	Değişiklikler kaydedilsin mi?
 Proxy	Прокси	Проксі	Proxy	Proxy	Proxy	Proxy	Proxy
 Connected through the proxy.	Подключено через прокси.	Підключено через проксі.	Über den Proxy verbunden.	Conectado a través del proxy.	Connecté via le proxy.	Conectado pelo proxy.	Proxy üzerinden bağlandı.
 Connected without the proxy	Подключено без прокси	Підключено без проксі	Ohne Proxy verbunden	Conectado sin el proxy	Connecté sans le proxy	Conectado sem o proxy	Proxy olmadan bağlandı
@@ -682,5 +681,4 @@ Secret	Секрет	Секрет	Secret	Secreto	Secret	Segredo	Gizli anahtar
 User name (if needed)	Имя пользователя (если нужно)	Ім'я користувача (якщо потрібно)	Benutzername (falls nötig)	Usuario (si hace falta)	Nom d'utilisateur (si besoin)	Nome de usuário (se necessário)	Kullanıcı adı (gerekirse)
 Password (if needed)	Пароль (если нужен)	Пароль (якщо потрібно)	Passwort (falls nötig)	Contraseña (si hace falta)	Mot de passe (si besoin)	Senha (se necessário)	Parola (gerekirse)
 You can also enter a whole t.me/proxy link as the server.	Вместо сервера можно ввести всю ссылку t.me/proxy.	Замість сервера можна ввести все посилання t.me/proxy.	Als Server geht auch ein ganzer t.me/proxy-Link.	También puede escribir un enlace t.me/proxy completo como servidor.	Vous pouvez aussi saisir un lien t.me/proxy entier comme serveur.	Você também pode digitar um link t.me/proxy inteiro como servidor.	Sunucu yerine tam bir t.me/proxy bağlantısı da girebilirsiniz.
-For chats; lists follow the phone's theme	Для чатов; списки следуют теме телефона	Для чатів; списки мають тему телефону	Für Chats; Listen folgen dem Design des Telefons	Para los chats; las listas siguen el tema del teléfono	Pour les discussions ; les listes suivent le thème du téléphone	Para as conversas; as listas seguem o tema do telefone	Sohbetler için; listeler telefonun temasını kullanır
 Add	Добавить	Додати	Hinzufügen	Añadir	Ajouter	Adicionar	Ekle

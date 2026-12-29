@@ -109,7 +109,7 @@ def give_up(app, p):
     app.log("proxy: going on without it")
     NOW.direct = 1
     proxy.USE[0] = None
-    app.reconnect("proxy failed", 0)
+    app.reconnect("proxy failed", 1)
 
 
 def online(app, flag):

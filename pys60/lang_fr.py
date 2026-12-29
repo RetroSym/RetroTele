@@ -667,7 +667,6 @@ T = {
     u"Use this proxy": u"Utiliser ce proxy",
     u"Use this proxy?": u"Utiliser ce proxy ?",
     u"Use": u"Utiliser",
-    u"Save the changes?": u"Enregistrer les modifications ?",
     u"Proxy": u"Proxy",
     u"Connected through the proxy.": u"Connect\u00e9 via le proxy.",
     u"Connected without the proxy": u"Connect\u00e9 sans le proxy",
@@ -684,6 +683,5 @@ T = {
     u"User name (if needed)": u"Nom d'utilisateur (si besoin)",
     u"Password (if needed)": u"Mot de passe (si besoin)",
     u"You can also enter a whole t.me/proxy link as the server.": u"Vous pouvez aussi saisir un lien t.me/proxy entier comme serveur.",
-    u"For chats; lists follow the phone's theme": u"Pour les discussions ; les listes suivent le th\u00e8me du t\u00e9l\u00e9phone",
     u"Add": u"Ajouter",
 }

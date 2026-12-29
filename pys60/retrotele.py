@@ -620,10 +620,6 @@ class App:
         return to_u(time.strftime("%H:%M", time.gmtime(ts + self.tz)))
 
     def show_toast(self, title, text):
-        if getattr(self.view, "native", 0):
-            import tglist
-            if tglist.popup(title, text):
-                return
         self.toast_text = (one_line(title, 60), one_line(text, 100))
         self.toast_gen = self.toast_gen + 1
         gen = self.toast_gen
@@ -1602,9 +1598,6 @@ class App:
     def update_list_menu(self):
         if self.screen != "chats":
             return
-        if getattr(self.list_view, "native", 0):
-            appuifw.app.menu = self.list_view.options()
-            return
         m = [(tr(u"Open chat"), self.open_selected),
              (tr(u"Search chats"), self.search),
              (tr(u"New chat (@username)"), self.new_chat)]
@@ -1872,8 +1865,6 @@ class App:
         appuifw.app.menu = [(tr(u"Open topic"), self.open_topic_selected),
                             (tr(u"Refresh"), lambda self=self, k=key: self.show_topics(k)),
                             (tr(u"Back to chats"), self.back_to_chats)]
-        if DROID[0] is not None:
-            del appuifw.app.menu[0]          # a tap opens one
         tgui.right_key(self.back_to_chats)
         if self.topic_rows and self.topic_rows[0].get("key") == key:
             self.topics_listbox()
@@ -4052,9 +4043,6 @@ class App:
         self.set_screen("normal")
         self.picker = filepick.FilePickView(self, start, self.file_picked,
                                             self.pick_cancelled, self.remember_dir)
-        if DROID[0] is not None:
-            import tglist
-            self.picker = tglist.files(self.picker)
         self.view = self.picker
         self.picker.show()
 
@@ -5640,8 +5628,8 @@ def touch_screens():
     import tgdroid
     tgdroid.install()
     InlineEditor = tgdroid.Editor
-    import tglist
-    tglist.install()                     # the phone's own lists and menus where they fit
+    import tgask
+    tgask.install()                      # questions and "pick one" lists are the phone's own
     DROID[0] = tgdroid
 
 

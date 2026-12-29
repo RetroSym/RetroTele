@@ -667,7 +667,6 @@ T = {
     u"Use this proxy": u"Bu proxy'yi kullan",
     u"Use this proxy?": u"Bu proxy kullan\u0131ls\u0131n m\u0131?",
     u"Use": u"Kullan",
-    u"Save the changes?": u"De\u011fi\u015fiklikler kaydedilsin mi?",
     u"Proxy": u"Proxy",
     u"Connected through the proxy.": u"Proxy \u00fczerinden ba\u011fland\u0131.",
     u"Connected without the proxy": u"Proxy olmadan ba\u011fland\u0131",
@@ -684,6 +683,5 @@ T = {
     u"User name (if needed)": u"Kullan\u0131c\u0131 ad\u0131 (gerekirse)",
     u"Password (if needed)": u"Parola (gerekirse)",
     u"You can also enter a whole t.me/proxy link as the server.": u"Sunucu yerine tam bir t.me/proxy ba\u011flant\u0131s\u0131 da girebilirsiniz.",
-    u"For chats; lists follow the phone's theme": u"Sohbetler i\u00e7in; listeler telefonun temas\u0131n\u0131 kullan\u0131r",
     u"Add": u"Ekle",
 }
