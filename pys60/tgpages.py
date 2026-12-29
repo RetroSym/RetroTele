@@ -63,6 +63,7 @@ class Page(D.View, tgui.CanvasView):
     empty = u""
     leave = None           # called when the page goes away for good
     find = None            # 1 while searching
+    drawn = 0              # 1: painted even where the phone's own list shows the others
 
     def __init__(self, app, title, build, **k):
         tgui.CanvasView.__init__(self, app)

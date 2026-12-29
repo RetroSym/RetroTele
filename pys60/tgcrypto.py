@@ -864,6 +864,9 @@ class _Rand:
 _rand = _Rand()
 
 
+P128 = pow(2 + 0 * M32, 128)
+
+
 def random_bytes(n):
     return _rand.get(n)
 
@@ -965,3 +968,60 @@ if NATIVE:
 
         def result(self):
             return self.out
+
+
+# ---------------------------------------------------------------- AES-256-CTR (proxy.py)
+
+def _ctr_ref(data, key, counter, skip):
+    """Without the compiled module (or an older one): slow, but right."""
+    aes = AES256(key)
+    c = list(struct.unpack(">4I", counter))
+    out = []
+    i = -skip
+    while i < len(data):
+        k = aes.encrypt(*c)
+        ks = struct.unpack("16B", struct.pack(">4I", *k))
+        for j in range(max(0, -i), min(16, len(data) - i)):
+            out.append(chr(ord(data[i + j]) ^ ks[j]))
+        j = 3
+        while j >= 0:
+            c[j] = (c[j] + 1) & M32
+            if c[j]:
+                break
+            j = j - 1
+        i = i + 16
+    return "".join(out)
+
+
+ctr = _ctr_ref
+if NATIVE:
+    try:
+        if tgnative.ctr("abc" * 9, "k" * 32, "\xff" * 16, 5) == _ctr_ref("abc" * 9, "k" * 32,
+                                                                       "\xff" * 16, 5):
+            ctr = tgnative.ctr
+    except:
+        pass
+
+
+class Ctr:
+    """One direction of a stream; call it with the next piece."""
+
+    def __init__(self, key, iv):
+        self.key = key
+        self.block = bytes_to_long(iv)
+        self.skip = 0
+
+    def __call__(self, data):
+        out = ctr(data, self.key, long_to_bytes(self.block, 16), self.skip)
+        n = self.skip + len(data)
+        self.block = (self.block + n / 16) % P128
+        self.skip = n % 16
+        return out
+
+
+def hmac_sha256(key, data):
+    """key: up to 64 bytes."""
+    key = key + "\x00" * (64 - len(key))
+    a = "".join(map(lambda c: chr(ord(c) ^ 54), key))
+    b = "".join(map(lambda c: chr(ord(c) ^ 92), key))
+    return sha256(b + sha256(a + data))

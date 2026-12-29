@@ -14,6 +14,9 @@ SYSTEMINCLUDE \epoc32\include\stdapis
 SYSTEMINCLUDE \epoc32\include
 
 SOURCEPATH    ..
-SOURCE        tgbox.cpp
+EPOCALLOWDLLDATA
+MACRO         TGBOX_LISTS
+SOURCE        tgbox.cpp list.cpp
 
 LIBRARY       python25.lib euser.lib libc.lib cone.lib eikcore.lib eikcoctl.lib etext.lib form.lib gdi.lib ws32.lib bafl.lib estor.lib efsrv.lib
+LIBRARY       avkon.lib egul.lib fbscli.lib aknskins.lib eikdlg.lib

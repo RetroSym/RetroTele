@@ -3,6 +3,8 @@
  *
  *   ige_encrypt(data, key32, iv32) -> str     AES-256-IGE
  *   ige_decrypt(data, key32, iv32) -> str
+ *   ctr(data, key32, counter16, skip) -> str  AES-256-CTR from byte skip (0-15) of
+ *                                             the block that counter16 stands for
  *   sha1(data) -> 20 bytes
  *   sha256(data) -> 32 bytes
  *   pbkdf2_sha512(password, salt, iterations) -> 64 bytes
@@ -412,6 +414,37 @@ static PyObject *tg_ige_decrypt(PyObject *self, PyObject *args)
     return py_ige(args, 1);
 }
 
+static PyObject *tg_ctr(PyObject *self, PyObject *args)
+{
+    const char *data, *key, *iv;
+    int n, kn, ivn, skip, i, j;
+    u8 rk[240], ctr[16], ks[16];
+    u8 *out;
+    PyObject *res;
+    if (!PyArg_ParseTuple(args, "s#s#s#i", &data, &n, &key, &kn, &iv, &ivn, &skip))
+        return NULL;
+    if (kn != 32 || ivn != 16 || skip < 0 || skip > 15) {
+        PyErr_SetString(PyExc_ValueError, "CTR needs a 32-byte key and a 16-byte counter");
+        return NULL;
+    }
+    res = PyString_FromStringAndSize(NULL, n);
+    if (res == NULL)
+        return NULL;
+    out = (u8 *)PyString_AS_STRING(res);
+    aes_expand((const u8 *)key, rk);
+    memcpy(ctr, iv, 16);
+    for (i = 0, j = skip; i < n; i++, j = (j + 1) & 15) {
+        if (i == 0 || j == 0) {
+            int k = 15;
+            memcpy(ks, ctr, 16);
+            aes_encrypt_block(rk, ks);
+            while (k >= 0 && ++ctr[k] == 0) k--;
+        }
+        out[i] = (u8)data[i] ^ ks[j];
+    }
+    return res;
+}
+
 static PyObject *tg_sha256(PyObject *self, PyObject *args)
 {
     const char *data;
@@ -608,6 +641,7 @@ static PyObject *tg_powmod(PyObject *self, PyObject *args)
 static const PyMethodDef tg_methods[] = {
     {"ige_encrypt", (PyCFunction)tg_ige_encrypt, METH_VARARGS, NULL},
     {"ige_decrypt", (PyCFunction)tg_ige_decrypt, METH_VARARGS, NULL},
+    {"ctr", (PyCFunction)tg_ctr, METH_VARARGS, NULL},
     {"sha256", (PyCFunction)tg_sha256, METH_VARARGS, NULL},
     {"sha1", (PyCFunction)tg_sha1, METH_VARARGS, NULL},
     {"pbkdf2_sha512", (PyCFunction)tg_pbkdf2_sha512, METH_VARARGS, NULL},

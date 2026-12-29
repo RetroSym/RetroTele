@@ -14,6 +14,7 @@ import time
 import struct
 import sys
 
+import proxy
 import tgcrypto
 from tgcrypto import sha1, sha256, ige_encrypt, ige_decrypt, random_bytes
 from tgcrypto import bytes_to_long, long_to_bytes, xor_bytes
@@ -64,6 +65,15 @@ def pack_msg_id(v):
 
 def err_text():
     return str(sys.exc_info()[1])
+
+
+def unpad(pkt):
+    """A packet without the up to 15 bytes a padded transport adds."""
+    if len(pkt) < 24:
+        return pkt[:4]                      # an error code
+    if pkt[:8] == "\x00" * 8:              # not encrypted: it says its own length
+        return pkt[:20 + struct.unpack("<I", pkt[16:20])[0]]
+    return pkt[:len(pkt) - (len(pkt) - 24) % 16]
 
 
 class RpcError(Exception):
@@ -174,9 +184,9 @@ class Session:
         self.rxq = []
         self.rx_job = None
         self.log("connecting to %s:%d" % (self.ip, self.port))
-        self.net.connect(self.ip, self.port,
-                         lambda c, self=self, gen=gen: self.on_connect(c, gen),
-                         lambda e, self=self, gen=gen: self.on_conn_err(e, gen))
+        proxy.connect(self.net, self.ip, self.port, self.dc_id, self.now(),
+                      lambda c, self=self, gen=gen: self.on_connect(c, gen),
+                      lambda e, self=self, gen=gen: self.on_conn_err(e, gen))
 
     def on_connect(self, conn, gen):
         if gen != self.gen or self.state != "connecting":
@@ -185,7 +195,9 @@ class Session:
         self.conn = conn
         self.inited = 0
         self.last_rx = time.time()
-        self.raw_send("\xee\xee\xee\xee")
+        self.padded = getattr(conn, "padded", 0)
+        if not getattr(conn, "tagged", 0):
+            self.raw_send("\xee\xee\xee\xee")
         self.read()
         self.arm_ping()
         if self.auth_key:
@@ -275,7 +287,11 @@ class Session:
         if gen == self.gen:
             self.drop("send: " + str(e))
 
+    padded = 0              # a proxy wants packets of odd lengths
+
     def send_packet(self, payload):
+        if self.padded:
+            payload = payload + random_bytes(ord(random_bytes(1)) % 16)
         self.raw_send(struct.pack("<I", len(payload)) + payload)
 
     def read(self):
@@ -303,6 +319,8 @@ class Session:
             rest = buf[4 + n:]
             self.inbuf = [rest]
             self.inlen = len(rest)
+            if self.padded:
+                pkt = unpad(pkt)
             self.packet(pkt)
         if gen == self.gen:
             self.read()

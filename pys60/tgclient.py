@@ -1137,6 +1137,9 @@ class Client(tgmore.More):
             else:
                 d["fwd"] = f.get("from_name") or "unknown"
         d["text"] = m.get("message") or ""
+        for e in m.get("entities") or []:
+            if e["_"] == "messageEntityTextUrl":       # a link behind other words
+                d.setdefault("urls", []).append(e.get("url", ""))
         media = m.get("media")
         if media is not None:
             mn = media["_"]

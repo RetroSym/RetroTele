@@ -889,7 +889,7 @@ def trending(app, find=0):
                 k["value"] = tr(u"Added")
             rows.append(pack_row(app, p, lambda shop=shop, p=p: shop.open_pack(p), **k))
         return rows
-    page = T.Page(app, tr(u"Trending stickers"), build, search=1)
+    page = T.Page(app, tr(u"Trending stickers"), build, search=1, drawn=1)
     T.push(app, page)
     if find:
         app.net.later(0.35, page.start_find)
@@ -906,7 +906,7 @@ def archived(app):
             if not shop.installed(p):
                 rows.append(pack_row(page.app, p, lambda shop=shop, p=p: shop.open_pack(p)))
         return rows
-    T.push(app, T.Page(app, tr(u"Archived stickers"), build))
+    T.push(app, T.Page(app, tr(u"Archived stickers"), build, drawn=1))
 
 
 def settings(app):
@@ -928,7 +928,7 @@ def settings(app):
         if packs:
             rows.append(T.note(tr(u"Hold a pack to move, archive or remove it.")))
         return rows
-    T.push(app, T.Page(app, tr(u"Stickers"), build))
+    T.push(app, T.Page(app, tr(u"Stickers"), build, drawn=1))
 
 
 def clear_recent(shop):

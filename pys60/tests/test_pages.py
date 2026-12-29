@@ -206,7 +206,7 @@ for dark in (1, 0):
     tap(u"Work"); tap(u"Delete folder"); yes(); assert not last("messages.updateDialogFilter").has_key("filter"); back()
     tap(u"Language"); look(); find(u"Deutsch").act(); look(); S.set_language(app, "en"); back()
     app.about(); app.view.draw(); app.close_settings(); assert app.screen == "page"
-    app.connection(); app.close_connection(); assert app.screen == "page"
+    tap(u"Connection"); look(); back(); assert app.screen == "page"
     tap(u"Log out"); app.view.draw(); app.view.close_pop(); back(); assert app.screen == "chats"
 
 # a chat held in the list

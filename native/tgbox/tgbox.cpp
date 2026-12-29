@@ -431,7 +431,28 @@ static PyObject* tb_font_drop(PyObject* /*self*/, PyObject* args)
     return None();
 }
 
+#ifdef TGBOX_LISTS                      // list.cpp: touch phones only
+PyObject* tl_new(PyObject*, PyObject*);
+PyObject* tl_api(PyObject*, PyObject*);
+PyObject* tl_icons(PyObject*, PyObject*);
+PyObject* tl_rows(PyObject*, PyObject*);
+PyObject* tl_look(PyObject*, PyObject*);
+PyObject* tl_free(PyObject*, PyObject*);
+PyObject* tl_ask(PyObject*, PyObject*);
+PyObject* tl_popup(PyObject*, PyObject*);
+#endif
+
 static const PyMethodDef tb_methods[] = {
+#ifdef TGBOX_LISTS
+    {"list_new", (PyCFunction)tl_new, METH_VARARGS, NULL},
+    {"list_api", (PyCFunction)tl_api, METH_VARARGS, NULL},
+    {"list_icons", (PyCFunction)tl_icons, METH_VARARGS, NULL},
+    {"list_rows", (PyCFunction)tl_rows, METH_VARARGS, NULL},
+    {"list_look", (PyCFunction)tl_look, METH_VARARGS, NULL},
+    {"list_free", (PyCFunction)tl_free, METH_VARARGS, NULL},
+    {"ask", (PyCFunction)tl_ask, METH_VARARGS, NULL},
+    {"popup", (PyCFunction)tl_popup, METH_VARARGS, NULL},
+#endif
     {"font_add", (PyCFunction)tb_font_add, METH_VARARGS, NULL},
     {"font_drop", (PyCFunction)tb_font_drop, METH_VARARGS, NULL},
     {"clip", (PyCFunction)tb_clip, METH_VARARGS, NULL},

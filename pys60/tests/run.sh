@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 PY2=../tools/mamba/py27/bin/python2
-for f in retrotele.py launcher.py tgcrypto.py tl.py mtproto.py tgclient.py tgmore.py tgsrp.py sound.py tgui.py tgdroid.py tgpages.py tgsets.py stickers.py glview.py tgqr.py lang.py lang_ru.py lang_uk.py lang_de.py lang_es.py lang_fr.py lang_pt.py lang_tr.py callaudio.py callvideo.py fileinfo.py voice.py filepick.py gallery.py videonote.py mp4mux.py videomirror.py v7probe.py oggopus.py; do
+for f in retrotele.py launcher.py tgcrypto.py tl.py mtproto.py proxy.py tgclient.py tgmore.py tgsrp.py sound.py tgui.py tgdroid.py tgpages.py tgsets.py tglist.py tgproxy.py stickers.py glview.py tgqr.py lang.py lang_ru.py lang_uk.py lang_de.py lang_es.py lang_fr.py lang_pt.py lang_tr.py callaudio.py callvideo.py fileinfo.py voice.py filepick.py gallery.py videonote.py mp4mux.py videomirror.py v7probe.py oggopus.py; do
   python3 tools/check_py22.py "$f"
 done
 python3 tools/check_ints.py *.py
@@ -19,6 +19,8 @@ python3 tools/check_ints.py *.py
 "$PY2" tests/test_droid.py cpu
 "$PY2" tests/test_pages.py
 "$PY2" tests/test_pages.py cpu
+"$PY2" tests/test_native_ui.py
+"$PY2" tests/test_proxy.py
 "$PY2" tests/test_stickers.py
 "$PY2" tests/test_features.py
 "$PY2" tests/test_voice.py

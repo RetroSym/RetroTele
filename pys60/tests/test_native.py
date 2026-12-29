@@ -54,4 +54,11 @@ for bad in [("\x02", "\x03", "\x04"), ("\x02", "\x03", ""), ("\x02", "\x03", "\x
     except ValueError:
         pass
 print "powmod 2048-bit: native %.1f ms, python pow %.1f ms (PC)" % (tn / 30 * 1000, tp / 30 * 1000)
+# the cipher of MTProxy connections: in pieces of any size, the same as all at once
+import tgcrypto
+key, iv, data = os.urandom(32), os.urandom(16), os.urandom(5000)
+whole = tgcrypto.Ctr(key, iv)(data); c = tgcrypto.Ctr(key, iv); got = ""; p = 0
+while p < len(data):
+    n = random.randint(1, 90); got += c(data[p:p + n]); p += n
+assert got == whole and tgcrypto.Ctr(key, iv)(whole) == data
 print "native OK"

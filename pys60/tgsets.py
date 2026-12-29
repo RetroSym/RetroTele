@@ -577,7 +577,9 @@ def chat_settings(app):
         b = min(app.chat_bg(), len(backs) - 1)
         return [head(tr(u"Look")),
                 row(tr(u"Dark theme"), lambda app=app: app.set_dark(not tgui.DARK),
-                    icon="moon", sw=tgui.DARK),
+                    icon="moon", sw=tgui.DARK,
+                    sub=getattr(page, "native", 0) and
+                    tr(u"For chats; lists follow the phone's theme") or None),
                 row(tr(u"Text size"), lambda app=app, l=names, n=n: choose(
                     app, tr(u"Text size"), l, n, lambda i, app=app: keep(app, "text_size", i)),
                     icon="size", value=names[n]),

@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.38.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.39.0"  # single source of truth: build_sis.sh reads this
 SUPPORT = "https://github.com/RetroSym/RetroTele#support"      # shown in About, also as a QR code
 APP = u"RetroTele"
 
@@ -93,6 +93,7 @@ import tl
 import tgclient
 import tgsrp
 import tgqr
+import proxy
 import lang
 from lang import tr
 import tgui
@@ -600,6 +601,8 @@ class App:
 
     def online(self, flag):
         self.is_online = flag
+        if DROID[0] is not None:
+            px().online(self, flag)
         if flag:
             self.busy = u""
             s = self.client.session()
@@ -617,6 +620,10 @@ class App:
         return to_u(time.strftime("%H:%M", time.gmtime(ts + self.tz)))
 
     def show_toast(self, title, text):
+        if getattr(self.view, "native", 0):
+            import tglist
+            if tglist.popup(title, text):
+                return
         self.toast_text = (one_line(title, 60), one_line(text, 100))
         self.toast_gen = self.toast_gen + 1
         gen = self.toast_gen
@@ -810,14 +817,7 @@ class App:
         if self.client is not None and self.client.call_busy():
             return 0
         old = self.apo
-        live = []
-        if self.client is not None:
-            for sess in self.client.sessions.values():
-                if sess.state in ("connecting", "dh", "ready"):
-                    sess.backoff = 1
-                    live.append(sess)
-        for sess in live:
-            sess.drop("network changed")    # connects again by itself in 1 s
+        self.reconnect("network changed", 0)
         if old is not None:
             try:
                 old.stop()
@@ -828,12 +828,33 @@ class App:
             self.show_toast(tr(u"Connection"), tr(u"Now on: %s") % self.ap_name(apid))
         return ok
 
+    moving = 0
+
+    def reconnect(self, why, idle):
+        """Every open connection is dropped and connects again by itself in 1 s; idle: those
+        that wait for their next try do it now."""
+        if self.client is None:
+            return
+        self.moving = 1
+        try:
+            for sess in self.client.sessions.values():
+                if sess.state in ("connecting", "dh", "ready"):
+                    sess.backoff = 1
+                    sess.drop(why)
+                elif idle and sess.state == "idle":
+                    sess.backoff = 1
+                    sess.start()
+        finally:
+            self.moving = 0
+
     def net_result(self, ok):
         """Every connect reports here: after 3 failures in a row the other access point
         (first choice or backup) is used."""
         if ok:
             self.net_fails = 0
             return
+        if proxy.USE[0] is not None:
+            return                          # the proxy may be down, tgproxy.py counts
         self.net_fails = self.net_fails + 1
         if self.net_fails == 3:
             self.net.later(0, self.ap_failed)
@@ -847,6 +868,9 @@ class App:
 
     def connection(self):
         """Options > Connection: first choice, backup, ask at start, switch now."""
+        if DROID[0] is not None:
+            px().connection(self)
+            return
         self.screen = "connection"
         self.set_screen("large")
         self.view = tgui.ConnectionView(self)
@@ -987,6 +1011,8 @@ class App:
             pass
         boot_log("opus decoder: %d" % tgclient.OPUS_OK[0])
         self.status(tr(u"Connecting..."))
+        if DROID[0] is not None:
+            px().begin(self)
         self.client.start()
         if self.client.logged_in():
             self.load_cache()
@@ -1576,6 +1602,9 @@ class App:
     def update_list_menu(self):
         if self.screen != "chats":
             return
+        if getattr(self.list_view, "native", 0):
+            appuifw.app.menu = self.list_view.options()
+            return
         m = [(tr(u"Open chat"), self.open_selected),
              (tr(u"Search chats"), self.search),
              (tr(u"New chat (@username)"), self.new_chat)]
@@ -1669,6 +1698,8 @@ class App:
         """@name, name, or a t.me link: t.me/name opens it, t.me/+HASH or
         t.me/joinchat/HASH asks to join a private group or channel."""
         name = name.strip()
+        if DROID[0] is not None and px().offer(self, name):
+            return
         low = name.lower()
         for pre in ("https://", "http://"):
             if low[:len(pre)] == pre:
@@ -1841,6 +1872,8 @@ class App:
         appuifw.app.menu = [(tr(u"Open topic"), self.open_topic_selected),
                             (tr(u"Refresh"), lambda self=self, k=key: self.show_topics(k)),
                             (tr(u"Back to chats"), self.back_to_chats)]
+        if DROID[0] is not None:
+            del appuifw.app.menu[0]          # a tap opens one
         tgui.right_key(self.back_to_chats)
         if self.topic_rows and self.topic_rows[0].get("key") == key:
             self.topics_listbox()
@@ -2329,6 +2362,10 @@ class App:
             if not m["poll"].get("closed") and self.client.can_write(self.chat_key):
                 items.append(tr(u"Vote in poll"))
                 acts.append(lambda self=self, m=m: self.vote_poll(m))
+        if DROID[0] is not None:
+            for link in px().links(m)[:3]:
+                items.insert(0, tr(u"Use this proxy"))
+                acts.insert(0, lambda self=self, l=link: px().offer(self, l))
         if m.get("buttons"):
             items.append(tr(u"Bot buttons"))
             acts.append(lambda self=self, m=m: self.bot_buttons(m))
@@ -3616,7 +3653,7 @@ class App:
                 # the bot's reply is a separate update: load it in a moment
                 self.net.later(1, reload)
             self.client.bot_callback(key, m["id"], b.get("data", ""), ok, self.send_failed)
-        else:
+        elif DROID[0] is None or not px().offer(self, b.get("url", "")):
             appuifw.note(u"Link:\n" + to_u(b.get("url", "")), "info")
 
     def view_profile(self):
@@ -3627,8 +3664,9 @@ class App:
         self.set_screen("large")
         v = tgui.ProfileView(self, key)
         self.view = v
+        self.profile_menu(v)                # the native list shows its lines
         v.show()
-        self.profile_menu(v)
+        tgui.right_key(self.back_to_chat)
 
         def got(full, self=self, v=v):
             v.full = full
@@ -4014,6 +4052,9 @@ class App:
         self.set_screen("normal")
         self.picker = filepick.FilePickView(self, start, self.file_picked,
                                             self.pick_cancelled, self.remember_dir)
+        if DROID[0] is not None:
+            import tglist
+            self.picker = tglist.files(self.picker)
         self.view = self.picker
         self.picker.show()
 
@@ -5585,6 +5626,12 @@ def sets():
     return tgsets
 
 
+def px():
+    """The proxy: its settings and links (touch phones)."""
+    import tgproxy
+    return tgproxy
+
+
 def touch_screens():
     """Touch phones get the screens of Telegram for Android (tgdroid.py)."""
     global InlineEditor
@@ -5593,6 +5640,8 @@ def touch_screens():
     import tgdroid
     tgdroid.install()
     InlineEditor = tgdroid.Editor
+    import tglist
+    tglist.install()                     # the phone's own lists and menus where they fit
     DROID[0] = tgdroid
 
 

@@ -2,7 +2,7 @@
 
 A small Telegram client for **Nokia S60 3rd Edition** phones (S60v3; tested on the Nokia N79, N82, E72, E71 and N95), in Python for S60 1.4.5.
 
-Modern Symbian Telegram apps such as Symbigram need Qt Quick Components (Symbian^3/Anna/Belle), so they don't install on S60 3rd Edition. RetroTele speaks Telegram's MTProto 2.0 protocol itself, so it doesn't need a PC, a bridge or a proxy. SHA-1, SHA-256, SHA-512, AES-IGE, Diffie-Hellman and the TL serializer are all pure Python 2.2.
+Modern Symbian Telegram apps such as Symbigram need Qt Quick Components (Symbian^3/Anna/Belle), so they don't install on S60 3rd Edition. RetroTele speaks Telegram's MTProto 2.0 protocol itself, so it doesn't need a PC or a bridge. SHA-1, SHA-256, SHA-512, AES-IGE, Diffie-Hellman and the TL serializer are all pure Python 2.2.
 
 ![RetroTele screens](docs/screenshots.png)
 
@@ -25,7 +25,7 @@ Not supported yet / known issues:
 - **Bluetooth and wired headsets in calls.** They are ignored: calls always use the phone microphone and the phone speaker or earpiece (key 2 toggles); RetroTele asks the phone to keep the call audio on its own speaker/earpiece even when a headset is connected. (Modern earbuds such as the Galaxy Buds 2 Pro connect to the N79 for music (A2DP) only. An experimental Bluetooth routing exists behind a config flag, see docs/CALL-277-SPEC.md.)
 - If call audio ever stays silent, restart the phone (the Nokia VoIP audio service can get stuck).
 
-## Symbian^3, Anna and Belle phones (touch): 0.38.0, pre-release
+## Symbian^3, Anna and Belle phones (touch): 0.39.0, pre-release
 
 <p>
 <img src="docs/screens/808-chat.jpg" width="180" alt="A chat with a video and a sticker">
@@ -37,11 +37,24 @@ Made for all Symbian^3, Anna and Belle phones: N8, C7, C6-01, E7, E6, X7, 500, 6
 So far it was tested on the 808 only; reports from other phones are welcome.
 
 `pys60/build_sis_808.sh` builds RetroTele for touch phones on **Python for S60 2.0.0**. The build for
-S60v3 phones is separate and still uses 1.4.5. The touch screens (`pys60/tgdroid.py`) follow
-**Telegram for Android**:
+S60v3 phones is separate and still uses 1.4.5. The chat (`pys60/tgdroid.py`) follows
+**Telegram for Android**; around it are the phone's own controls (`pys60/tglist.py`):
 
-- chat list with real profile pictures, folder tabs that follow the finger, unread badges, ticks, a
-  side menu, search in the title bar and a long-press menu
+- the chat list, topics, profiles, every Settings page, new chats, contacts and the file list are the
+  phone's own lists, in the phone's theme. Chat folders are its tabs, actions are in its Options menu,
+  a long press opens its pop-up menu, and questions and text fields are its own as well
+- drawn by RetroTele: the chat with its bubbles, pictures and stickers, the gallery and camera, the
+  sticker pages, the QR code, About and calls. If the phone's lists do not work on a phone, RetroTele
+  goes back to the drawn screens of 0.38.0 by itself
+- **proxy**: MTProto (plain, `dd` and `ee` secrets) and SOCKS5 (with or without a user name and
+  password) in *Settings > Connection*, with a switch. `t.me/proxy`, `t.me/socks` and `tg://` proxy links
+  work from a message's menu, a bot's button and the search. Sign-in, chats, downloads and uploads use
+  it; calls do not (they need UDP). When the proxy fails, RetroTele connects directly and says so,
+  or keeps to the proxy if you turn that off
+
+In the chat and elsewhere:
+
+- chat list with real profile pictures, unread badges and ticks
 - chats with message bubbles, profile pictures beside group messages, pictures, voice messages that
   play in the bubble, files, polls, reactions, day labels, the pinned message and a jump-to-newest button
 - typing inside the chat with the phone's own split keyboard, which stays open after Send; an emoji
@@ -59,8 +72,8 @@ S60v3 phones is separate and still uses 1.4.5. The touch screens (`pys60/tgdroid
 - the picture viewer zooms (double tap or two fingers) and has forward, save and delete
 - downloads show how much is there, on the file itself; a tap stops them
 - hold the message field to paste
-- a pen button for new messages, groups, channels and contacts; edit your name, bio, username, birthday
-  and photo; shared media of a chat; a sun or moon beside the title changes between light and dark
+- new messages, groups, channels and contacts; edit your name, bio, username, birthday and photo; shared
+  media of a chat; a dark or light chat (*Settings > Chat settings*)
 - Settings as in Telegram for Android: notifications, privacy and security, data and storage, chat
   settings, chat folders, devices, language
 - round video messages: record up to a minute with either camera, look at it, send it; they play in
@@ -74,11 +87,10 @@ S60v3 phones is separate and still uses 1.4.5. The touch screens (`pys60/tgdroid
   the same screens, drawn by the processor, and so does one where the chip turns out to be too slow
 - phones with 256 MB of memory keep fewer pictures ready; when the graphics memory is full, RetroTele makes
   room and goes on; without a front camera the rear one is used; on the E6 the screen stays wide
-- voice recorder, picture viewer, profile, topics and Settings in the same look, dark or light
-  (Settings > Theme)
 
-The softkeys are hidden so the chat gets their space; the phone's status bar stays. Sign-in,
-Connection and the phone's own questions still use the older look.
+The softkeys are hidden in the chat, which gets their space; the phone's status bar stays.
+
+**0.39.0 has not run on a phone yet.** Its proxy was tested on a PC against stand-in proxies only.
 
 **Tested on a Nokia 808** (29 December 2026), with 0.38.0: photos and a video with the in-chat camera,
 taking, sending and showing them; the picture viewer with double tap and dragging; download progress and
@@ -109,7 +121,7 @@ Install:
 2. Install `pips.sis`, then `Python_2.0.0.sis` (Python for S60 2.0.0).
 3. If *RetroTele S^3* 0.35.0 is installed, uninstall it. This version has another UID (0xE7A3D5B8) and
    would sit beside it. The login in `RetroTele\` is kept.
-4. Install `RetroTele-Symbian3-0.38.0.sis`, on E: or the drive you like.
+4. Install `RetroTele-Symbian3-0.39.0.sis`, on E: or the drive you like.
 
 Sign in with a **QR code** (Telegram > Settings > Devices > Link Desktop Device). The phone-number
 login stays as a fallback.
