@@ -28,10 +28,9 @@ Not supported yet / known issues:
 ## Symbian^3, Anna and Belle phones (touch): 0.38.0, pre-release
 
 <p>
-<img src="docs/screens/808-chat.jpg" width="180" alt="A chat with a picture, voice messages and a file">
-<img src="docs/screens/808-emoji.jpg" width="180" alt="Typing with the emoji panel open">
-<img src="docs/screens/808-settings.jpg" width="180" alt="Settings in the dark theme">
-<img src="docs/screens/808-light.jpg" width="180" alt="The same chat in the light theme">
+<img src="docs/screens/808-chat.jpg" width="180" alt="A chat with a video and a sticker">
+<img src="docs/screens/808-emoji.jpg" width="180" alt="The emoji panel">
+<img src="docs/screens/808-stickers.jpg" width="180" alt="Trending sticker packs">
 </p>
 
 Made for all Symbian^3, Anna and Belle phones: N8, C7, C6-01, E7, E6, X7, 500, 603, 700, 701 and 808.
