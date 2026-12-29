@@ -72,7 +72,9 @@ CLoopback::~CLoopback()
         iIn->Stop();
         delete iIn;
     }
+#ifndef TG_NO_ROUTING
     delete iRoute;
+#endif
     if (iOut) {
         iOut->Stop();
         delete iOut;
@@ -234,6 +236,7 @@ void CLoopback::MaoscOpenComplete(TInt aError)
     if (err != KErrNone)
         iLastError = err;
     iOut->SetVolume(iOut->MaxVolume() * iVolume / 100);
+#ifndef TG_NO_ROUTING
     if (!iRoute) {
         /* play through the loudspeaker, not the earpiece */
         TRAPD(rerr, iRoute = CAudioOutput::NewL(*iOut));
@@ -242,6 +245,7 @@ void CLoopback::MaoscOpenComplete(TInt aError)
         }
         iRouted = (rerr == KErrNone) ? 1 : rerr;
     }
+#endif
     iOutOpen = ETrue;
     WriteNext();
     if (!iInOpened) {

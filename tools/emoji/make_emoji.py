@@ -17,7 +17,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache")
 OUT = os.path.join(HERE, "..", "..", "pys60", "assets")
 URL = "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/%s.png"
-BACKGROUNDS = {"w": 0xFFFFFF, "o": 0xE3FBC8, "b": 0x3390EC, "c": 0xC9DDEC, "t": 0x25303A}
+BACKGROUNDS = {"w": 0xFFFFFF, "o": 0xE3FBC8, "b": 0x3390EC, "c": 0xC9DDEC, "t": 0x25303A,
+               # the dark theme: page, card / incoming bubble, outgoing bubble, chat background
+               "p": 0x101113, "s": 0x23272C, "n": 0x1F5F9F, "d": 0x0B0C0D}
 COLS = 20
 
 
@@ -91,7 +93,7 @@ def main():
         images.append(im)
     os.makedirs(OUT, exist_ok=True)
     rows = (len(images) + COLS - 1) // COLS
-    for size, bgs in ((16, "wobt"), (40, "c")):
+    for size, bgs in ((16, "wobtpsn"), (40, "cd")):
         for bg in bgs:
             c = BACKGROUNDS[bg]
             sheet = Image.new("RGB", (COLS * size, rows * size),

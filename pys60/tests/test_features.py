@@ -222,6 +222,19 @@ assert u"Copy link" in items[-1], items[-1]
 app.chat_key = "u42"
 app.message_menu(dict(m, key="u42"))
 assert u"Copy link" not in items[-1]
+assert u"React" in items[-1], items[-1]
+# Saved Messages: reactions are Premium-only tags, so React shows for Premium accounts only
+old_me = app.client.me
+app.client.me = 77
+app.chat_key = "u77"
+for prem in (0, 1):
+    app.client.add_user({"_": "user", "id": 77, "self": True, "first_name": "Me", "premium": prem})
+    app.message_menu(dict(m, key="u77"))
+    assert (u"React" in items[-1]) == prem, (prem, items[-1])
+app.client.me = old_me
+app.chat_key = "u42"
+assert retrotele.err_msg(retrotele.RpcError(403, "PREMIUM_ACCOUNT_REQUIRED")) == \
+    u"This needs Telegram Premium."
 appuifw.popup_menu = popup_menu
 
 md = os.path.join(TMP, "media") + os.sep
@@ -311,6 +324,22 @@ popups[:] = [5]
 app.pick_background()
 assert app.chat_bg() == 5 and app.cfg.get("chat_bg") == "5"
 print "background OK"
+
+# ================================================================ text size
+assert app.text_size() == 0
+popups[:] = [2]
+app.pick_text_size()
+assert app.text_size() == 2 and app.cfg.get("text_size") == "2"
+popups[:] = [None]
+app.pick_text_size()
+assert app.text_size() == 2                          # cancelled: unchanged
+assert app.text_size_name(0) == u"15 (Normal)" and app.text_size_name(4) == u"8"
+assert tgui.text_line(u"abc", 4) == (10, 8)
+assert tgui.text_line(u"a " + unichr(tgui.SENT), 4) == (16, 13)     # room for the emoji
+for bad in ("9", "-1", "x"):
+    app.cfg.set("text_size", bad)
+    assert app.text_size() == 0
+print "text size OK"
 
 # ================================================================ 5. audio playlist
 import audio

@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.27.2"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.36.0"  # single source of truth: build_sis.sh reads this
 APP = u"RetroTele"
 
 _LOGFILE = None
@@ -90,6 +90,7 @@ from lang import tr
 import tgui
 import fileinfo
 import filepick
+import voice
 try:
     import apikey       # built-in api_id/api_hash (not in git; see build_sis.sh)
 except ImportError:
@@ -206,6 +207,7 @@ ERRORS = {
     "USER_IS_BLOCKED": u"You cannot write to this person.",
     "USER_PRIVACY_RESTRICTED": u"This person's privacy settings do not allow that.",
     "TOPIC_CLOSED": u"This topic is closed.",
+    "PREMIUM_ACCOUNT_REQUIRED": u"This needs Telegram Premium.",
 }
 
 
@@ -332,6 +334,7 @@ class PhoneNet:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         except:
             msg = err_text()
+            self.app.net_result(0)
             self.later(0, lambda on_err=on_err, msg=msg: on_err(msg))
             return
         self.socks.append(s)
@@ -339,6 +342,7 @@ class PhoneNet:
             del self.socks[0]
 
         def cb(res, self=self, s=s, on_ok=on_ok, on_err=on_err):
+            self.app.net_result(not is_err(res))
             if is_err(res):
                 self.app.safe(on_err, to_u(str(res[1])))
                 return
@@ -347,6 +351,7 @@ class PhoneNet:
             raw(s).connect((host, port), cb)
         except:
             msg = err_text()
+            self.app.net_result(0)
             self.later(0, lambda on_err=on_err, msg=msg: on_err(msg))
 
     def close_all(self):
@@ -375,6 +380,33 @@ def timegm(tt):
         m = m + 12
     days = 365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d - 719469
     return ((days * 24 + tt[3]) * 60 + tt[4]) * 60 + tt[5]
+
+
+class InlineEditor:
+    """The message box inside the chat: tgbox.pyd's editor over ChatView's bar, with the
+    methods of appuifw.Text that the message box uses."""
+    LINE_H = 19
+
+    def __init__(self, text):
+        import tgbox
+        self.mod = tgbox
+        self.box = tgbox.open(to_u(text).replace(u"\n", u"\u2029"), tgui.PAPER, tgui.TEXT)
+
+    def poll(self, w, h):
+        """Places the box on a w x h canvas: (text lines shown, centre key pressed)."""
+        return self.mod.poll(self.box, 16, h - 10, w - 60, self.LINE_H)
+
+    def get(self):
+        return self.mod.get(self.box)
+
+    def add(self, text):
+        self.mod.add(self.box, to_u(text).replace(u"\n", u"\u2029"))
+
+    def close(self):
+        box = self.box
+        self.box = None
+        if box is not None:
+            self.mod.close(box)
 
 
 def local_offset(server_now):
@@ -423,6 +455,7 @@ class App:
         tgcrypto.load_seed(self.dir + "seed.bin")
         self.cfg = tgclient.Store(self.dir + "settings.txt")
         lang.load(self.cfg.get("lang", "en"))
+        tgui.set_theme(self.cfg.get("theme", "dark") != "light")
         self.store = tgclient.Store(self.dir + "session.txt")
         self.schema = None
         self.client = None
@@ -442,12 +475,15 @@ class App:
         self.rows_cache = {}
         self.chat_key = None
         self.reply_to = 0
+        self.editing = None
         self.upload = None
         self.queue = None
         self.picker = None
         self.is_online = 0
         self.busy = u""
         self.apo = None
+        self.ap_id = None         # access point in use
+        self.net_fails = 0        # connects failed in a row, see net_result
         self.tz = local_offset(time.time())   # India: +19800, from the phone's clock
         self.note_mode = None     # None, "voice" or "video": the next pick is a note
         self.clipboard = u""        # last text copied (PyS60 has no system clipboard)
@@ -481,6 +517,7 @@ class App:
         except:
             mdir = self.dir
         self.media = tgui.Media(self, mdir)
+        self.voice = voice.Player(self)
         self.chat_view = None
         self.list_view = tgui.ChatListView(self)
         self.view = None
@@ -585,6 +622,7 @@ class App:
         return m
 
     def set_screen(self, mode):
+        self.close_inline(1)        # another screen (a call, say) took over: keep the text
         boot_log("screen %s (%s)" % (self.screen, mode))
         try:
             appuifw.app.screen = mode
@@ -640,30 +678,184 @@ class App:
 
     # ---------------------------------------------------------- start-up
 
-    def setup_ap(self, force=0):
-        apid = self.cfg.get("apid")
-        if force or apid is None:
-            try:
-                apid = socket.select_access_point()
-            except:
-                apid = None
-            if apid is None:
-                return 0
-            self.cfg.set("apid", int(apid))
-            self.cfg.save()
+    def ap_names(self):
+        """{access point id: name} of the phone's access points."""
+        out = {}
         try:
-            self.apo = socket.access_point(int(apid))
-            socket.set_default_access_point(self.apo)
-            try:
-                self.apo.start()
-            except:
-                boot_log("ap start: " + str(sys.exc_info()[1]))
+            for a in socket.access_points():
+                out[int(a["iapid"])] = to_u(a["name"])
+        except:
+            self.log("access points: " + str(sys.exc_info()[1]))
+        return out
+
+    def ap_name(self, apid):
+        if apid is None:
+            return tr(u"None")
+        return self.ap_names().get(apid) or u"?"
+
+    def ap_get(self, name):
+        """Access point stored as "apid" (first choice) or "apid2" (backup), or None."""
+        try:
+            return int(self.cfg.get(name))
+        except:
+            return None
+
+    def ap_set(self, name, apid):
+        self.cfg.set(name, apid)
+        self.cfg.save()
+
+    def pick_ap(self):
+        try:
+            apid = socket.select_access_point()
+        except:
+            apid = None
+        if apid is None:
+            return None
+        return int(apid)
+
+    def setup_ap(self):
+        """At start: the first choice, or the backup when that one does not start."""
+        first = self.ap_get("apid")
+        names = self.ap_names()
+        if first is not None and names and not names.has_key(first):
+            first = None                    # it was deleted on the phone
+        if first is None:
+            first = self.pick_ap()
+            if first is None:
+                return 0
+            self.ap_set("apid", first)
+            if self.ap_get("apid2") is None and appuifw.query(
+                    tr(u"Add a backup network for when the first one fails?"), "query"):
+                self.ap_set("apid2", self.pick_ap())
+        elif self.cfg.get("ap_ask") == "1":
+            first = self.pick_ap() or first
+        if self.start_ap(first):
             return 1
+        other = self.ap_other(first)
+        if other is not None:
+            self.start_ap(other)
+        return self.apo is not None         # connecting is tried again later either way
+
+    def ap_other(self, apid):
+        """The access point to try after apid failed, None without a backup."""
+        for name in ("apid", "apid2"):
+            other = self.ap_get(name)
+            if other is not None and other != apid:
+                if name == "apid" and self.ap_get("apid2") is None:
+                    return None             # one network only: never leave it by itself
+                return other
+        return None
+
+    def start_ap(self, apid):
+        """Makes apid the network of all new sockets; 1 when it started (blocks 1-2 s)."""
+        try:
+            apo = socket.access_point(apid)
+            socket.set_default_access_point(apo)
         except:
             self.log("access point: " + str(sys.exc_info()[1]))
-            self.cfg.set("apid", None)
-            self.cfg.save()
             return 0
+        self.apo = apo
+        self.ap_id = apid
+        self.net_fails = 0
+        try:
+            apo.start()
+        except:
+            boot_log("ap %d start: %s" % (apid, sys.exc_info()[1]))
+            return 0
+        boot_log("ap %d started" % apid)
+        return 1
+
+    def switch_ap(self, apid):
+        """Moves the running app to another access point, no restart needed."""
+        if self.client is not None and self.client.call_busy():
+            return 0
+        old = self.apo
+        live = []
+        if self.client is not None:
+            for sess in self.client.sessions.values():
+                if sess.state in ("connecting", "dh", "ready"):
+                    sess.backoff = 1
+                    live.append(sess)
+        for sess in live:
+            sess.drop("network changed")    # connects again by itself in 1 s
+        if old is not None:
+            try:
+                old.stop()
+            except:
+                boot_log("ap stop: " + str(sys.exc_info()[1]))
+        ok = self.start_ap(apid)
+        if ok:
+            self.show_toast(tr(u"Connection"), tr(u"Now on: %s") % self.ap_name(apid))
+        return ok
+
+    def net_result(self, ok):
+        """Every connect reports here: after 3 failures in a row the other access point
+        (first choice or backup) is used."""
+        if ok:
+            self.net_fails = 0
+            return
+        self.net_fails = self.net_fails + 1
+        if self.net_fails == 3:
+            self.net.later(0, self.ap_failed)
+
+    def ap_failed(self):
+        self.net_fails = 0
+        other = self.ap_other(self.ap_id)
+        if other is not None:
+            self.log("network: ap %s fails, trying ap %d" % (self.ap_id, other))
+            self.switch_ap(other)
+
+    def connection(self):
+        """Options > Connection: first choice, backup, ask at start, switch now."""
+        self.screen = "connection"
+        self.set_screen("large")
+        self.view = tgui.ConnectionView(self)
+        self.view.show()
+        appuifw.app.menu = [(tr(u"Change"), self.view.choose), (tr(u"Back"), self.close_connection)]
+        tgui.right_key(self.close_connection)
+
+    def close_connection(self):
+        if self.client is not None and self.client.logged_in():
+            self.show_chats()
+        else:
+            self.show_welcome()
+
+    def connection_rows(self):
+        ask = tr(u"Off")
+        if self.cfg.get("ap_ask") == "1":
+            ask = tr(u"On")
+        return [(tr(u"First choice"), self.ap_name(self.ap_get("apid"))),
+                (tr(u"Backup"), self.ap_name(self.ap_get("apid2"))),
+                (tr(u"Ask every time"), ask),
+                (tr(u"Connect now with..."), tr(u"Now on: %s") % self.ap_name(self.ap_id))]
+
+    def connection_pick(self, i):
+        if i == 2:
+            if self.cfg.get("ap_ask") == "1":
+                self.ap_set("ap_ask", "0")
+            else:
+                self.ap_set("ap_ask", "1")
+            return
+        if i == 1 and self.ap_get("apid2") is not None:
+            j = appuifw.popup_menu([tr(u"Change"), tr(u"None")], tr(u"Backup"))
+            if j == 1:
+                self.ap_set("apid2", None)
+            if j != 0:
+                return
+        apid = self.pick_ap()
+        if apid is None:
+            return
+        if i == 1:
+            self.ap_set("apid2", apid)
+            return
+        if i == 0:
+            self.ap_set("apid", apid)
+        if apid == self.ap_id:
+            return
+        if self.client is not None and self.client.call_busy():
+            appuifw.note(tr(u"End the call first."), "info")
+        elif not self.switch_ap(apid):
+            appuifw.note(tr(u"Could not connect with this network."), "error")
 
     def api_key(self):
         """(api_id, api_hash): your own key from Settings, else the built-in one."""
@@ -714,6 +906,10 @@ class App:
             boot_log("focus: handler installed")
         except:
             self.log("focus handler: " + str(sys.exc_info()[1]))
+        if self.cfg.get("inline") == "try":
+            self.log("inline editor: the last run ended while opening it, using the old box")
+            self.cfg.set("inline", "off")
+            self.cfg.save()
         while not self.api_key()[0]:
             if not self.ask_api():
                 if appuifw.query(u"RetroTele cannot work without api_id. Exit?", "query"):
@@ -721,15 +917,10 @@ class App:
                     return
         self.status(tr(u"Connecting to the network..."))
         if not self.setup_ap():
-            appuifw.note(u"No access point chosen. Options > Settings > Access point.",
+            appuifw.note(u"No access point chosen. Options > Settings > Connection.",
                          "error")
         self.client = tgclient.Client(self.net, self.schema, self, self.store,
                                       self.api_key()[0], self.api_key()[1], to_b(VERSION))
-        try:
-            import sysinfo
-            self.client.device = tgclient.phone_names(str(sysinfo.sw_version()), tgui.TOUCH[0])
-        except:
-            pass
         # the integrity check is cheap with the compiled crypto module, so it
         # is on by default then; without it fast mode skips it
         default = "0"
@@ -771,12 +962,14 @@ class App:
                             (tr(u"Log in with phone number"), self.login_phone),
                             (tr(u"Settings"), self.settings),
                             (tr(u"Exit"), self.exit)]
-        appuifw.app.exit_key_handler = self.exit
+        tgui.right_key(self.exit, u"Exit")
         self.done_wait()
 
     def login_qr(self):
         """Shows a QR code; scan it in the official app: Settings > Devices >
         Link Desktop Device. No code to type, but the 2FA password is still asked."""
+        if not self.may_log_in():
+            return
         self.qr_gen = self.qr_gen + 1
         self.screen = "qr"
         self.set_screen("large")
@@ -784,7 +977,7 @@ class App:
         self.view.show()
         appuifw.app.menu = [(tr(u"Log in with phone number"), self.login_phone),
                             (tr(u"Back"), self.show_welcome)]
-        appuifw.app.exit_key_handler = self.show_welcome
+        tgui.right_key(self.show_welcome)
         self.qr_fetch()
 
     def qr_fetch(self):
@@ -828,7 +1021,14 @@ class App:
         self.view.set_code(None, err_msg(e))
         self.qr_next(5)
 
+    def may_log_in(self):
+        """Not while starting (the start screen takes keys too) and not when logged in:
+        Telegram drops the session of a phone that asks for a new login."""
+        return self.client is not None and not self.client.logged_in()
+
     def login_phone(self):
+        if not self.may_log_in():
+            return
         self.qr_gen = self.qr_gen + 1
         self.screen = "login"
         phone = appuifw.query(tr(u"Phone number with country code"), "text",
@@ -1042,6 +1242,8 @@ class App:
             if have.has_key(title.lower()):
                 continue
             have[title.lower()] = 1
+            if not tgui.prep(title).strip():     # only emoji we have no picture for
+                title = tr(u"Folder")
             tabs.append((title, ("folder", f)))
         for t in BUILTIN_TABS:
             if not have.has_key(t[0].lower()):
@@ -1195,13 +1397,13 @@ class App:
 
     def archived_opened(self):
         self.update_list_menu()
-        appuifw.app.exit_key_handler = self.list_view.close_archived
+        tgui.right_key(self.list_view.close_archived)
         if self.archived is None:
             self.client.get_dialogs(self.got_archived, self.load_failed, 25, None, 1)
 
     def archived_closed(self):
         self.update_list_menu()
-        appuifw.app.exit_key_handler = self.exit
+        tgui.right_key(self.exit, u"Exit")
 
     def dialogs_changed(self):
         self.rows_cache = {}
@@ -1313,7 +1515,7 @@ class App:
         self.view = self.list_view
         self.view.show()
         self.update_list_menu()
-        appuifw.app.exit_key_handler = self.exit
+        tgui.right_key(self.exit, u"Exit")
 
     def update_list_menu(self):
         if self.screen != "chats":
@@ -1322,14 +1524,14 @@ class App:
              (tr(u"Search chats"), self.search),
              (tr(u"New chat (@username)"), self.new_chat)]
         r = self.list_view.current()
-        if r is not None and not r.get("archived_row") and r["key"][0] == "u" and \
-                self.client.peer(r["key"]).get("phone"):
+        if r is not None and not r.get("archived_row") and self.can_phone(r["key"]):
             m.append((tr(u"Call %s") % one_line(self.client.short_name(r["key"]), 20),
                       lambda self=self, k=r["key"]: self.call_peer(k)))
         if self.upload is not None:
             m.append((tr(u"Cancel upload"), self.cancel_upload))
         m = m + [(tr(u"Mark all read"), self.mark_tab_read),
                  (tr(u"Refresh"), self.refresh_all),
+                 (tr(u"Connection"), self.connection),
                  (tr(u"Settings"), self.settings),
                  (tr(u"About"), self.about),
                  (tr(u"Exit"), self.exit)]
@@ -1466,6 +1668,13 @@ class App:
         self.client.mark_read(key, top)
         self.net.later(self.MARK_GAP, lambda self=self, rest=todo[1:], n=n: self.mark_next(rest, n))
 
+    def can_phone(self, key):
+        """A person with a visible number, and not yourself (Saved Messages)."""
+        if key[0] != "u":
+            return 0
+        p = self.client.peer(key)
+        return p.get("kind") != "self" and bool(p.get("phone"))
+
     def call_peer(self, key):
         p = self.client.peer(key)
         phone = p.get("phone")
@@ -1534,7 +1743,7 @@ class App:
         appuifw.app.menu = [(tr(u"Open topic"), self.open_topic_selected),
                             (tr(u"Refresh"), lambda self=self, k=key: self.show_topics(k)),
                             (tr(u"Back to chats"), self.back_to_chats)]
-        appuifw.app.exit_key_handler = self.back_to_chats
+        tgui.right_key(self.back_to_chats)
         if self.topic_rows and self.topic_rows[0].get("key") == key:
             self.topics_listbox()
         self.status(tr(u"Loading topics..."))
@@ -1603,7 +1812,7 @@ class App:
         self.chat_view = self.view
         self.view.show()
         self.update_chat_menu()
-        appuifw.app.exit_key_handler = self.back_to_chats
+        tgui.right_key(self.chat_back)
         self.reload_chat()
         self.load_pinned(key)
 
@@ -1654,25 +1863,29 @@ class App:
         if self.client.can_write(key):
             m.append((tr(u"Write message"), self.compose))
         m.append((tr(u"Reply to selected"), self.reply_selected))
+        m.append((tr(u"Selected message"), self.selected_menu))
         m.append((tr(u"Read selected message"), self.read_selected))
         m.append((tr(u"Search in chat"), self.search_chat))
         if self.pinned_msg(key) is not None:
             m.append((tr(u"Pinned message"), self.jump_pinned))
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
             m.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
-        if key[0] == "u" and self.client.peer(key).get("phone"):
+        if self.can_phone(key):
             m.append((tr(u"Call %s") % one_line(self.client.short_name(key), 20),
                       lambda self=self, k=key: self.call_peer(k)))
         if self.upload is not None:
             m.append((tr(u"Cancel upload"), self.cancel_upload))
         elif self.client.can_write(key):
             m.append((tr(u"Attach file"), self.attach_file))
+            if voice.native() is not None:
+                m.append((tr(u"Record voice message"), self.record_voice))
             m.append((tr(u"Send voice note"), lambda self=self: self.attach_file("voice")))
             m.append((tr(u"Send video note"), lambda self=self: self.attach_file("video")))
             m.append((tr(u"Send sticker"), self.pick_sticker_pack))
         m = m + [(tr(u"Load older messages"), self.load_older),
                  (tr(u"Jump to latest"), self.jump_latest),
                  (tr(u"View profile"), self.view_profile),
+                 (tr(u"Text size"), self.pick_text_size),
                  (tr(u"Refresh"), self.reload_chat)]
         p = self.client.peer(key)
         if key[0] == "h" and p.get("left"):
@@ -1931,6 +2144,13 @@ class App:
         if i is not None:
             acts[i]()
 
+    def selected_menu(self):
+        m = self.selected_message()
+        if m is None:
+            appuifw.note(tr(u"Select a message with up/down first."), "info")
+            return
+        self.message_menu(m)
+
     def message_menu(self, m):
         items = []
         acts = []
@@ -1944,6 +2164,9 @@ class App:
         if au and tgclient.audio_playable(au):
             items.insert(0, tr(u"Play audio"))
             acts.insert(0, lambda self=self, m=m: self.play_audio(m))
+        elif au and au.get("voice"):
+            items.insert(0, tr(u"Play voice message"))
+            acts.insert(0, lambda self=self, m=m: self.play_voice(m))
         elif au or video:
             label = tr(u"Play voice message")
             if video:
@@ -1984,7 +2207,10 @@ class App:
             acts.append(lambda self=self, m=m: self.save_file(m))
         items.append(tr(u"Read full message"))
         acts.append(lambda self=self, m=m: self.show_text(m))
-        if m["out"] and not m["service"] and not m["media"] and m["text"]:
+        # Telegram does not mark your own notes in Saved Messages as outgoing
+        me = "u%d" % (self.client.me or 0)
+        mine = m["out"] or (self.chat_key == me and m.get("from_key") == me and not m.get("fwd"))
+        if mine and not m["service"] and not m["media"] and m["text"]:
             items.append(tr(u"Edit"))
             acts.append(lambda self=self, m=m: self.compose(0, m))
         if not m["service"] or m["out"]:
@@ -2000,9 +2226,14 @@ class App:
         if self.chat_key and self.chat_key[0] == "h" and m["id"] > 0 and not m["service"]:
             items.append(tr(u"Copy link"))
             acts.append(lambda self=self, m=m: self.copy_link(m))
-        if m["id"] and not m["service"]:
+        # reactions in Saved Messages are tags, which only Premium accounts can add
+        if m["id"] and not m["service"] and (self.chat_key != me or
+                                             self.client.peer(me).get("premium")):
             items.append(tr(u"React"))
             acts.append(lambda self=self, m=m: self.react(m))
+        if tgui.DARK and isinstance(self.view, tgui.ChatView):
+            self.view.open_sheet(items, acts)
+            return
         i = appuifw.popup_menu(items)
         if i is not None:
             acts[i]()
@@ -2101,7 +2332,7 @@ class App:
             self.view = v
             v.show()
             appuifw.app.menu = [(u"Send reaction", v.choose), (tr(u"Back"), self.close_react)]
-            appuifw.app.exit_key_handler = self.close_react
+            tgui.right_key(self.close_react)
             self.log("react: strip shown, %d emoji" % len(v.emojis))
         except:
             self.log("react: " + err_text())
@@ -2147,7 +2378,7 @@ class App:
         self.view = v
         v.show()
         appuifw.app.menu = [(tr(u"Send sticker"), v.choose), (tr(u"Back"), self.close_react)]
-        appuifw.app.exit_key_handler = self.close_react
+        tgui.right_key(self.close_react)
 
     def send_sticker(self, sticker):
         key = self.chat_key
@@ -2191,7 +2422,15 @@ class App:
             self.log("react: picked %s for message %s" % (emoji, mid))
         else:
             self.log("react: picked remove for message %s" % mid)
+        before = [r.copy() for r in m.get("reactions") or []]
         self.apply_reaction(m, emoji)
+        shown = m["reactions"]
+
+        def failed(e, self=self, m=m, before=before, shown=shown):
+            if m.get("reactions") is shown:     # not replaced by a server update since
+                m["reactions"] = before
+            self.back_to_chat()
+            self.send_failed(e)
 
         def ok(res, self=self, m=m):
             self.done_wait()
@@ -2199,7 +2438,7 @@ class App:
                      len(m.get("reactions") or []))
             self.back_to_chat()
         self.status(tr(u"Reacting..."))
-        self.client.send_reaction(key, mid, emoji, ok, self.send_failed)
+        self.client.send_reaction(key, mid, emoji, ok, failed)
 
     def typing_changed(self, key):
         """Show the typing line at once, then redraw when it expires.
@@ -2285,12 +2524,8 @@ class App:
             n = n + 1
         return path, 0
 
-    def save_file(self, m):
-        """Save a video, document or voice note to Pictures/Videos/Sounds/Files."""
-        info = m.get("file")
-        if not info:
-            appuifw.note(tr(u"This message has no file to save."), "info")
-            return
+    def file_target(self, info):
+        """save_path() for a video, document or voice note."""
         name = to_u(info.get("name") or "")
         kind = "file"
         if info.get("voice") or fileinfo.is_audio(name):
@@ -2300,7 +2535,15 @@ class App:
         elif fileinfo.is_image(name):
             kind = "image"
         fallback = "file_" + str(info.get("id")) + "." + (info.get("ext") or "bin")
-        path, saved = self.save_path(info, kind, fallback)
+        return self.save_path(info, kind, fallback)
+
+    def save_file(self, m):
+        """Save a video, document or voice note to Pictures/Videos/Sounds/Files."""
+        info = m.get("file")
+        if not info:
+            appuifw.note(tr(u"This message has no file to save."), "info")
+            return
+        path, saved = self.file_target(info)
         if saved:
             appuifw.note(tr(u"Already saved:") + u"\n" + to_u(path), "info")
             return
@@ -2317,7 +2560,8 @@ class App:
             info = dict(info)
             info["name"] = ""
         path, saved = self.save_path(info, "image",
-                                     "photo_" + str(info.get("id")) + ".jpg")
+                                     time.strftime("photo_%Y-%m-%d_%H-%M-%S.jpg",
+                                                   time.gmtime(m["date"] + self.tz)))
         if saved:
             appuifw.note(tr(u"Already saved:") + u"\n" + to_u(path), "info")
             return
@@ -2343,8 +2587,8 @@ class App:
         if not info:
             appuifw.note(tr(u"This message has nothing to open."), "info")
             return
-        path = self.media_path(info)
-        if os.path.exists(path):
+        path, saved = self.file_target(info)
+        if saved:
             self.open_in_phone(path)
             return
         self.download_to(info, path, tr(u"Saved"), self.open_in_phone)
@@ -2362,7 +2606,7 @@ class App:
         except:
             self.log("open %s: %s" % (path, str(sys.exc_info()[1])))
         appuifw.note(u"No app on this phone opens that file.\nIt is saved in:\n" +
-                     to_u(self.media.folder), "info")
+                     to_u(path), "info")
 
     def download_to(self, info, path, title, then=None):
         """Download one file to path, with progress and a guard against saving it twice.
@@ -2440,8 +2684,114 @@ class App:
         self.done_wait()
         return wav
 
+    # ---------------------------------------------------------- voice messages
+
+    voice = None
+
+    def voice_look(self, id):
+        if self.voice is None:
+            return None
+        return self.voice.look(id)
+
+    def stop_voice(self):
+        if self.voice is not None:
+            self.voice.stop()
+
+    def play_voice(self, m):
+        """Play, pause or go on with a voice message, inside the chat."""
+        info = m["audio"]
+        if voice.native() is None and info["ext"] in ("ogg", "opus", "oga"):
+            self.open_media(m)           # no decoder: the phone may have a player for it
+            return
+        self.voice.toggle(info, self.media_path(info))
+
+    def fetch_voice(self, info, path):
+        """Download for the voice player."""
+        if not hasattr(self, "downloads"):
+            self.downloads = {}
+        if self.downloads.has_key(info["id"]):
+            return                       # on its way since an earlier press
+        self.downloads[info["id"]] = 1
+        self.keep_awake()
+
+        def ok(p, self=self, info=info):
+            del self.downloads[info["id"]]
+            self.voice.fetched(info, p)
+
+        def fail(e, self=self, info=info):
+            if self.downloads.has_key(info["id"]):
+                del self.downloads[info["id"]]
+            if self.voice.id == info["id"]:
+                self.voice.stop()
+            self.load_failed(e)
+        self.client.download(info, path, ok, fail, lambda done: None)
+
+    def record_voice(self):
+        key = self.chat_key
+        if key is None or not self.client.can_write(key):
+            return
+        if self.upload is not None:
+            appuifw.note(tr(u"An upload is already running."), "info")
+            return
+        self.stop_voice()
+        v = tgui.RecordView(self, key)
+        if not v.start():
+            v.close()
+            self.show_toast(tr(u"Voice message"), tr(u"The microphone is not available."))
+            return
+        self.show_recorder(v)
+
+    recorder = None              # a recording a call interrupted
+
+    def show_recorder(self, v):
+        self.recorder = None
+        if v.state == "send":
+            v.state = "review"           # a call came first: ask again
+        self.screen = "record"
+        self.set_screen("large")
+        self.view = v
+        v.show()
+        tgui.right_key(self.discard_recording, u"Discard")
+        self.record_menu()
+
+    def record_menu(self):
+        v = self.view
+        if not isinstance(v, tgui.RecordView):
+            return
+        if v.state == "rec":
+            appuifw.app.menu = [(tr(u"Stop"), v.finish), (tr(u"Cancel"), self.close_recorder)]
+        else:
+            appuifw.app.menu = [(tr(u"Send"), v.send), (tr(u"Listen"), v.listen),
+                                (tr(u"Discard"), self.discard_recording)]
+
+    def discard_recording(self):
+        v = self.view
+        if (isinstance(v, tgui.RecordView) and v.state != "rec" and
+                not appuifw.query(tr(u"Discard this voice message?"), "query")):
+            return
+        if self.view is v:               # it may have been sent while the question was open
+            self.close_recorder()
+
+    def close_recorder(self, keep=0):
+        v = self.view
+        if isinstance(v, tgui.RecordView):
+            v.close(keep)
+            self.back_to_chat()
+
+    def send_voice(self, v):
+        """The recording is ready: back to the chat, it uploads from there."""
+        if self.view is not v:
+            return
+        self.close_recorder(1)
+        name = tr(u"Voice message")
+        size = int(os.path.getsize(v.ogg))
+        self.queue = {"items": [(to_u(v.ogg), name, size)], "i": 0, "caption": u"",
+                      "key": v.chat, "sent": 0, "note": "voice", "temp": v.ogg}
+        self.next_upload()
+
     def play_audio(self, m):
         info = m["audio"]
+        self.stop_voice()
         if not tgclient.audio_playable(info):
             appuifw.note(u"This is an Opus/OGG recording, and the Opus decoder "
                          u"(tgopusdec) isn't installed. You can still save it to the "
@@ -2518,7 +2868,7 @@ class App:
             menu = menu + [(tr(u"Next track"), lambda self=self: self.play_step(1)),
                            (tr(u"Previous track"), lambda self=self: self.play_step(-1))]
         appuifw.app.menu = menu + [(tr(u"Back"), self.close_player)]
-        appuifw.app.exit_key_handler = self.close_player
+        tgui.right_key(self.close_player)
         v.start()
 
     def playlist(self):
@@ -2558,7 +2908,7 @@ class App:
         self.view = tgui.PhotoView(self, info)
         self.view.show()
         appuifw.app.menu = [(tr(u"Back"), self.back_to_chat)]
-        appuifw.app.exit_key_handler = self.back_to_chat
+        tgui.right_key(self.back_to_chat)
         if not os.path.exists(self.media.path(info)):
             def ok(path, self=self, info=info):
                 v = self.view
@@ -2607,7 +2957,7 @@ class App:
             menu.append((tr(u"Reply"), lambda self=self, m=m: self.compose(m["id"])))
         menu.append((tr(u"Back"), self.back_to_chat))
         appuifw.app.menu = menu
-        appuifw.app.exit_key_handler = self.back_to_chat
+        tgui.right_key(self.back_to_chat)
 
     # ---------------------------------------------------------- polls and bot buttons
 
@@ -2655,7 +3005,7 @@ class App:
             menu.append((tr(u"Vote"), lambda self=self, m=m: self.vote_poll(m)))
         menu.append((tr(u"Back"), self.back_to_chat))
         appuifw.app.menu = menu
-        appuifw.app.exit_key_handler = self.back_to_chat
+        tgui.right_key(self.back_to_chat)
 
     def vote_poll(self, m):
         p = m["poll"]
@@ -2768,7 +3118,7 @@ class App:
         menu = [(tr(u"Send message"), self.back_to_chat)]
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
             menu.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
-        if key[0] == "u" and self.client.peer(key).get("phone"):
+        if self.can_phone(key):
             menu.append((tr(u"Call %s") % one_line(self.client.short_name(key), 20),
                          lambda self=self, k=key: self.call_peer(k)))
         d = self.dialog_for(key)
@@ -2779,7 +3129,7 @@ class App:
                 menu.append((tr(u"Mute"), lambda self=self, k=key: self.mute(k, 1)))
         menu.append((tr(u"Back"), self.back_to_chat))
         appuifw.app.menu = menu
-        appuifw.app.exit_key_handler = self.back_to_chat
+        tgui.right_key(self.back_to_chat)
 
         def got(full, self=self, v=v):
             v.full = full
@@ -2821,13 +3171,22 @@ class App:
         if cv is None or cv.key_ != self.chat_key:
             cv = tgui.ChatView(self, self.chat_key)
             self.chat_view = cv
+        cv.sheet = None
         self.view = cv
         self.view.show()
         self.update_chat_menu()
-        appuifw.app.exit_key_handler = self.back_to_chats
+        tgui.right_key(self.chat_back)
+
+    def chat_back(self):
+        """The right key in a chat: closes the message menu first."""
+        if isinstance(self.view, tgui.ChatView) and self.view.sheet is not None:
+            self.view.close_sheet()
+            return
+        self.back_to_chats()
 
     def back_to_chats(self):
         self.media.drop_jobs()
+        self.stop_voice()
         self.chat_view = None
         if self.topic is not None and self.screen != "topics":
             self.show_topics(self.topic["key"])     # a topic goes back to its list
@@ -2843,6 +3202,11 @@ class App:
         self.reply_to = reply_to
         self.editing = editing
         self.screen = "compose"
+        text = self.drafts.get(key, u"")
+        if editing is not None:
+            text = to_u(editing["text"])
+        if self.open_inline(text):
+            return
         self.set_screen("normal")
         title = u"To " + one_line(self.client.short_name(key), 24)
         if reply_to:
@@ -2864,12 +3228,131 @@ class App:
         if not editing:
             self.client.set_typing(key)
             self.net.later(4, self.keep_typing)
-        menu = [(tr(u"Send"), self.send_now), (tr(u"Input language (pencil key)"), self.typing_language),
-                (tr(u"Cancel"), self.cancel_compose)]
+        self.compose_menu()
+        tgui.right_key(self.cancel_compose)
+
+    inline = None        # InlineEditor while typing inside the chat
+
+    def open_inline(self, text):
+        """Types inside the chat; 0 when tgbox.pyd is missing or does not work here."""
+        cv = self.view
+        if not isinstance(cv, tgui.ChatView) or self.cfg.get("inline") == "off":
+            return 0
+        self.set_screen("large")
+        proven = self.cfg.get("inline") == "ok"
+        if not proven:
+            self.cfg.set("inline", "try")   # still "try" at the next start: it crashed
+            self.cfg.save()
+        ed = None
+        try:
+            ed = InlineEditor(text)
+            w, h = cv.size()
+            cv.edit_lines = ed.poll(w, h)[0]
+        except:
+            self.log("inline editor: " + err_text())
+            cv.edit_lines = 0
+            if ed is not None:
+                ed.close()
+            self.cfg.set("inline", None)
+            self.cfg.save()
+            return 0
+        self.inline = ed
+        self.editor = ed
+        cv.draw()
+        if self.editing is None:
+            self.client.set_typing(self.chat_key)
+            self.net.later(4, self.keep_typing)
+        self.compose_menu()
+        tgui.right_key(self.cancel_compose)
+        self.net.later(0.2, lambda self=self, ed=ed, p=proven: self.poll_inline(ed, p))
+        return 1
+
+    def poll_inline(self, ed, proven):
+        """Five times a second while typing: grows the bar and sees the centre key."""
+        if self.inline is not ed:
+            return
+        cv = self.view
+        w, h = cv.size()
+        lines, send = ed.poll(w, h)
+        if not proven:
+            self.cfg.set("inline", "ok")
+            self.cfg.save()
+        if lines != cv.edit_lines:
+            cv.edit_lines = lines
+            cv.draw()
+        self.net.later(0.2, lambda self=self, ed=ed: self.poll_inline(ed, 1))
+        if send:
+            self.send_now()
+
+    def close_inline(self, keep=0):
+        """Removes the box from the chat; keep=1 stores an unsent text as the draft."""
+        ed = self.inline
+        if ed is None:
+            return
+        self.inline = None
+        if keep and self.editing is None and self.chat_key is not None:
+            text = ed.get().strip()
+            if text:
+                self.drafts[self.chat_key] = text
+        if self.chat_view is not None:
+            self.chat_view.edit_lines = 0
+        if self.view is not None:
+            self.view.edit_lines = 0
+        ed.close()
+
+    def compose_title(self):
+        """What the chat header says under the name while typing, u"" for nothing special."""
+        if self.editing is not None:
+            return tr(u"Edit message")
+        if self.reply_to:
+            q = self.quote_for(self.chat_key, self.reply_to)
+            return tr(u"Reply to %s") % one_line(q[0], 20)
+        return u""
+
+    def compose_menu(self):
+        il = (tr(u"Input language (pencil key)"), self.typing_language)
+        cur = self.input_language()
+        if cur is not None:
+            il = (tr(u"Input language") + u": " + cur, self.pick_input_language)
+        menu = [(tr(u"Send"), self.send_now), il, (tr(u"Cancel"), self.cancel_compose)]
         if self.clipboard:
             menu.insert(0, (tr(u"Paste"), self.paste))
         appuifw.app.menu = menu
-        appuifw.app.exit_key_handler = self.cancel_compose
+
+    input_langs = None
+
+    def input_language(self):
+        """Name of the phone's writing language, None without tglang.pyd (native)."""
+        try:
+            import tglang
+            if self.input_langs is None:
+                self.input_langs = tglang.languages()
+            code = tglang.get()
+        except:
+            self.log("input language: " + err_text())
+            return None
+        for c, name in self.input_langs:
+            if c == code:
+                return name
+        return u"?"
+
+    def pick_input_language(self):
+        """The input languages installed on the phone. Picking one is phone-wide, like
+        the pencil key's Input language; the message box follows at once."""
+        import tglang
+        names = []
+        for c, name in self.input_langs:
+            names.append(name)
+        i = appuifw.popup_menu(names, tr(u"Input language"))
+        if i is not None and i >= 0:
+            try:
+                tglang.set(self.input_langs[i][0])
+            except:
+                self.log("input language: " + err_text())
+                appuifw.note(tr(u"Could not change the input language."), "error")
+        if self.inline is None:
+            appuifw.app.body = self.editor   # the list can leave the editor unfocused
+        self.compose_menu()
 
     def keep_typing(self):
         """messages.setTyping runs out after a few seconds, so renew it while the
@@ -2892,6 +3375,9 @@ class App:
             cur = self.editor.get()
         except:
             cur = u""
+        if self.inline is not None:
+            self.editor.add(self.clipboard)
+            return
         self.editor.set(cur + self.clipboard)
 
     def typing_language(self):
@@ -2910,7 +3396,8 @@ class App:
             except:
                 pass
         try:
-            appuifw.app.body = self.editor   # the dialog can leave the editor unfocused
+            if self.inline is None:
+                appuifw.app.body = self.editor   # the dialog can leave the editor unfocused
         except:
             pass
 
@@ -2918,6 +3405,7 @@ class App:
         if self.chat_key is not None:
             self.client.set_typing(self.chat_key, 1)
         text = self.editor.get().strip()
+        self.close_inline()
         if getattr(self, "editing", None) is not None:
             self.editing = None
             self.back_to_chat()
@@ -2935,6 +3423,7 @@ class App:
         if not text:
             appuifw.note(tr(u"Type a message first."), "info")
             return
+        self.close_inline()
         key = self.chat_key
         reply_to = self.reply_to
         editing = getattr(self, "editing", None)
@@ -3130,12 +3619,18 @@ class App:
                 self.next_upload()
                 return
         self.queue = None
+        self.drop_recording(q)
         self.done_wait()
         if q is not None and q["sent"] > 1:
             self.show_toast(u"Sent %d files" % q["sent"], u"")
         else:
             self.show_toast(tr(u"Sent"), one_line(name, 40))
         self.update_menu_for_upload()
+
+    def drop_recording(self, q):
+        """The file of a recorded voice message is not needed after its upload."""
+        if q is not None and q.get("temp"):
+            voice.remove(q["temp"])
 
     def upload_failed(self, e):
         self.upload = None
@@ -3147,6 +3642,13 @@ class App:
                 self.next_upload()
                 return
             self.queue = None
+        elif q is not None and q.get("temp"):
+            # a recording exists nowhere else: offer it again before it is gone
+            if appuifw.query(tr(u"Not sent:") + u" " + err_msg(e) + u" " + tr(u"Try again?"), "query"):
+                self.next_upload()
+                return
+            self.queue = None
+            self.drop_recording(q)
         else:
             self.queue = None
             appuifw.note(tr(u"Not sent:") + u" " + err_msg(e), "error")
@@ -3159,6 +3661,7 @@ class App:
         if u["h"] is not None:
             u["h"].cancel()
         self.upload = None
+        self.drop_recording(self.queue)
         self.queue = None
         self.done_wait()
         self.show_toast(tr(u"Upload cancelled"), one_line(u["name"], 40))
@@ -3313,7 +3816,7 @@ class App:
         self.pending_sig = []
         iap = 0
         try:
-            iap = int(self.cfg.get("apid") or 0)
+            iap = int(self.ap_id or self.cfg.get("apid") or 0)
         except:
             iap = 0
         if self.client.call_version == "7.0.0":
@@ -3704,7 +4207,12 @@ class App:
         if self.screen != "call":
             if isinstance(self.view, tgui.PlayerView):
                 self.view.close()
+            self.stop_voice()
             self.call_return = self.screen
+            if isinstance(self.view, tgui.RecordView):
+                self.recorder = self.view        # the call needs the microphone; the
+                self.recorder.finish()           # recording waits until it is over
+                self.call_return = "record"
             self.screen = "call"
             self.set_screen("large")
             self.view = tgui.CallView(self)
@@ -3739,10 +4247,10 @@ class App:
         st = cs["state"]
         if st == "incoming":
             appuifw.app.menu = [(tr(u"Accept"), self.call_primary), (tr(u"Decline"), self.call_hangup)]
-            appuifw.app.exit_key_handler = self.call_hangup
+            tgui.right_key(self.call_hangup, u"Decline")
         elif st == "ended":
             appuifw.app.menu = [(tr(u"Close"), self.close_call)]
-            appuifw.app.exit_key_handler = self.close_call
+            tgui.right_key(self.close_call)
         else:
             m = []
             if st == "connected" and self.call_audio is not None:
@@ -3774,7 +4282,7 @@ class App:
                         m.append((tr(u"Turn video on"), self.call_toggle_video))
             m.append((tr(u"Hang up"), self.call_hangup))
             appuifw.app.menu = m
-            appuifw.app.exit_key_handler = self.call_exit_key
+            tgui.right_key(self.call_exit_key, u"Hang up")
 
     def call_exit_key(self):
         """Right softkey during a connected call. On some S60 builds it also fires when Cancel/Back
@@ -3962,7 +4470,9 @@ class App:
             return
         self.call_timer = 0
         ret = self.call_return
-        if ret == "chat" and self.chat_key is not None:
+        if ret == "record" and self.recorder is not None and self.recorder.open:
+            self.show_recorder(self.recorder)
+        elif ret in ("chat", "record", "compose") and self.chat_key is not None:
             self.back_to_chat()
         elif ret == "profile" and self.chat_key is not None:
             self.view_profile()
@@ -3976,7 +4486,7 @@ class App:
         # only a chat on screen in front counts as read: in the background the message
         # stays unread and its notification is shown
         viewing = (self.focused and key == self.chat_key and
-                   self.screen in ("chat", "text", "compose", "filepick", "poll"))
+                   self.screen in ("chat", "text", "compose", "filepick", "poll", "record"))
         if viewing and not msg["out"]:
             self.client.mark_read(key, msg["id"])
         d = self.dialog_for(key)
@@ -4177,9 +4687,11 @@ class App:
         mb = [u"Mic boost in calls: off", u"Mic boost in calls: normal", u"Mic boost in calls: high"][self.mic_boost()]
         nm = [tr(u"Notifications: off"), tr(u"Notifications: banner"),
               tr(u"Notifications: system popup")][self.notify_mode()]
-        items = [tr(u"Access point"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
+        items = [tr(u"Connection"), tr(u"Telegram API key"), tr(u"Log out"), tr(u"Show data folder"), ap, fm, mb,
                  nm, tr(u"Language"), tr(u"Clear cache"), tr(u"Chat background"),
-                 tr(u"Auto-answer calls")]
+                 tr(u"Auto-answer calls"),
+                 tr(u"Text size") + u": " + self.text_size_name(self.text_size()),
+                 tr(u"Theme") + u": " + tr((tgui.DARK and u"Dark") or u"Light")]
         return items
 
     def settings(self):
@@ -4195,8 +4707,7 @@ class App:
         if tgcrypto.NATIVE:
             default = "1"
         if i == 0:
-            if self.setup_ap(1):
-                appuifw.note(u"Saved. Restart RetroTele to use the new access point.", "info")
+            self.connection()
         elif i == 1:
             j = 0
             if apikey is not None:
@@ -4260,6 +4771,15 @@ class App:
             self.pick_background()
         elif i == 11:
             self.aa_settings()
+        elif i == 12:
+            self.pick_text_size()
+        elif i == 13:
+            j = appuifw.popup_menu([tr(u"Dark"), tr(u"Light")], tr(u"Theme"))
+            if j is not None and j >= 0:
+                self.cfg.set("theme", ("dark", "light")[j])
+                self.cfg.save()
+                tgui.set_theme(j == 0)
+                self.redraw()
         elif i == 4:
             if self.auto_photos():
                 self.cfg.set("auto_photos", "0")
@@ -4278,9 +4798,39 @@ class App:
         names = []
         for b in tgui.CHAT_BACKGROUNDS:
             names.append(tr(b[0]))
+        if tgui.DARK:
+            names[0] = tr(u"Dark")
         j = appuifw.popup_menu(names, tr(u"Chat background"))
         if j is not None and j >= 0:
             self.cfg.set("chat_bg", str(j))
+            self.cfg.save()
+            self.redraw()
+
+    def text_size(self):
+        """Index into tgui.TEXT_SIZES; anything unknown is Normal."""
+        try:
+            n = int(self.cfg.get("text_size", "0"))
+        except:
+            return 0
+        if 0 <= n < len(tgui.TEXT_SIZES):
+            return n
+        return 0
+
+    def text_size_name(self, i):
+        """"15 (Normal)", or only the number for the smallest sizes."""
+        name, f = tgui.TEXT_SIZES[i][:2]
+        n = u"%d" % tgui.FONTS[f][1]
+        if name:
+            n = n + u" (" + tr(name) + u")"
+        return n
+
+    def pick_text_size(self):
+        names = []
+        for i in range(len(tgui.TEXT_SIZES)):
+            names.append(self.text_size_name(i))
+        j = appuifw.popup_menu(names, tr(u"Text size"))
+        if j is not None and j >= 0:
+            self.cfg.set("text_size", str(j))
             self.cfg.save()
             self.redraw()
 
@@ -4341,7 +4891,7 @@ class App:
         self.view = tgui.SettingsView(self, items)
         self.view.show()
         appuifw.app.menu = [(tr(u"Back"), self.close_settings)]
-        appuifw.app.exit_key_handler = self.close_settings
+        tgui.right_key(self.close_settings)
 
     def settings_tap(self, i):
         self.settings_do(i)
@@ -4353,7 +4903,7 @@ class App:
             self.show_chats()
         else:
             self.show_welcome()
-            appuifw.app.exit_key_handler = self.exit
+            tgui.right_key(self.exit, u"Exit")
 
     def call_test(self):
         self.screen = "calltest"
@@ -4367,7 +4917,7 @@ class App:
                             (u"Echo test via VoIP (unlocked phones)", v.voip_test),
                             (u"Echo via call audio", v.echo_call_audio),
                             (tr(u"Back"), self.close_call_test)]
-        appuifw.app.exit_key_handler = self.close_call_test
+        tgui.right_key(self.close_call_test)
 
     def close_call_test(self):
         v = self.view
@@ -4376,15 +4926,13 @@ class App:
         self.show_chats()
 
     def about(self):
-        engine = u"Python crypto"
-        if tgcrypto.NATIVE:
-            engine = u"native crypto"
-        appuifw.note(u"RetroTele " + VERSION + u" (" + engine + u")\nTelegram for S60 3rd Edition, written in "
-                     u"Python. Left/right: switch tabs. Any number key in a chat: "
-                     u"write a message.", "info")
+        # a query stays until a key is pressed; its icon leaves no room for "Made by" + the name
+        appuifw.query(u"RetroTele " + VERSION + u"\nMade by\nManoj Anasuri\n"
+                      u"github.com/RetroSym/RetroTele", "query")
 
     def exit(self):
         boot_log("exit requested")
+        self.close_inline()
         if self.upload is not None:
             if not appuifw.query(tr(u"Cancel the upload and exit?"), "query"):
                 return
@@ -4392,6 +4940,11 @@ class App:
         self.hash_job = None
         if isinstance(self.view, tgui.PlayerView):
             self.view.close()
+        if isinstance(self.view, tgui.RecordView):
+            self.view.close()
+        self.stop_voice()
+        if self.voice is not None:
+            self.voice.forget()
         if isinstance(self.view, tgui.CallTestView):
             self.view.stop()
         if self.client is not None and self.client.call_busy():
@@ -4421,7 +4974,7 @@ class App:
 
     def run(self):
         appuifw.app.title = APP
-        appuifw.app.exit_key_handler = self.exit
+        tgui.right_key(self.exit, u"Exit")
         if tgui.init_touch():
             # Nokia 808 and other touch phones: no on-screen arrow pad, portrait
             boot_log("touch screen")

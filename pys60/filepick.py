@@ -100,13 +100,16 @@ def drive_label(d):
 
 
 def free_space():
-    """{u'C:': bytes free} when sysinfo can tell, else {}."""
+    """{u'C:': bytes free} when sysinfo can tell, else {}. Only the phone's own small
+    drives: sysinfo wraps at 4 GB, so a big memory card would show a wrong number."""
     try:
         import sysinfo
         r = sysinfo.free_drivespace()
         out = {}
         for k in r.keys():
-            out[unicode(k).upper()] = r[k]
+            d = unicode(k).upper()
+            if d in (u"C:", u"D:"):
+                out[d] = r[k]
         return out
     except:
         return {}
@@ -315,7 +318,7 @@ def make_view(*a):
             import appuifw
             tgui.CanvasView.show(self)
             self.set_menu()
-            appuifw.app.exit_key_handler = self.up
+            tgui.right_key(self.up)
 
         def set_menu(self):
             import appuifw
@@ -541,10 +544,10 @@ def make_view(*a):
             T = tgui
             if T.TOUCH[0]:
                 return self.paint_touch(g, w, h)
-            g.clear(T.WHITE)
+            g.clear(T.PAPER)
             H = self.HEADER_H
-            g.rectangle((0, 0, w, H), fill=T.BLUE)
-            T.txt(g, 10, 22, T.fit(g, self.title(), "name", w - 20), T.WHITE, "name", "b")
+            g.rectangle((0, 0, w, H), fill=T.HEAD)
+            T.txt(g, 10, 22, T.fit(g, self.title(), "name", w - 20), T.WHITE, "name", "h")
             path = T.to_u(self.path)
             if self.marks:
                 path = tr(u"%d selected") % len(self.marks)
@@ -604,9 +607,9 @@ def make_view(*a):
             kind, name, full = ent
             RH = self.ROW_H
             if sel:
-                g.rectangle((0, y, w, y + RH), fill=T.BLUE)
-                c1 = T.WHITE
-                c2 = T.WHITE
+                g.rectangle((0, y, w, y + RH), fill=T.SEL)
+                c1 = T.ON_SEL
+                c2 = T.SEL_SUB
                 bg = "b"
             else:
                 c1 = T.TEXT

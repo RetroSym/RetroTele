@@ -10,6 +10,7 @@ import e32
 import graphics
 import key_codes
 from lang import tr
+import voice
 
 # ---------------------------------------------------------------- touch
 # On touch phones (Python for S60 2.0 on the Nokia 808) every screen also takes
@@ -92,7 +93,9 @@ def paint_background(g, w, h, preset):
     try:
         name, a, b = CHAT_BACKGROUNDS[preset]
     except:
-        name, a, b = CHAT_BACKGROUNDS[0]
+        preset = 0
+    if preset == 0:
+        a = b = BG_CHAT          # follows the theme
     if a == b:
         g.clear(a)
         return
@@ -120,10 +123,45 @@ except:
     _AA = 0
     _BOLD = 0
 
+# Settings > Theme. The names above are the light theme; these are the colours by role, and what
+# dark changes. "SHEET" maps the bg letter of txt() to the emoji sheet blended on that colour.
+LIGHT = {"DARK": 0, "PAPER": WHITE, "HEAD": BLUE, "SEL": BLUE, "ON_SEL": WHITE, "SEL_SUB": WHITE,
+         "FIELD": 0xF1F3F5, "CARD": 0xEDF1F5, "CHIP": 0x8FA9BE, "TICK": TIME_OUT,
+         "VBAR_IN": 0xC9DCEB, "VBAR_OUT": 0xBFE3B0, "ON_OUT": WHITE, "SUB_OUT": GREY,
+         "FWD_OUT": BLUE, "AUDIO_OUT": BLUE_DARK, "MEDIA_OUT": 0x3A8E3B, "REACT": 0xE8F1FC,
+         "REACT_ON": 0xCFE3FA, "REACT_ON_T": BLUE_DARK, "PLAY_BG": 0x17212B, "BIG_SHEET": "40_c",
+         "SHEET": {"w": "w", "i": "w", "h": "b", "s": "b", "b": "b", "o": "o", "r": "w", "t": "t"}}
+for _k in ("TEXT", "GREY", "GREY_LIGHT", "LINE", "BLUE_DARK", "BLUE_SOFT", "BG_CHAT", "BUBBLE_IN",
+           "BUBBLE_OUT", "TIME_IN", "TIME_OUT", "MUTED", "HEADER_SUB", "NAME_COLOURS"):
+    LIGHT[_k] = globals()[_k]
+DARK_THEME = {
+    "DARK": 1, "PAPER": 0x101113, "HEAD": 0x101113, "SEL": 0x23272C, "ON_SEL": 0xF2F3F4,
+    "SEL_SUB": 0x9AA1A8, "FIELD": 0x23272C, "CARD": 0x17191C, "CHIP": 0x23272C, "TICK": 0x5DB0FF,
+    "VBAR_IN": 0x444B53, "VBAR_OUT": 0x4581BC, "ON_OUT": 0x1F5F9F, "SUB_OUT": 0xB5D6F5,
+    "FWD_OUT": 0xD5E9FF, "AUDIO_OUT": WHITE, "MEDIA_OUT": 0xD5E9FF, "REACT": 0x101113,
+    "REACT_ON": 0x1F5F9F, "REACT_ON_T": WHITE, "PLAY_BG": 0x101113, "BIG_SHEET": "40_d",
+    "SHEET": {"w": "p", "i": "s", "h": "p", "s": "s", "b": "b", "o": "n", "r": "n", "t": "t"},
+    "TEXT": 0xF2F3F4, "GREY": 0x9AA1A8, "GREY_LIGHT": 0x7B828A, "LINE": 0x24282D,
+    "BLUE_DARK": 0x64B5FF, "BLUE_SOFT": 0x1E2E3F, "BG_CHAT": 0x0B0C0D, "BUBBLE_IN": 0x23272C,
+    "BUBBLE_OUT": 0x1F5F9F, "TIME_IN": 0x9AA1A8, "TIME_OUT": 0xB5D6F5, "MUTED": 0x3A4047,
+    "HEADER_SUB": 0x9AA1A8,
+    "NAME_COLOURS": [0xFF7B80, 0xF0A94A, 0xB99AF2, 0x6CCB6E, 0x45C4CE, 0x64B5FF, 0xE57CAB]}
+
+
+def set_theme(dark):
+    globals().update((dark and DARK_THEME) or LIGHT)
+
+
+set_theme(0)
+
 FONTS = {
     "title": (None, 18, _BOLD | _AA),
     "name": (None, 15, _BOLD | _AA),
     "text": (None, 15, _AA),
+    "text_s": (None, 13, _AA),
+    "text_t": (None, 11, _AA),
+    "text_9": (None, 9, _AA),
+    "text_8": (None, 8, _AA),
     "small": (None, 12, _AA),
     "smallb": (None, 12, _BOLD | _AA),
     "tab": (None, 13, _BOLD | _AA),
@@ -131,7 +169,12 @@ FONTS = {
     "big": (None, 26, _BOLD | _AA),
 }
 FALLBACK = {"title": "title", "name": "title", "text": "normal", "small": "dense",
+            "text_s": "dense", "text_t": "dense",
+            "text_9": "dense", "text_8": "dense",
             "smallb": "dense", "tab": "dense", "avatar": "title", "big": "title"}
+# Settings > Text size, for message text: (name, font, line height, baseline)
+TEXT_SIZES = [(u"Normal", "text", 18, 14), (u"Small", "text_s", 15, 12), (u"Tiny", "text_t", 13, 10),
+              (u"", "text_9", 11, 9), (u"", "text_8", 10, 8)]
 _font_ok = [None]
 
 
@@ -365,12 +408,31 @@ def _split(t):
     return runs
 
 
+def right_key(handler, label=u"Back"):
+    """Sets what the right softkey does and what it says. Python for S60 1.4.5 always
+    writes Exit there, so the label needs tgbox.pyd."""
+    appuifw.app.exit_key_handler = handler
+    try:
+        import tgbox
+        tgbox.right_key(tr(label))
+    except:
+        pass
+
+
+def text_line(l, size):
+    """(height, baseline) of one line of message text: emoji are 16 px tall at every size."""
+    lh, base = TEXT_SIZES[size][2:]
+    if lh < 13 and has_emoji(l):
+        return 16, 13
+    return lh, base
+
+
 def txt(g, x, y, t, fill, f, bg="w"):
     """Draws prepped text with emoji at baseline y."""
     if not has_emoji(t):
         g.text((x, y), t, fill=fill, font=font(f))
         return
-    sheet = emoji_sheet("16_" + bg)
+    sheet = emoji_sheet("16_" + SHEET[bg])
     for is_e, v in _split(t):
         if is_e:
             if sheet is not None:
@@ -387,7 +449,7 @@ def txt(g, x, y, t, fill, f, bg="w"):
 
 
 def big_emoji(g, x, y, k):
-    sheet = emoji_sheet("40_c")
+    sheet = emoji_sheet(BIG_SHEET)
     if sheet is None:
         return 0
     sx = (k % 20) * 40
@@ -602,7 +664,8 @@ def short_time(ts, now, tz):
         return unicode(time.strftime("%H:%M", t))
     if now - ts < 6 * 86400:
         return unicode(time.strftime("%a", t))
-    return unicode(time.strftime("%d.%m.%y", t))
+    # not strftime: the N79 gives "12" for %y whatever the year
+    return u"%02d.%02d.%02d" % (t[2], t[1], t[0] % 100)
 
 
 def day_label(ts, now, tz):
@@ -1039,8 +1102,7 @@ class CanvasView:
 
     def header(self, g, w, title, sub, key=None, special=None, online=0):
         H = self.HEADER_H
-        g.rectangle((0, 0, w, H), fill=BLUE)
-        g.line((0, H - 1, w, H - 1), outline=BLUE_DARK)
+        g.rectangle((0, 0, w, H), fill=HEAD)
         x = 10
         ax = 0                     # left edge of the avatar
         if TOUCH[0] and self.BACK:
@@ -1058,7 +1120,7 @@ class CanvasView:
             self.app.avatars.draw(g, key, title, self.app.client.peer(key).get("photo"),
                                   ax + 8, ay, AV, special)
             if online:
-                g.ellipse((ax + AV - 1, ay + AV - 10, ax + AV + 9, ay + AV), fill=BLUE)
+                g.ellipse((ax + AV - 1, ay + AV - 10, ax + AV + 9, ay + AV), fill=HEAD)
                 g.ellipse((ax + AV + 1, ay + AV - 8, ax + AV + 7, ay + AV - 2), fill=GREEN)
             x = ax + AV + 16
         busy = self.app.busy
@@ -1069,10 +1131,10 @@ class CanvasView:
             sub = busy
             subc = HEADER_SUB
         if sub:
-            txt(g, x, H / 2 - 2, fit(g, title, "name", w - x - 8), WHITE, "name", "b")
-            txt(g, x, H / 2 + 15, fit(g, sub, "small", w - x - 8), subc, "small", "b")
+            txt(g, x, H / 2 - 2, fit(g, title, "name", w - x - 8), WHITE, "name", "h")
+            txt(g, x, H / 2 + 15, fit(g, sub, "small", w - x - 8), HEADER_SUB, "small", "h")
         else:
-            txt(g, x, H / 2 + 7, fit(g, title, "title", w - x - 8), WHITE, "title", "b")
+            txt(g, x, H / 2 + 7, fit(g, title, "title", w - x - 8), WHITE, "title", "h")
 
     def toast(self, g, w, h):
         t = self.app.toast_text
@@ -1083,13 +1145,13 @@ class CanvasView:
         txt(g, 14, y + 17, fit(g, t[0], "smallb", w - 28), 0x8CC8FF, "smallb", "t")
         txt(g, 14, y + 34, fit(g, t[1], "small", w - 28), WHITE, "small", "t")
 
-    def scrollbar(self, g, w, y1, y2, first, shown, total):
+    def scrollbar(self, g, w, y1, y2, first, shown, total, colour=0xB9C3CC):
         if total <= shown or total <= 0:
             return
         span = y2 - y1
         th = max(span * shown / total, 12)
         ty = y1 + (span - th) * first / max(total - shown, 1)
-        rrect(g, w - 4, ty, w - 1, ty + th, 1, 0xB9C3CC)
+        rrect(g, w - 4, ty, w - 1, ty + th, 1, colour)
 
 
 # ---------------------------------------------------------------- chat list
@@ -1192,7 +1254,10 @@ class ChatListView(CanvasView):
 
     def paint(self, g, w, h):
         app = self.app
-        g.clear(WHITE)
+        g.clear(PAPER)
+        if DARK:
+            self.paint_dark(g, w, h)
+            return
         sub = None
         if not app.is_online:
             sub = tr(u"Waiting for network...")
@@ -1404,6 +1469,165 @@ class ChatListView(CanvasView):
         self.app.update_list_menu()
         self.app.net.later(0, self.app.list_row_menu)
 
+    DARK_HEAD = 34
+    DARK_TABS = 28
+    DARK_ROW = 45
+
+    def paint_dark(self, g, w, h):
+        """The dark look: pill tabs, a rounded card on the selected row, no divider lines."""
+        app = self.app
+        rows = self.rows()
+        if self.archived:
+            title = tr(u"Archived")
+            sub = u"%d chats" % len(rows)
+        else:
+            title = u"RetroTele"
+            sub = u""
+            if not app.is_online:
+                sub = tr(u"Waiting for network...")
+        sub = app.busy or sub
+        g.text((12, 24), title, fill=TEXT, font=font("title"))
+        if sub:
+            tw = width(g, title, "title")
+            sub = fit(g, sub, "small", w - tw - 32)
+            g.text((w - 10 - width(g, sub, "small"), 23), sub, fill=GREY, font=font("small"))
+        y0 = self.DARK_HEAD
+        if not self.archived:
+            self.paint_pills(g, w, y0)
+            y0 = y0 + self.DARK_TABS
+        visible = max((h - y0) / self.DARK_ROW, 1)
+        if self.cur >= len(rows):
+            self.cur = max(len(rows) - 1, 0)
+        if self.cur < self.top:
+            self.top = self.cur
+        if self.cur >= self.top + visible:
+            self.top = self.cur - visible + 1
+        if not rows:
+            msg = tr(u"No archived chats")
+            if not self.archived:
+                msg = app.empty_text(self.tab)
+            g.text(((w - width(g, msg, "text")) / 2, y0 + 60), msg, fill=GREY, font=font("text"))
+        y = y0
+        i = self.top
+        while i < len(rows) and y < h:
+            self.paint_dark_row(g, w, y, rows[i], i == self.cur)
+            y = y + self.DARK_ROW
+            i = i + 1
+        self.scrollbar(g, w, y0, h, self.top, visible, len(rows), MUTED)
+        self.toast(g, w, h)
+
+    def paint_pills(self, g, w, y):
+        tabs = self.app.tabs()
+        try:
+            badges = self.app.tab_badges()
+        except:
+            badges = []
+        if self.tab >= len(tabs):
+            self.tab = 0
+        pills = []
+        x = 8
+        for i in range(len(tabs)):
+            label = prep(to_u(tabs[i][0]))
+            if i < len(badges) and badges[i]:
+                label = label + u" %d" % badges[i]
+            label = fit(g, label, "smallb", w - 40)
+            pw = width(g, label, "smallb") + 20
+            pills.append((x, pw, label))
+            x = x + pw + 5
+        sx, sw = pills[self.tab][:2]
+        if sx - 8 < self.tab_scroll:
+            self.tab_scroll = sx - 8
+        if sx + sw + 8 - self.tab_scroll > w:
+            self.tab_scroll = sx + sw + 8 - w
+        for i in range(len(pills)):
+            x, pw, label = pills[i]
+            x = x - self.tab_scroll
+            if x + pw < 0 or x > w:
+                continue
+            if i == self.tab:
+                rrect(g, x, y, x + pw, y + 22, 11, BLUE)
+                txt(g, x + 10, y + 15, label, WHITE, "smallb", "b")
+            else:
+                rrect(g, x, y, x + pw, y + 22, 11, FIELD)
+                txt(g, x + 10, y + 15, label, GREY, "smallb", "s")
+
+    def paint_dark_row(self, g, w, y, r, sel):
+        app = self.app
+        cl = app.client
+        bg = "w"
+        paper = PAPER
+        if sel:
+            bg = "s"
+            paper = SEL
+            rrect(g, 5, y, w - 6, y + self.DARK_ROW - 1, 9, SEL)
+        right = w - 13
+        x = 56
+        if r.get("archived_row"):
+            rrect(g, 11, y + 4, 47, y + 40, 18, MUTED)
+            g.rectangle((22, y + 18, 36, y + 29), outline=WHITE)
+            g.line((20, y + 15, 38, y + 15), outline=WHITE)
+            g.line((27, y + 22, 31, y + 22), outline=WHITE)
+            name = tr(u"Archived")
+            nr = right
+            nx = x
+        else:
+            key = r["key"]
+            p = cl.peer(key)
+            name = cl.peer_name(key)
+            special = None
+            if p["kind"] == "self":
+                special = "saved"
+            app.avatars.draw(g, key, name, p.get("photo"), 11, y + 4, 36, special)
+            if r.get("online"):
+                g.ellipse((37, y + 30, 49, y + 42), fill=paper)
+                g.ellipse((39, y + 32, 47, y + 40), fill=GREEN)
+            rt = r.get("time", u"")
+            tw = width(g, rt, "small")
+            g.text((right - tw, y + 17), rt, fill=GREY, font=font("small"))
+            nr = right - tw - 6
+            if r.get("out") and r.get("read_out") is not None and not r.get("contact_row"):
+                tick(g, nr - 12, y + 8, TICK, r["top"] <= r.get("read_out", 0))
+                nr = nr - 18
+            nx = x
+            if p["kind"] in ("group", "supergroup", "channel") and not r.get("contact_row"):
+                self.kind_mark(g, nx, y - 4, p["kind"], GREY)
+                nx = nx + 13
+        txt(g, nx, y + 18, fit(g, name, "name", nr - nx), TEXT, "name", bg)
+        badge = u""
+        if r.get("unread"):
+            badge = unicode(str(r["unread"]))
+        elif r.get("mark"):
+            badge = u" "
+        maxw = right - x
+        if badge:
+            bw = max(width(g, badge, "smallb") + 12, 20)
+            bc = BLUE
+            if r.get("muted"):
+                bc = MUTED
+            rrect(g, right - bw, y + 23, right, y + 40, 8, bc)
+            g.text((right - bw + (bw - width(g, badge, "smallb")) / 2, y + 36), badge, fill=WHITE,
+                   font=font("smallb"))
+            maxw = maxw - bw - 6
+        s = prep(r.get("sender", u""))
+        if s:
+            s = s + u": "
+            sw = width(g, s, "text_s")
+            if sw < maxw / 2:
+                txt(g, x, y + 36, s, BLUE_DARK, "text_s", bg)
+                x = x + sw
+                maxw = maxw - sw
+        txt(g, x, y + 36, fit(g, r.get("preview", u""), "text_s", maxw), GREY, "text_s", bg)
+
+    def kind_mark(self, g, nx, y, kind, ic):
+        """A small group / channel marker before the name."""
+        if kind == "channel":
+            g.polygon([(nx, y + 13), (nx + 4, y + 13), (nx + 9, y + 9), (nx + 9, y + 21),
+                       (nx + 4, y + 17), (nx, y + 17)], fill=ic)
+        else:
+            g.ellipse((nx + 1, y + 9, nx + 6, y + 14), fill=ic)
+            g.ellipse((nx, y + 15, nx + 7, y + 22), fill=ic)
+            g.ellipse((nx + 6, y + 10, nx + 10, y + 14), fill=ic)
+
     def paint_row(self, g, w, y, r, sel):
         app = self.app
         cl = app.client
@@ -1497,13 +1721,7 @@ class ChatListView(CanvasView):
             ic = GREY
             if sel:
                 ic = WHITE
-            if kind == "channel":
-                g.polygon([(nx, y + 13), (nx + 4, y + 13), (nx + 9, y + 9), (nx + 9, y + 21),
-                           (nx + 4, y + 17), (nx, y + 17)], fill=ic)
-            else:
-                g.ellipse((nx + 1, y + 9, nx + 6, y + 14), fill=ic)
-                g.ellipse((nx, y + 15, nx + 7, y + 22), fill=ic)
-                g.ellipse((nx + 6, y + 10, nx + 10, y + 14), fill=ic)
+            self.kind_mark(g, nx, y, kind, ic)
             nx = nx + 13
         bg = "w"
         if sel:
@@ -1550,48 +1768,144 @@ class ChatListView(CanvasView):
 
 class ChatView(CanvasView):
     INPUT_H = 38
+    VOICE_W = 110          # the position bar of a voice message
     PAD = 7
     RADIUS = 10
 
     def __init__(self, app, key):
         CanvasView.__init__(self, app)
+        self.sheet = None         # (labels, actions) while the message menu is open
         self.key_ = key
         self.sel = -1          # index into messages; len(messages) = input bar
         self.layout_cache = {}  # (id, text, width) -> layout
         self.scroll_to_sel = 1
         self.up_px = 0.0        # touch: how far above the newest message
         self.max_up = 0
+        self.scroll = 0         # pixels scrolled inside a selected message taller than the view
+        self.scroll_id = None   # the message scroll and over belong to
+        self.over = 0           # how far that message can scroll (set by paint)
+        self.edit_lines = 0     # lines of the editor over the input bar, 0: not typing
 
     def messages(self):
         return self.app.chat_messages(self.key_)
 
+    STEP = 54              # one up/down press inside a tall message: three lines
+
+    def scroll_by(self, d):
+        """Scrolls inside the selected message; 0 when it has no more that way."""
+        if TOUCH[0]:                    # the finger moves the whole conversation
+            old = self.up_px
+            self.up_px = max(0.0, min(self.up_px - d, float(self.max_up)))
+            return self.up_px != old
+        m = self.selected()
+        if not self.over or m is None or m["id"] != self.scroll_id:
+            return 0
+        to = max(0, min(self.scroll + d, self.over))
+        if to == self.scroll:
+            return 0
+        self.scroll = to
+        return 1
+
+    def go_to(self, i, end=0):
+        """Selects message i at its first line, or at its last one (end=1)."""
+        msgs = self.messages()
+        self.sel = max(0, min(i, len(msgs)))
+        self.scroll = 0
+        self.scroll_id = None
+        if end and self.sel < len(msgs):
+            self.scroll = 1000000       # paint cuts it to the message's end
+            self.scroll_id = msgs[self.sel]["id"]
+
+    SHEET_ROW = 26
+
+    def open_sheet(self, items, acts):
+        """A menu drawn over the chat: up/down and centre, or the number beside a row."""
+        self.sheet = (items, acts)
+        self.sheet_cur = 0
+        self.sheet_top = 0
+        self.draw()
+
+    def close_sheet(self):
+        self.sheet = None
+        self.draw()
+
+    def sheet_key(self, k):
+        items, acts = self.sheet
+        n = len(items)
+        if k == "up":
+            self.sheet_cur = (self.sheet_cur - 1) % n
+        elif k == "down":
+            self.sheet_cur = (self.sheet_cur + 1) % n
+        elif k == "select" or (len(k) == 1 and k in "123456789" and int(k) <= n):
+            i = self.sheet_cur
+            if k != "select":
+                i = int(k) - 1
+            self.close_sheet()
+            acts[i]()
+            return
+        else:
+            return
+        self.draw()
+
+    def paint_sheet(self, g, w, h):
+        items = self.sheet[0]
+        n = len(items)
+        rh = self.SHEET_ROW
+        shown = min(n, (h - 24) / rh)
+        if self.sheet_cur < self.sheet_top:
+            self.sheet_top = self.sheet_cur
+        if self.sheet_cur >= self.sheet_top + shown:
+            self.sheet_top = self.sheet_cur - shown + 1
+        y0 = h - 6 - shown * rh - 10
+        rrect(g, 5, y0 - 1, w - 5, h - 5, 13, MUTED)
+        rrect(g, 6, y0, w - 6, h - 6, 12, SEL)
+        for i in range(shown):
+            j = self.sheet_top + i
+            y = y0 + 5 + i * rh
+            c, bg, nc = TEXT, "s", GREY
+            if j == self.sheet_cur:
+                rrect(g, 11, y, w - 11, y + rh, 8, BLUE)
+                c, bg, nc = WHITE, "b", WHITE
+            txt(g, 20, y + 18, fit(g, items[j], "text", w - 60), c, "text", bg)
+            if j < 9:
+                g.text((w - 26, y + 18), unicode(str(j + 1)), fill=nc, font=font("small"))
+        self.scrollbar(g, w - 6, y0 + 8, h - 14, self.sheet_top, shown, n, GREY)
+
     def key(self, k):
+        if self.sheet is not None:
+            self.sheet_key(k)
+            return
         msgs = self.messages()
         n = len(msgs)
         if self.sel < 0 or self.sel > n:
             self.sel = n
         if k == "up" or k == "2":
-            if self.sel > 0:
-                self.sel = self.sel - 1
+            if not self.scroll_by(-self.STEP):
+                if self.sel > 0:
+                    self.go_to(self.sel - 1, 1)
                 if self.sel < 3:
                     self.app.load_older()
-            else:
-                self.app.load_older()
         elif k == "down" or k == "8":
-            if self.sel < n:
-                self.sel = self.sel + 1
+            if not self.scroll_by(self.STEP):
+                self.go_to(self.sel + 1)
         elif k == "select" or k == "5":
             if self.sel >= n:
                 self.app.compose()
+            elif (msgs[self.sel].get("audio") or {}).get("voice"):
+                self.app.play_voice(msgs[self.sel])     # its menu: Options > Selected message
+                return
             else:
                 self.app.message_menu(msgs[self.sel])
             return
         elif k == "left":
-            self.app.back_to_chats()
-            return
+            self.go_to(self.sel - 1)
+            if self.sel < 3:
+                self.app.load_older()
         elif k == "right":
-            self.app.view_profile()
-            return
+            if TOUCH[0]:
+                self.app.view_profile()
+                return
+            self.go_to(self.sel + 1)
         elif k == "attach":
             self.app.attach_file()
             return
@@ -1620,8 +1934,10 @@ class ChatView(CanvasView):
             psig = (pol.get("total", 0), tuple(votes))
         reacts = m.get("reactions") or []
         rsig = [(r["emoji"], r["count"]) for r in reacts]
+        size = self.app.text_size()
+        mf = TEXT_SIZES[size][1]
         ck = (m["id"], m["text"], m["media"], maxw, m.get("edited", 0), psig,
-              tuple(rsig), self.app.tz)
+              tuple(rsig), self.app.tz, size)
         lay = self.layout_cache.get(ck)
         if lay is not None:
             return lay
@@ -1671,7 +1987,10 @@ class ChatView(CanvasView):
             sub = u"%d:%02d" % (d / 60, d % 60)
             if au.get("performer"):
                 sub = to_u(au["performer"]) + u"  " + sub
-            body.append(("audio", fit(g, au.get("title", ""), "text", inner - 36)))
+            if au.get("voice"):
+                body.append(("voice", u""))      # play button and position bar
+            else:
+                body.append(("audio", fit(g, au.get("title", ""), "text", inner - 36)))
             body.append(("audio2", fit(g, sub, "small", inner - 36)))
         elif pol is not None:
             for l in wrap(g, m["media"], "text", inner, 2):
@@ -1683,7 +2002,7 @@ class ChatView(CanvasView):
                     t = u" * " + to_u(a.get("text", ""))
                 if total:
                     t = t + u"  %d%%" % (a.get("voters", 0) * 100 / total)
-                for l in wrap(g, t, "text", inner, 2):
+                for l in wrap(g, t, mf, inner, 2):
                     body.append(("text", l))
             if total:
                 body.append(("text", tr(u"%d votes") % total))
@@ -1697,7 +2016,7 @@ class ChatView(CanvasView):
             for l in wrap(g, m["media"], "text", inner, 3):
                 body.append(("media", l))
         if m["text"]:
-            for l in wrap(g, m["text"], "text", inner, 120):
+            for l in wrap(g, m["text"], mf, inner, 4200):  # Telegram's limit is 4096 characters
                 body.append(("text", l))
         meta = self.app.hhmm(m["date"])
         if m.get("edited"):
@@ -1716,8 +2035,13 @@ class ChatView(CanvasView):
             if kind == "file":
                 last_w = l[3]
             else:
-                last_w = width(g, l, "text")
-                if kind == "audio" or kind == "audio2":
+                bf = "text"
+                if kind == "text":
+                    bf = mf
+                last_w = width(g, l, bf)
+                if kind == "voice":
+                    last_w = self.VOICE_W
+                if kind in ("audio", "audio2", "voice"):
                     last_w = last_w + 36
             bw = max(bw, last_w)
         h = self.PAD
@@ -1734,6 +2058,8 @@ class ChatView(CanvasView):
         for kind, l in body:
             if kind == "file":
                 h = h + self.FILE_H
+            elif kind == "text":
+                h = h + text_line(l, size)[0]
             else:
                 h = h + 18
         # time on the last line if it fits, else on its own line
@@ -1804,7 +2130,7 @@ class ChatView(CanvasView):
             pin = app.pinned_msg(key)
         if pin is not None:
             top = top + self.PIN_H
-        bottom = h - self.INPUT_H
+        bottom = h - self.INPUT_H - max(self.edit_lines - 1, 0) * 19
         items = self.items(g, w)
         # total height and position of the selected item
         total = 0
@@ -1819,6 +2145,7 @@ class ChatView(CanvasView):
         view = bottom - top
         # the end of the conversation sits at the bottom; scroll to keep the
         # selection visible
+        self.over = 0
         if TOUCH[0]:
             # the finger scrolls: up_px counts from the newest message, so older
             # messages loaded above do not move what is on screen
@@ -1836,7 +2163,12 @@ class ChatView(CanvasView):
             if sel_y + sel_h > off + view:
                 off = sel_y + sel_h - view
             if sel_h > view:
-                off = sel_y
+                self.over = sel_h - view + 4
+                if self.scroll_id != msgs[self.sel]["id"]:
+                    self.scroll_id = msgs[self.sel]["id"]
+                    self.scroll = 0
+                self.scroll = max(0, min(self.scroll, self.over))
+                off = sel_y + self.scroll
             off = max(min(off, max(total - view, 0)), 0)
         base = top + max(view - total, 0) - off
         y = base + 4
@@ -1844,7 +2176,7 @@ class ChatView(CanvasView):
             if y + ih >= top and y <= bottom:
                 if kind == "day":
                     tw = width(g, data, "smallb") + 20
-                    rrect(g, (w - tw) / 2, y + 6, (w + tw) / 2, y + 24, 9, 0x8FA9BE)
+                    rrect(g, (w - tw) / 2, y + 6, (w + tw) / 2, y + 24, 9, CHIP)
                     g.text(((w - tw) / 2 + 10, y + 20), data, fill=WHITE, font=font("smallb"))
                 elif TOUCH[0]:
                     self.paint_msg(g, w, y, data[0], data[1], self.pressed(("msg", idx)))
@@ -1852,66 +2184,34 @@ class ChatView(CanvasView):
                 else:
                     self.paint_msg(g, w, y, data[0], data[1], idx == self.sel)
             y = y + ih
+        if self.over:
+            self.scrollbar(g, w, top + 2, bottom - 2, self.scroll, view, view + self.over, BLUE)
         if not msgs:
             t = app.chat_empty_text()
             tw = width(g, t, "small") + 24
-            rrect(g, (w - tw) / 2, top + 60, (w + tw) / 2, top + 84, 12, 0x8FA9BE)
+            rrect(g, (w - tw) / 2, top + 60, (w + tw) / 2, top + 84, 12, CHIP)
             g.text(((w - tw) / 2 + 12, top + 77), t, fill=WHITE, font=font("small"))
         # input bar
-        g.rectangle((0, bottom, w, h), fill=WHITE)
+        g.rectangle((0, bottom, w, h), fill=PAPER)
         g.line((0, bottom, w, bottom), outline=LINE)
-        focus = self.sel >= n
-        if TOUCH[0]:
-            focus = self.pressed(self.app.compose)
+        focus = self.sel >= n or self.edit_lines
         if cl.can_write(key):
-            fc = 0xF1F3F5
-            lx = 6                 # left edge of the text box
-            if TOUCH[0]:
-                lx = 44
-                if self.pressed("attach"):
-                    g.rectangle((0, bottom + 1, 40, h), fill=0xE9EEF3)
-                plus(g, 21, bottom + self.INPUT_H / 2, GREY)
-                self.hit(0, bottom, 40, h, "attach")
-            rx = w - 6                 # right edge of the text box
-            if TOUCH[0]:
-                rx = w - 52
+            fc = FIELD
             if focus:
-                rrect(g, lx - 1, bottom + 4, rx + 1, h - 4, 15, BLUE)
-                rrect(g, lx + 1, bottom + 6, rx - 1, h - 6, 13, WHITE)
+                rrect(g, 5, bottom + 4, w - 5, h - 4, 15, BLUE)
+                rrect(g, 7, bottom + 6, w - 7, h - 6, 13, PAPER)
             else:
-                rrect(g, lx, bottom + 5, rx, h - 5, 14, fc)
+                rrect(g, 6, bottom + 5, w - 6, h - 5, 14, fc)
             hint = app.draft_preview(key)
             colour = TEXT
             has_draft = hint
             if not hint:
                 hint = tr(u"Message")
                 colour = GREY_LIGHT
-            txt(g, lx + 12, bottom + self.INPUT_H / 2 + 6, fit(g, hint, "text", rx - lx - 24),
-                colour, "text", "w")
-            if TOUCH[0]:
-                # round button: paper plane when there is a draft, else a microphone
-                cx = w - 26
-                cy = bottom + self.INPUT_H / 2
-                bc = BLUE
-                if self.pressed(("mic",)):
-                    bc = BLUE_DARK
-                g.ellipse((cx - 19, cy - 19, cx + 19, cy + 19), fill=bc)
-                if has_draft:
-                    plane(g, cx, cy, 18, WHITE)
-                else:
-                    rrect(g, cx - 4, cy - 10, cx + 4, cy + 3, 4, WHITE)
-                    g.line((cx - 8, cy - 2, cx - 8, cy + 3), outline=WHITE, width=2)
-                    g.line((cx + 8, cy - 2, cx + 8, cy + 3), outline=WHITE, width=2)
-                    g.line((cx - 8, cy + 4, cx + 8, cy + 4), outline=WHITE, width=2)
-                    g.line((cx, cy + 5, cx, cy + 10), outline=WHITE, width=2)
-                    g.line((cx - 5, cy + 10, cx + 5, cy + 10), outline=WHITE, width=2)
-                self.hit(lx, bottom, rx, h, self.app.compose)
-                if has_draft:
-                    self.hit(rx, bottom, w, h, self.app.compose)
-                else:
-                    self.hit(rx, bottom, w, h, ("mic",))
-            else:
-                plane(g, w - 24, bottom + self.INPUT_H / 2, 16, (focus and BLUE) or GREY_LIGHT)
+            if not self.edit_lines:
+                txt(g, 18, bottom + 25, fit(g, hint, "text", w - 64), colour, "text",
+                    (focus and "w") or "s")
+            plane(g, w - 24, h - self.INPUT_H / 2, 16, (focus and BLUE) or GREY_LIGHT)
         else:
             t = tr(u"Only admins can post here")
             g.text(((w - width(g, t, "small")) / 2, bottom + 24), t, fill=GREY,
@@ -1927,6 +2227,8 @@ class ChatView(CanvasView):
         if t is not None and t.get("key") == key:
             title = t["title"]          # a forum topic: its name over the group's
             sub = cl.peer_name(key)
+        if self.edit_lines:
+            sub = app.compose_title() or sub
         if pin is not None:
             self.pin_banner(g, w, pin)
         self.header(g, w, title, sub, key, special, cl.is_online(key))
@@ -1940,6 +2242,8 @@ class ChatView(CanvasView):
                 g.line((cx - 8, cy - 3 + d, cx, cy + 5 + d), outline=GREY)
                 g.line((cx, cy + 5 + d, cx + 8, cy - 3 + d), outline=GREY)
             self.hit(cx - 24, cy - 24, cx + 24, cy + 24, self.to_newest)
+        if self.sheet is not None:
+            self.paint_sheet(g, w, h)
         self.toast(g, w, h)
 
     # ------------------------------------------------ touch
@@ -1947,11 +2251,6 @@ class ChatView(CanvasView):
     def to_newest(self):
         self.up_px = 0.0
         self.draw()
-
-    def scroll_by(self, d):
-        old = self.up_px
-        self.up_px = max(0.0, min(self.up_px - d, float(self.max_up)))
-        return self.up_px != old
 
     def touch_act(self, a):
         if a[0] == "mic":
@@ -1978,7 +2277,7 @@ class ChatView(CanvasView):
     def pin_banner(self, g, w, m):
         """One line under the header: the pinned message (Options > Pinned message jumps)."""
         y = self.HEADER_H
-        g.rectangle((0, y, w, y + self.PIN_H), fill=WHITE)
+        g.rectangle((0, y, w, y + self.PIN_H), fill=PAPER)
         g.line((0, y + self.PIN_H - 1, w, y + self.PIN_H - 1), outline=LINE)
         g.rectangle((6, y + 4, 8, y + self.PIN_H - 5), fill=BLUE)
         lab = tr(u"Pinned") + u" "
@@ -1998,7 +2297,7 @@ class ChatView(CanvasView):
         label = badge[0]
         col = badge[1]
         cw = card[3]
-        rrect(g, x, y + 2, x + cw, y + 44, 8, 0xEDF1F5)
+        rrect(g, x, y + 2, x + cw, y + 44, 8, CARD)
         g.line((x + 1, y + 2, x + cw - 1, y + 2), outline=LINE)
         rrect(g, x + 6, y + 8, x + 36, y + 38, 5, col)
         lab = fit(g, label, "smallb", 26)
@@ -2011,7 +2310,7 @@ class ChatView(CanvasView):
         if lay["service"]:
             bw = lay["w"]
             x1 = (w - bw) / 2
-            bg = 0x8FA9BE
+            bg = CHIP
             if sel:
                 bg = BLUE
             rrect(g, x1, y + 2, x1 + bw, y + 2 + lay["h"], 9, bg)
@@ -2025,8 +2324,10 @@ class ChatView(CanvasView):
         if lay.get("sticker") is not None:
             self.paint_sticker(g, w, y, m, lay, sel)
             return
-        bg = "w"
+        bg = "i"
+        grey = GREY
         if m["out"]:
+            grey = SUB_OUT
             x1 = w - 8 - bw
             fill = BUBBLE_OUT
             bg = "o"
@@ -2054,7 +2355,7 @@ class ChatView(CanvasView):
                     "smallb", bg)
                 ty = ty + 15
             elif kind == "fwd":
-                txt(g, x1 + P, ty + 11, l, BLUE, "small", bg)
+                txt(g, x1 + P, ty + 11, l, (m["out"] and FWD_OUT) or BLUE, "small", bg)
                 ty = ty + 15
             else:
                 qc = BLUE
@@ -2062,7 +2363,7 @@ class ChatView(CanvasView):
                     qc = TIME_OUT
                 g.rectangle((x1 + P, ty + 2, x1 + P + 2, ty + 31), fill=qc)
                 txt(g, x1 + P + 7, ty + 13, l[0], qc, "smallb", bg)
-                txt(g, x1 + P + 7, ty + 28, l[1], GREY, "small", bg)
+                txt(g, x1 + P + 7, ty + 28, l[1], grey, "small", bg)
                 ty = ty + 34
         if lay.get("photo"):
             pw, ph = lay["photo"]
@@ -2073,34 +2374,73 @@ class ChatView(CanvasView):
                 self.paint_photo(g, x1 + 3, ty - P + 3, pw, ph, m["photo"])
                 ty = ty - P + 3 + ph + 4
         first_audio = 1
+        voice = None
+        vh = self.size()[1]
+        size = self.app.text_size()
         for kind, l in lay["body"]:
             if kind == "file":
                 self.paint_file(g, x1 + P, ty, l, bg)
                 ty = ty + self.FILE_H
                 continue
+            if kind == "voice":
+                voice = self.app.voice_look(m["audio"]["id"]) or ("", 0, 0)
+                ac = BLUE
+                back = VBAR_IN
+                ink = WHITE
+                if m["out"]:
+                    ac = TIME_OUT
+                    back = VBAR_OUT
+                    ink = ON_OUT
+                cx = x1 + P + 15
+                cy = ty + 17
+                g.ellipse((cx - 15, cy - 15, cx + 15, cy + 15), fill=ac)
+                if voice[0] == "play":
+                    g.rectangle((cx - 6, cy - 7, cx - 2, cy + 7), fill=ink)
+                    g.rectangle((cx + 2, cy - 7, cx + 6, cy + 7), fill=ink)
+                elif voice[0] == "load":
+                    for d in (-7, 0, 7):
+                        g.ellipse((cx + d - 2, cy - 2, cx + d + 2, cy + 2), fill=ink)
+                else:
+                    g.polygon([(cx - 4, cy - 8), (cx + 7, cy), (cx - 4, cy + 8)], fill=ink)
+                bx = x1 + P + 36
+                g.rectangle((bx, ty + 9, bx + self.VOICE_W, ty + 13), fill=back)
+                total = voice[2] or m["audio"].get("duration", 0)
+                if voice[1] and total:
+                    g.rectangle((bx, ty + 9, bx + self.VOICE_W * min(voice[1], total) / total,
+                                 ty + 13), fill=ac)
+                ty = ty + 18
+                continue
             if kind == "audio":
                 if first_audio:
                     ac = BLUE
+                    ink = WHITE
                     if m["out"]:
                         ac = TIME_OUT
+                        ink = ON_OUT
                     g.ellipse((x1 + P, ty + 2, x1 + P + 30, ty + 32), fill=ac)
                     g.polygon([(x1 + P + 11, ty + 9), (x1 + P + 22, ty + 17),
-                               (x1 + P + 11, ty + 25)], fill=WHITE)
+                               (x1 + P + 11, ty + 25)], fill=ink)
                     first_audio = 0
-                txt(g, x1 + P + 36, ty + 14, l, BLUE_DARK, "text", bg)
+                txt(g, x1 + P + 36, ty + 14, l, (m["out"] and AUDIO_OUT) or BLUE_DARK, "text", bg)
                 ty = ty + 18
                 continue
             if kind == "audio2":
-                txt(g, x1 + P + 36, ty + 12, l, GREY, "small", bg)
+                if voice is not None and voice[0] in ("play", "pause"):
+                    l = u"%d:%02d" % (voice[1] / 60, voice[1] % 60)
+                txt(g, x1 + P + 36, ty + 12, l, grey, "small", bg)
                 ty = ty + 18
                 continue
             colour = TEXT
+            bf = TEXT_SIZES[size][1]
+            lh, base = text_line(l, size)
             if kind == "media":
+                bf, lh, base = "text", 18, 14
                 colour = BLUE_DARK
                 if m["out"]:
-                    colour = 0x3A8E3B
-            txt(g, x1 + P, ty + 14, l, colour, "text", bg)
-            ty = ty + 18
+                    colour = MEDIA_OUT
+            if ty > -18 and ty < vh:       # a long message is mostly off the screen
+                txt(g, x1 + P, ty + base, l, colour, bf, bg)
+            ty = ty + lh
         mc = TIME_IN
         if m["out"]:
             mc = TIME_OUT
@@ -2123,11 +2463,15 @@ class ChatView(CanvasView):
                 wd = width(g, lab, "small") + 10
                 if rx + wd > x2 - 5:
                     break
-                bg = 0xE8F1FC
+                bg = REACT
+                rc = BLUE_DARK
+                sheet = "w"
                 if r.get("chosen"):
-                    bg = 0xCFE3FA
+                    bg = REACT_ON
+                    rc = REACT_ON_T
+                    sheet = "r"
                 rrect(g, rx, ry, rx + wd, ry + 15, 7, bg)
-                txt(g, rx + 5, ry + 11, lab, BLUE_DARK, "small", "w")
+                txt(g, rx + 5, ry + 11, lab, rc, "small", sheet)
                 rx = rx + wd + 4
                 k = k + 1
 
@@ -2209,7 +2553,7 @@ class ReactView(CanvasView):
             self.app.send_reaction(self.msg, self.emojis[self.i])
 
     def paint(self, g, w, h):
-        g.clear(WHITE)
+        g.clear(PAPER)
         self.header(g, w, self.title(), self.app.client.peer_name(self.key_))
         y = self.HEADER_H + 20
         hint = tr(u"Left / right to scroll, Select to send")
@@ -2217,7 +2561,7 @@ class ReactView(CanvasView):
             hint = tr(u"Tap one to send it, slide to see more")
         g.text((12, y), fit(g, hint, "small", w - 24), fill=GREY, font=font("small"))
         top = y + 12
-        g.rectangle((0, top, w, top + 72), fill=0xF1F3F5)
+        g.rectangle((0, top, w, top + 72), fill=((DARK and BG_CHAT) or FIELD))
         self.strip = (top, w)
         if not TOUCH[0]:
             want = self.i * self.STEP + self.STEP / 2 - w / 2
@@ -2228,7 +2572,7 @@ class ReactView(CanvasView):
             if x > -self.STEP and x < w:
                 self.hit(max(x - 5, 0), top, min(x + self.STEP - 5, w), top + 72, ("slot", i))
                 if (i == self.i and not TOUCH[0]) or self.pressed(("slot", i)):
-                    rrect(g, x - 4, top + 8, x + self.BOX + 4, top + 64, 9, 0xCFE3FA)
+                    rrect(g, x - 4, top + 8, x + self.BOX + 4, top + 64, 9, REACT_ON)
                 if i < len(self.emojis):
                     k = emoji_k(self.emojis[i])
                     if k >= 0:
@@ -2241,9 +2585,9 @@ class ReactView(CanvasView):
                         g.text((x + self.BOX - width(g, t, "small"), top + 62), t,
                                fill=GREY, font=font("small"))
                 else:
-                    g.ellipse((x + 5, top + 17, x + 35, top + 47), fill=0xDDE3E8)
-                    g.line((x + 14, top + 26, x + 26, top + 38), outline=0x6B7680)
-                    g.line((x + 26, top + 26, x + 14, top + 38), outline=0x6B7680)
+                    g.ellipse((x + 5, top + 17, x + 35, top + 47), fill=((DARK and MUTED) or 0xDDE3E8))
+                    g.line((x + 14, top + 26, x + 26, top + 38), outline=((DARK and WHITE) or 0x6B7680))
+                    g.line((x + 26, top + 26, x + 14, top + 38), outline=((DARK and WHITE) or 0x6B7680))
             i = i + 1
         ly = top + 98
         g.text((12, ly), fit(g, self.label(), "text", w - 24), fill=TEXT, font=font("text"))
@@ -2322,7 +2666,7 @@ def _photo_methods():
             g.text((x, y + 30), tr(u"Sticker"), fill=GREY, font=font("small"))
         meta = lay["meta"]
         mw = lay["mw"]
-        rrect(g, x + 46 - mw, y + 48, x + 46, y + 63, 7, 0x8FA9BE)
+        rrect(g, x + 46 - mw, y + 48, x + 46, y + 63, 7, CHIP)
         g.text((x + 52 - mw, y + 60), meta, fill=WHITE, font=font("small"))
 
     ChatView.paint_photo = paint_photo
@@ -2601,10 +2945,10 @@ class PlayerView(CanvasView):
             self.app.play_step(1)
 
     def paint(self, g, w, h):
-        g.clear(0x17212B)
+        g.clear(PLAY_BG)
         info = self.info
         H = self.HEADER_H
-        g.rectangle((0, 0, w, H), fill=BLUE)
+        g.rectangle((0, 0, w, H), fill=HEAD)
         head = tr(u"Now playing")
         if self.track[1] > 1:
             head = head + u"  %d/%d" % (self.track[0] + 1, self.track[1])
@@ -2662,6 +3006,175 @@ class PlayerView(CanvasView):
             hint = self.error
         g.text((max((w - width(g, hint, "small")) / 2, 4), h - 10), fit(g, hint, "small", w - 8),
                fill=0x8CA2B5, font=font("small"))
+
+
+# ---------------------------------------------------------------- voice recorder
+
+class RecordView(CanvasView):
+    """Records a voice message, then lets you listen before it is sent."""
+
+    def __init__(self, app, key):
+        CanvasView.__init__(self, app)
+        self.chat = key
+        self.state = "rec"      # "rec", "review", "send" (still converting)
+        self.rec = None
+        self.ms = 0
+        self.peak = 0
+        self.ready = 0          # the .ogg is there
+        self.open = 1
+        base = app.media.folder + "rec_%d" % int(time.time())
+        self.wav = base + ".wav"
+        self.ogg = base + ".ogg"
+
+    def start(self):
+        """0 when the microphone does not open."""
+        try:
+            self.rec = voice.native().rec_start(to_u(self.wav), 16000)
+        except:
+            import sys
+            self.app.log("record: " + str(sys.exc_info()[1]))
+            return 0
+        self.tick()
+        return 1
+
+    def tick(self):
+        if self.rec is None:
+            return
+        state, self.ms, self.peak, err = voice.native().rec_stats(self.rec)
+        if state == 3:
+            self.app.log("record stopped by the phone: %d" % err)
+            self.finish()
+            return
+        try:
+            e32.reset_inactivity()      # the light stays on
+        except:
+            pass
+        if self.app.view is self:
+            self.draw()
+        self.app.net.later(0.5, self.tick)
+
+    def finish(self):
+        """Stop recording and get it ready to send while you listen."""
+        if self.rec is None:
+            return
+        state, self.ms, self.peak, err = voice.native().rec_stop(self.rec)
+        self.rec = None
+        if self.ms < 500:
+            self.app.close_recorder()
+            text = tr(u"Too short, nothing was recorded.")
+            if err:
+                text = tr(u"The microphone is not available.")
+            self.app.show_toast(tr(u"Voice message"), text)
+            return
+        self.state = "review"
+
+        def done(result, ms, self=self):
+            if result:
+                self.close()                # also when a call covers this screen
+                self.app.close_recorder()
+                self.app.show_toast(tr(u"Voice message"), tr(u"Could not prepare the recording."))
+                return
+            self.ready = 1
+            if self.state == "send":
+                self.app.send_voice(self)
+        try:
+            voice.convert(self.app, 1, self.wav, self.ogg, lambda self=self: self.open, done)
+        except:
+            import sys
+            self.app.log("record: " + str(sys.exc_info()[1]))
+            done(-1, 0)
+            return
+        self.app.record_menu()
+        self.draw()
+
+    def send(self):
+        if self.state != "review":
+            return
+        self.app.voice.stop()
+        self.state = "send"
+        if self.ready:
+            self.app.send_voice(self)
+        else:
+            self.draw()
+
+    def listen(self):
+        if self.state != "review":
+            return
+        p = self.app.voice
+        if p.look("rec") is None:
+            p.stop()
+            p.open("rec", self.wav)
+        elif p.state == "play":
+            p.pause()
+        else:
+            p.play()
+        self.draw()
+
+    def close(self, keep=0):
+        """Ends everything and removes the files; keep: the .ogg is being sent."""
+        self.open = 0
+        if self.rec is not None:
+            voice.native().rec_stop(self.rec)
+            self.rec = None
+        if self.app.voice.id == "rec":
+            self.app.voice.stop()
+        voice.remove(self.wav)
+        if not keep:
+            voice.remove(self.ogg)
+
+    def key(self, k):
+        if k in ("select", "5"):
+            if self.state == "rec":
+                self.finish()
+            else:
+                self.send()
+        elif k == "0":
+            self.listen()
+
+    def paint(self, g, w, h):
+        g.clear(PLAY_BG)
+        g.rectangle((0, 0, w, self.HEADER_H), fill=HEAD)
+        cx = w / 2
+        cy = self.HEADER_H + 70
+        now = self.app.voice.look("rec")
+        secs = self.ms / 1000
+        keys = tr(u"Centre: stop   Exit: cancel")
+        if self.state == "rec":
+            head = tr(u"Recording")
+            r = 46 + min(self.peak, 32767) * 14 / 32768     # follows your voice
+            g.ellipse((cx - r, cy - r, cx + r, cy + r), fill=0x5A2A33)
+            g.ellipse((cx - 44, cy - 44, cx + 44, cy + 44), fill=0xE5464B)
+            rrect(g, cx - 8, cy - 24, cx + 8, cy + 6, 8, WHITE)
+            g.rectangle((cx - 14, cy + 10, cx + 14, cy + 13), fill=WHITE)
+            g.rectangle((cx - 2, cy + 13, cx + 2, cy + 20), fill=WHITE)
+            g.rectangle((cx - 9, cy + 20, cx + 9, cy + 23), fill=WHITE)
+        else:
+            head = tr(u"Voice message to %s") % to_u(self.app.client.short_name(self.chat))
+            g.ellipse((cx - 44, cy - 44, cx + 44, cy + 44), fill=BLUE)
+            if now is not None and now[0] == "play":
+                g.rectangle((cx - 14, cy - 18, cx - 4, cy + 18), fill=WHITE)
+                g.rectangle((cx + 4, cy - 18, cx + 14, cy + 18), fill=WHITE)
+            else:
+                g.polygon([(cx - 10, cy - 20), (cx + 20, cy), (cx - 10, cy + 20)], fill=WHITE)
+            keys = tr(u"Centre: send   0: listen")
+            if self.state == "send":
+                keys = tr(u"Preparing...")
+            by = cy + 96
+            rrect(g, 20, by, w - 20, by + 5, 2, 0x3A4A5A)
+            if now is not None and secs:
+                rrect(g, 20, by, 20 + (w - 40) * min(now[1], secs) / secs, by + 5, 2, 0x5EB5F7)
+        g.text((12, 30), fit(g, head, "title", w - 24), fill=WHITE, font=font("title"))
+        t = u"%d:%02d" % (secs / 60, secs % 60)
+        if now is not None:
+            t = u"%d:%02d / " % (now[1] / 60, now[1] % 60) + t
+        g.text(((w - width(g, t, "title")) / 2, cy + 82), t, fill=WHITE, font=font("title"))
+        y = h - 12
+        if self.state == "review":
+            t = tr(u"Exit: discard")
+            g.text(((w - width(g, t, "small")) / 2, y), t, fill=0x8CA2B5, font=font("small"))
+            y = y - 18
+        keys = fit(g, keys, "small", w - 8)
+        g.text(((w - width(g, keys, "small")) / 2, y), keys, fill=0x8CA2B5, font=font("small"))
 
 
 # ---------------------------------------------------------------- call test
@@ -2945,9 +3458,9 @@ class CallTestView(CanvasView):
         self.app.net.later(1, self.tick)
 
     def paint(self, g, w, h):
-        g.clear(WHITE)
+        g.clear(PAPER)
         H = self.HEADER_H
-        g.rectangle((0, 0, w, H), fill=BLUE)
+        g.rectangle((0, 0, w, H), fill=HEAD)
         g.text((12, 30), u"Call test", fill=WHITE, font=font("title"))
         y = H + 22
         if not self.running and self.stats is None and not self.lines:
@@ -3057,12 +3570,12 @@ class ProfileView(CanvasView):
         app = self.app
         cl = app.client
         key = self.key_
-        g.clear(WHITE)
+        g.clear(PAPER)
         H = self.HEADER_H
         # blue top area with the photo and name
         top = H + 8 - self.scroll
         PH = self.PHOTO
-        g.rectangle((0, 0, w, top + PH + 58), fill=BLUE)
+        g.rectangle((0, 0, w, top + PH + 58), fill=HEAD)
         info = cl.profile_photo(key)
         img = None
         if info is not None:
@@ -3080,9 +3593,9 @@ class ProfileView(CanvasView):
             app.avatars.draw(g, key, cl.peer_name(key), cl.peer(key).get("photo"),
                              x, top, PH, special)
         name = fit(g, cl.peer_name(key), "title", w - 20)
-        txt(g, (w - width(g, name, "title")) / 2, top + PH + 26, name, WHITE, "title", "b")
+        txt(g, (w - width(g, name, "title")) / 2, top + PH + 26, name, WHITE, "title", "h")
         sub = fit(g, cl.status_text(key), "small", w - 20)
-        txt(g, (w - width(g, sub, "small")) / 2, top + PH + 46, sub, HEADER_SUB, "small", "b")
+        txt(g, (w - width(g, sub, "small")) / 2, top + PH + 46, sub, HEADER_SUB, "small", "h")
         y = top + PH + 66
         for label, value in self.rows():
             lines = wrap(g, value, "text", w - 28, 12)
@@ -3099,7 +3612,7 @@ class ProfileView(CanvasView):
         if self.scroll > 0 and y < h - 20:
             self.scroll = max(self.total - h + 20, 0)
         # fixed header bar
-        g.rectangle((0, 0, w, H), fill=BLUE)
+        g.rectangle((0, 0, w, H), fill=HEAD)
         lx = 12
         if TOUCH[0]:
             back_arrow(g, 14, H / 2, WHITE)
@@ -3192,6 +3705,53 @@ class SettingsView(CanvasView):
     def touch_act(self, a):
         if a[0] == "set":
             self.app.settings_tap(a[1])
+
+
+# ---------------------------------------------------------------- connection
+
+class ConnectionView(CanvasView):
+    """Which network RetroTele uses; the rows and what they do are in the app."""
+    ROW_H = 40
+
+    def __init__(self, app):
+        CanvasView.__init__(self, app)
+        self.sel = 0
+        self.rows = app.connection_rows()
+
+    def key(self, k):
+        n = len(self.rows)
+        if k in ("up", "2"):
+            self.sel = (self.sel + n - 1) % n
+        elif k in ("down", "8"):
+            self.sel = (self.sel + 1) % n
+        elif k in ("select", "5"):
+            self.choose()
+            return
+        self.draw()
+
+    def choose(self):
+        self.app.connection_pick(self.sel)
+        self.rows = self.app.connection_rows()
+        self.draw()
+
+    def paint(self, g, w, h):
+        g.clear(PAPER)
+        y = self.HEADER_H + 3
+        for i in range(len(self.rows)):
+            c1, c2 = TEXT, GREY
+            if i == self.sel:
+                if DARK:
+                    rrect(g, 5, y + 1, w - 5, y + self.ROW_H - 1, 9, SEL)
+                else:
+                    g.rectangle((0, y, w, y + self.ROW_H), fill=SEL)
+                c1, c2 = ON_SEL, SEL_SUB
+            txt(g, 12, y + 17, fit(g, self.rows[i][0], "text", w - 24), c1, "text", "w")
+            txt(g, 12, y + 33, fit(g, self.rows[i][1], "small", w - 24), c2, "small", "w")
+            y = y + self.ROW_H
+            if not DARK:
+                g.line((0, y, w, y), outline=LINE)
+        self.header(g, w, tr(u"Connection"), u"")
+        self.toast(g, w, h)
 
 
 # ---------------------------------------------------------------- Telegram call
@@ -3601,7 +4161,7 @@ class QrView(CanvasView):
         g.clear(WHITE)
         cx = w / 2
         t = tr(u"Scan to log in")
-        g.text((cx - width(g, t, "big") / 2, 28), t, fill=TEXT, font=font("big"))
+        g.text((cx - width(g, t, "big") / 2, 28), t, fill=0x101418, font=font("big"))
         y = 40
         if self.rows is not None:
             n = len(self.rows)
@@ -3633,7 +4193,7 @@ class QrView(CanvasView):
                           u"Link Desktop Device, then scan this code."), "small", w - 20, 4):
             if y > h - 8:
                 break
-            g.text((10, y + 12), ll, fill=GREY, font=font("small"))
+            g.text((10, y + 12), ll, fill=0x707579, font=font("small"))
             y = y + 16
         if TOUCH[0]:
             lbl = u"Use phone number instead"
@@ -3656,7 +4216,7 @@ class WelcomeView(CanvasView):
             self.app.login_qr()
 
     def paint(self, g, w, h):
-        g.clear(WHITE)
+        g.clear(PAPER)
         cx = w / 2
         r = 36
         top = max((h - 250) / 2, 8)

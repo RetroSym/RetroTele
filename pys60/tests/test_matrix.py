@@ -23,7 +23,7 @@ def popup_menu(items, title=None):
 appuifw.popup_menu = popup_menu
 appuifw.selection_list = lambda items, search_field=0: None
 
-import tgclient, retrotele, tgui
+import tgclient, retrotele, tgui, mtproto
 
 # ----------------------------------------------------------------- helpers
 def msg(**kw):
@@ -89,6 +89,7 @@ def app_for(key, write=1):
     a.client = client()
     a.client.peers[key]["can_write"] = write
     a.screen = "chat"
+    a.tz = 0
     a.msg_sent = []
     a.media = type("M", (), {"folder": TMP + os.sep})()
     a.open_player = lambda info, path: a.msg_sent.append(("player", path))
@@ -425,18 +426,33 @@ pf = tgclient.photo_full({"_": "photo", "id": 5, "access_hash": 6, "file_referen
 assert pf["ext"] == "jpg" and pf["loc"]["thumb_size"] == "y", pf
 assert pf["size"] == 123456 and pf["w"] == 1280 and pf["h"] == 960, pf
 
+PHOTO = "photo_" + time.strftime("%Y-%m-%d_%H-%M-%S", time.gmtime(1700000000 + a.tz))
 photo_m = msg(photo={"id": "p11m"}, photo_file={"id": "p11x", "ext": "jpg", "size": 4})
 a = with_download(app_for("u42"))
 del notes[:]
 a.save_photo(photo_m)
-assert os.path.exists(TMP + os.sep + "Pictures" + os.sep + "photo_p11x.jpg"), os.listdir(TMP)
+assert os.path.exists(TMP + os.sep + "Pictures" + os.sep + PHOTO + ".jpg"), os.listdir(TMP)
 del notes[:]
 a.save_photo(msg(photo={"id": "p11m"}, photo_file=pf))   # the real photo_full shape
-# Telegram's generic "photo.jpg" is numbered by the file id
-assert os.path.exists(TMP + os.sep + "Pictures" + os.sep + "photo_p5y.jpg"), os.listdir(TMP)
+# Telegram's generic "photo.jpg" is named by its date; another one of that second is numbered
+assert os.path.exists(TMP + os.sep + "Pictures" + os.sep + PHOTO + " (2).jpg"), os.listdir(TMP)
 del notes[:]
 a.save_photo(msg(photo={"id": "p11m"}))                # nothing to save
 assert notes and notes[-1].find(u"no picture") >= 0, notes
+
+# Open file keeps the sender's file name (it used to store "f<document id>.sis")
+opened = []
+a = with_download(app_for("u42"))
+a.open_in_phone = lambda p: opened.append(p)
+sis_m = msg(media="RetroTele.sis", file={"id": "f1234567890", "ext": "sis", "size": 4,
+                                          "name": "RetroTele.sis"})
+a.open_media(sis_m)
+SIS = TMP + os.sep + "Files" + os.sep + "RetroTele.sis"
+assert opened == [SIS] and os.path.exists(SIS), opened
+a.client.download = None                               # the second time opens the saved copy
+a.open_media(sis_m)
+assert opened == [SIS, SIS], opened
+assert not [f for f in os.listdir(TMP) if f[:5] == "f1234"], os.listdir(TMP)
 
 
 # ============================== 3c. typing, reactions, copy, folder badges
@@ -579,6 +595,10 @@ app.filters = []
 assert app.tabs() == [(u"All", "all"), (u"Unread", "unread"), (u"Personal", "personal"),
                       (u"Groups", "groups"), (u"Channels", "channels"),
                       (u"Contacts", "contacts")], app.tabs()
+# a folder named only with an emoji we cannot draw still gets a visible tab
+app.filters = [{"title": u"\U0001fae8".encode("utf-8")}, {"title": "Work"}]
+assert [t[0] for t in app.tabs()][1:3] == [u"Folder", u"Work"], app.tabs()
+app.filters = []
 app.archived = None
 assert app.archived_row() is None
 app.archived = [{"key": "h5", "unread": 2}, {"key": "c900", "unread": 0}]
@@ -595,6 +615,9 @@ class StubAvatars(object):
         pass
 
 class StubViewApp(object):
+    def text_size(self):
+        return 0
+
     busy = None
     tz = 0
     toast_text = None
@@ -682,6 +705,78 @@ v.paint(graphics.Image.new((240, 292)), 240, 292)
 texts = [t[2] for t in graphics.drawn]
 assert u"Message" in texts and u"Only admins can post here" not in texts, texts
 
+# a message taller than the screen: up/down scroll inside it, left/right skip it
+words = u" ".join([u"w%03d" % i for i in range(800)])
+a = StubViewApp("u42", [msg(key="u42", id=1, text="first"), msg(key="u42", id=2, text=words),
+                        msg(key="u42", id=3, text="last")])
+older = []
+a.load_older = lambda: older.append(1)
+v = tgui.ChatView(a, "u42")
+v.sel = 0
+def press(k):
+    v.key(k)
+    del graphics.drawn[:]
+    v.paint(graphics.Image.new((240, 292)), 240, 292)
+    return u" ".join([t[2] for t in graphics.drawn])
+seen = press("down")
+assert v.sel == 1 and v.scroll == 0 and v.over > 0 and seen.find(u"w000") >= 0
+assert seen.find(u"w799") < 0                          # lines off the screen are not drawn
+presses = 0
+while v.scroll < v.over:
+    seen = seen + press("down")
+    presses = presses + 1
+    assert v.sel == 1 and presses < 500
+for i in range(800):
+    assert seen.find(u"w%03d" % i) >= 0, i             # every word was on the screen
+press("down"); assert v.sel == 2
+press("up"); assert v.sel == 1 and v.scroll == v.over  # entered from below: its end
+press("up"); assert v.sel == 1 and v.scroll == v.over - v.STEP
+press("right"); assert v.sel == 2
+press("left"); assert v.sel == 1 and v.scroll == 0     # skipping lands on the first line
+press("down"); assert v.sel == 1 and v.scroll == v.STEP
+press("left"); assert v.sel == 0
+press("left"); assert v.sel == 0 and older
+press("right"); press("right"); press("right"); press("right")
+assert v.sel == 3                                      # the input bar
+
+# a refused reaction does not stay in the bubble
+a = app_for("u42")
+a.back_to_chat = lambda: None
+a.net.later = lambda s, f: None
+errs = []
+a.send_failed = lambda e: errs.append(e)
+a.client.call = lambda f, ok, err=None: err(mtproto.RpcError(403, "PREMIUM_ACCOUNT_REQUIRED"))
+heart = {"emoji": "\xe2\x9d\xa4", "count": 2, "chosen": 0}
+m = msg(id=21, reactions=[heart.copy()])
+a.send_reaction(m, "\xe2\x9d\xa4")
+a.send_reaction(m, "\xf0\x9f\x91\x8d")
+assert len(errs) == 2 and m["reactions"] == [heart], m["reactions"]
+
+# Saved Messages: your own notes can be edited, forwarded ones not; no "Call You"
+a = app_for("u42")
+a.client.me = 42
+del popups[:]
+a.message_menu(msg(key="u42", from_key="u42", text="note"))
+a.message_menu(msg(key="u42", from_key="u42", text="note", fwd="Bob"))
+assert u"Edit" in popups[0] and u"Edit" not in popups[1], popups
+a.client.peers["u42"]["phone"] = "123"
+a.client.peers["u42"]["kind"] = "user"
+assert a.can_phone("u42")
+a.client.peers["u42"]["kind"] = "self"
+assert not a.can_phone("u42")
+
+# old dates: day.month.year without strftime's %y
+assert tgui.short_time(1770500000, 1798200000, 0) == u"07.02.26"
+
+# the first request of a connection stays wrapped in initConnection when it is resent
+s = mtproto.Session(None, None, None, 2, init_query=lambda b: "INIT" + b)
+out = []
+s.send_encrypted = lambda mid, seq, data: out.append(data)
+r1 = mtproto.Request("a", "one", None, None, None)
+r2 = mtproto.Request("b", "two", None, None, None)
+s.send_req(r1); s.send_req(r2)
+s.resend(r1.msg_id); s.resend(r2.msg_id)
+assert out == ["INITone", "two", "INITone", "two"], out
 
 # ================================================================ join / leave (from Symbigram)
 c = client()

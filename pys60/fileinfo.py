@@ -313,6 +313,35 @@ def mp4_info(path):
     return info["dur"], info["w"], info["h"]
 
 
+def ogg_duration(path):
+    """Seconds of an Ogg Opus file: the last page's position, always in 1/48000 s."""
+    f = None
+    try:
+        try:
+            f = open(path, "rb")
+            head = f.read(64)
+            i = head.find("OpusHead")
+            if i < 0:
+                return None
+            skip = ord(head[i + 10]) + ord(head[i + 11]) * 256
+            f.seek(0, 2)
+            f.seek(max(f.tell() - 66000, 0))      # a page is at most 65307 bytes
+            tail = f.read()
+            i = tail.rfind("OggS")
+            b = tail[i + 6:i + 10]
+            pos = ord(b[0]) + ord(b[1]) * 256 + ord(b[2]) * 65536 + ord(b[3]) * 16777216.0
+            return max(pos - skip, 0) / 48000.0
+        except:
+            pass
+    finally:
+        if f is not None:
+            try:
+                f.close()
+            except:
+                pass
+    return None
+
+
 def media_info(name, path):
     """{"duration": int or 0, "w": int, "h": int, "title": u/None, "performer": u/None}
     for audio and video files (zeros / None when unknown)."""
@@ -326,6 +355,10 @@ def media_info(name, path):
             d = mp3_duration(path)
             if d:
                 out["duration"] = int(d + 0.5)
+        elif e == "ogg":
+            d = ogg_duration(path)
+            if d:
+                out["duration"] = max(int(d + 0.5), 1)
         elif e in MP4_EXT:
             d, w, h = mp4_info(path)
             if d:

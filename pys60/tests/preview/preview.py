@@ -231,9 +231,10 @@ app.store = tgclient.Store(TMP + "/x.txt")
 import lang
 lang.load(os.environ.get("RT_LANG", "en"))   # RT_LANG=ru etc.: check that translations fit
 app.cfg.set("api_id", 1); app.cfg.set("api_hash", "a" * 32); app.cfg.set("apid", 1)
-app.setup_ap = lambda force=0: 1
+app.setup_ap = lambda: 1
 app.media = tgui.Media(app, TMP + os.sep)
 tgui.set_asset_dir(os.path.join(HERE, "..", "..", "assets") + os.sep)
+tgui.set_theme(os.environ.get("RT_THEME", "dark") != "light")     # RT_THEME=light: the other look
 
 
 def snap(name):
@@ -287,6 +288,13 @@ if tgui.TOUCH[0]:
 app.pinned[app.pinned_slot("h700")] = app.msgs["h700"][1]
 snap("6p-pinned-banner")
 app.pinned = {}
+_m = app.msgs["h700"][-1]; _t = _m["text"]
+_m["text"] = "The hall holds more than four hundred phones, from wooden wall sets to pocket models. " * 9
+app.view.go_to(len(app.msgs["h700"]) - 1); app.view.draw()
+snap("6q-long-message")
+app.view.key("down"); app.view.key("down")
+snap("6r-long-message-scrolled")
+_m["text"] = _t; app.view.go_to(len(app.msgs["h700"])); app.view.draw()
 app.view.sel = 4
 snap("7-selected")
 for _i, _m in enumerate(app.msgs["h700"]):
@@ -312,15 +320,56 @@ for _bg in (1, 5):
     app.view.draw()
     snap("7f-background-%d" % _bg)
 app.cfg.set("chat_bg", "0")
+_m = app.msgs["h700"][-1]; _t = _m["text"]
+_m["text"] = "Two \xf0\x9f\x98\x8a lines \xf0\x9f\x98\x8a of text. The hall holds more than four hundred phones. " * 5
+app.view.go_to(len(app.msgs["h700"]) - 1)
+for _ts in range(5):       # one view: a cached layout must not survive the change
+    app.cfg.set("text_size", str(_ts))
+    app.view.draw()
+    snap("7g-text-size-%d" % _ts)
+app.cfg.set("text_size", "0"); _m["text"] = _t
 app.back_to_chats()
 app.open_chat("u11"); app.net.run()
 app.read_outs["u11"] = 71
 app.show_toast(u"Retro Phone Club", u"Jakob: anyone tried RetroTele yet?")
 app.net.q = []
 snap("8-private")
+if tgui.DARK:
+    app.toast_text = None
+    app.view.go_to(len(app.msgs["u11"]) - 1)
+    app.view.key("select")
+    snap("8a-message-menu")
+    app.view.close_sheet()
+app.toast_text = None
+app.compose(); app.view.edit_lines = 2    # the text itself is drawn by tgbox.pyd
+snap("8b-typing-in-chat")
+app.close_inline(); app.drafts = {}; app.back_to_chat()
+app.ap_names = lambda: {1: u"Home Wi-Fi", 2: u"SIM internet"}
+app.cfg.set("apid2", 2); app.ap_id = 1
+_cv = app.view
+app.view = tgui.ConnectionView(app); app.view.show()
+snap("8c-connection")
+app.view = _cv; app.screen = "chat"; app.view.show()
 app.play_audio(app.msgs["u11"][-2]); app.net.run()
 snap("10-player")
 app.close_player()
+_vm = dict(app.msgs["u11"][-2])
+for _i, _out, _st in ((900, 0, ("play", 4, 11)), (901, 1, None), (902, 0, ("load", 0, 0))):
+    _m = dict(_vm); _m["id"] = _i; _m["out"] = _out; _m["text"] = ""
+    _m["audio"] = {"id": "f%d" % _i, "voice": 1, "duration": 11, "title": "Voice message", "ext": "ogg"}
+    app.msgs["u11"].append(_m)
+_look = app.voice_look
+app.voice_look = lambda i: {"f900": ("play", 4, 11), "f902": ("load", 0, 0)}.get(i)
+app.view.sel = len(app.msgs["u11"]) - 3
+app.view.draw(); app.view.draw()
+snap("10b-voice")
+app.voice_look = _look
+del app.msgs["u11"][-3:]
+import tgui as _t
+_v = _t.RecordView(app, "u11"); _v.ms = 7000; _v.peak = 20000
+_v.canvas = app.view.canvas; _old = app.view; app.view = _v; _v.draw(); snap("10c-recording")
+_v.state = "review"; _v.draw(); snap("10d-review")
+app.view = _old
 app.view_profile(); app.net.run(); app.view.draw(); app.net.run()
 snap("9-profile")
 app.show_settings(); app.view.draw()

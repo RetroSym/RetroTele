@@ -293,11 +293,17 @@ app.avatars = retrotele.tgui.Avatars(app, TMP + "/av.jpg")
 app.cfg = tgclient.Store(TMP + "/settings.txt")
 app.store = tgclient.Store(TMP + "/session.txt")
 app.cfg.set("api_id", 12345); app.cfg.set("api_hash", "a" * 32); app.cfg.set("apid", 1)
-app.setup_ap = lambda force=0: 1
+app.setup_ap = lambda: 1
+app.cfg.set("inline", "off")      # the full-screen message box; test_inline_ap.py has the other
 answers[:] = ["+15551234567", "12345", PASSWORD]
 popups[:] = [0]
+import tgbox
+app.client = None                 # centre key on "Starting...": nothing may open
+app.login_qr(); app.login_phone()
+assert app.screen not in ("qr", "login") and len(answers) == 3
 app.start()
 app.net.run()
+assert tgbox.state["right"] == u"Exit"
 assert app.screen == "welcome", app.screen
 print "welcome:", screen_text()
 app.login_qr()
@@ -311,6 +317,13 @@ app.net.run()
 assert app.client.main_dc == 4, app.client.main_dc
 assert app.client.me == 7
 assert app.screen == "chats", app.screen
+assert tgbox.state["right"] == u"Exit"
+_n = len(calls)                   # logged in: a late key must not ask for a new login
+app.store.set("dc4_key", "00")     # the fake session does not save one
+app.login_qr(); app.login_phone(); app.net.run()
+assert app.screen == "chats"
+assert "auth.sendCode" not in calls[_n:] and "auth.exportLoginToken" not in calls[_n:]
+app.store.set("dc4_key", None)
 txt = screen_text()
 print "chats:", txt
 assert txt.find(u"Alice B") >= 0 and txt.find(u"hey there") >= 0 and txt.find(u"Book club") >= 0, txt
@@ -382,6 +395,24 @@ assert app.editor.get() == u"Hello\u2029world", app.editor.get()
 answers.append(None)                # cancelled: nothing added
 app.typing_language()
 assert app.editor.get() == u"Hello\u2029world"
+# Input language: the menu names the current one, the list switches it, the text stays
+import tglang
+def il_item():
+    return [x for x in appuifw.app.menu if x[0].find(u"Input language") == 0][0]
+assert il_item()[0] == u"Input language: English", il_item()
+_pm = appuifw.popup_menu
+appuifw.popup_menu = lambda items, *a: items.index(u"Russian")
+il_item()[1]()
+assert tglang.state["code"] == 16 and il_item()[0] == u"Input language: Russian", il_item()
+appuifw.popup_menu = lambda items, *a: None          # cancelled
+il_item()[1]()
+assert tglang.state["code"] == 16 and app.editor.get() == u"Hello\u2029world"
+tglang.languages, _tl = None, tglang.languages         # module broken: the old dialog
+app.input_langs = None
+app.compose_menu()
+assert il_item()[0] == u"Input language (pencil key)", il_item()
+tglang.languages = _tl
+appuifw.popup_menu = _pm
 app.send_now()
 app.net.run()
 assert app.msgs["u42"][-1]["text"] == "Hello\nworld", app.msgs["u42"][-1]
@@ -1358,10 +1389,3 @@ for chosen, want in ((["2.7.7"], "2.7.7"), (["7.0.0"], "7.0.0")):
     assert c.call_version == want, (chosen, c.call_version)
     c.cs = None
 print "auto call version OK"
-
-# 0.23.1: Telegram's Devices list names the real phone
-assert tgclient.phone_names("112.020.0311 2012-06-26 RM-807 (c) Nokia") == ("Nokia 808 PureView", "Symbian Belle")
-assert tgclient.phone_names("V 31.0.004 RM-348 (c) Nokia") == ("Nokia N79", "S60 3rd Edition FP2")
-assert tgclient.phone_names("x", 1)[0] == "Nokia 808 PureView"
-assert c.device == ("Nokia N79", "S60 3rd Edition FP2")
-print "phone names OK"

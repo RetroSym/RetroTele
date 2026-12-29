@@ -1,12 +1,12 @@
 # RetroTele
 
-A small Telegram client for **Nokia S60 3rd Edition** phones (S60v3; tested on the Nokia N79, N82, N95 and E72), in Python for S60 1.4.5.
+A small Telegram client for **Nokia S60 3rd Edition** phones (S60v3; tested on the Nokia N79, N82, E72, E71 and N95), in Python for S60 1.4.5.
 
 Modern Symbian Telegram apps such as Symbigram need Qt Quick Components (Symbian^3/Anna/Belle), so they don't install on S60 3rd Edition. RetroTele speaks Telegram's MTProto 2.0 protocol itself, so it doesn't need a PC, a bridge or a proxy. SHA-1, SHA-256, SHA-512, AES-IGE, Diffie-Hellman and the TL serializer are all pure Python 2.2.
 
 ![RetroTele screens](docs/screenshots.png)
 
-## Status (0.22.0)
+## Status (0.34.0)
 
 Tested on a real Nokia N79 (marked *N79* below; the 0.19.3 reaction, typing, presence and saving
 changes still need a run on the phone, their log lines are in `E:\retrotele_log.txt`):
@@ -14,12 +14,14 @@ changes still need a run on the phone, their log lines are in `E:\retrotele_log.
 - chats: log in (incl. two-step password), read, write, reply, edit, delete, forward, pictures, files, music, emoji (N79)
 - search in chats, polls and bot buttons (N79)
 - reactions, typing indicators, the Archived entry at the top of All, copy text (to check on 0.19.3)
+- voice messages: playing inside the chat, recording and sending (N79, 0.29.0). Not tested on S60 3rd FP1 phones (N82, N95) yet
 - Telegram voice calls with current official apps: Telegram Desktop 7.2.9 over call library 7.0.0, both directions, clear audio, handshake about 0.45 s (N79, 0.22.0). Older apps still use 2.7.7 (N79). Not tested on the N82 yet
 - sound through the **phone speaker** or the **phone earpiece**, with the **phone's own microphone**; mic boost in calls (Settings), mute, call options (N79)
+- the dark theme and its message menu: new in 0.34.0, checked in the PC preview, not yet on a phone
 
 Not supported yet / known issues:
 
-- **Voice and video notes are sent from a file, not recorded in the app.** Python for S60 1.4.5 has no microphone recording API, so record with the phone's Recorder (or a video clip) first, then use *Send voice note* / *Send video note*. Incoming voice notes (Opus/OGG) play through RetroTele's own Opus decoder (`tgopusdec.pyd`, new, not yet tried on a phone).
+- **Video notes are sent from a file, not recorded in the app.** Record a clip with the phone's camera first, then use *Send video note*.
 - **Bluetooth and wired headsets in calls.** They are ignored: calls always use the phone microphone and the phone speaker or earpiece (key 2 toggles); RetroTele asks the phone to keep the call audio on its own speaker/earpiece even when a headset is connected. (Modern earbuds such as the Galaxy Buds 2 Pro connect to the N79 for music (A2DP) only. An experimental Bluetooth routing exists behind a config flag, see docs/CALL-277-SPEC.md.)
 - If call audio ever stays silent, restart the phone (the Nokia VoIP audio service can get stuck).
 
@@ -59,16 +61,19 @@ If it isn't on, the install fails with **"Update error"** or **"requested applic
 
 ## Features
 
-- Telegram-style look: blue header, round avatars (initials or the chat's photo thumbnail), unread badges, online dots, chat bubbles, read ticks
+- Telegram-style look, dark by default (Settings > *Theme* switches to the light one with the blue header): round avatars (initials or the chat's photo thumbnail), unread badges, online dots, chat bubbles, read ticks
 - Tabs in the same order as Telegram for Android: **All**, then your own folders, then **Unread, Personal, Groups, Channels, Archived** and **Contacts**. Switch with left/right.
 - Log in with your phone number and the code Telegram sends you, including the two-step verification password
 - Read chats and load older messages automatically by scrolling up. Replies, forwards and media show as labels such as `Photo`, `Voice message 0:04` and `Sticker`.
-- Write messages and reply to a selected one. Any number key in a chat starts a message. To change the writing language (or T9), use *Input language (pencil key)* in the message box menu: it opens the phone's own text dialog, where the pencil key works; whatever you type there (up to 80 characters) is added to the message when you press OK.
+- Write messages and reply to a selected one. Any number key in a chat starts a message. To change the writing language, use Options > *Input language* in the message box and pick one of the languages installed on your phone; it applies to the whole phone.
 - **Edit**, **delete** (for you, or for everyone) and **forward** messages
 - **Pictures:** photos, GIFs and videos show a preview in the chat (a blurry one at once, then the real picture). Select a message, then *View picture* to see it full screen. Downloads can be turned off in Settings. **Language** (Settings > Language): English, Russian, Ukrainian, German, Spanish, French, Portuguese and Turkish, like the official app; a language is only offered if the phone's font can draw its letters. The chat list, chats, player, call screen, profile, file picker and error messages are translated; long labels end in … instead of running off the screen. The screen stays on by itself during a download or upload.
-- **Music and audio files** (MP3, M4A, AAC, AMR, WAV): select the message > *Play audio* (play/pause, position bar, 4/6 skip 10 s; up/down or 2/8 play the previous/next audio of the chat, and the next one starts by itself when a track ends) or *Save audio* to the media folder. Voice messages use Opus/OGG, which the N79 has no decoder for, so they are handed to the phone's own player (*Play voice message*), with *Save voice message* next to it.
+- **Music and audio files** (MP3, M4A, AAC, AMR, WAV): select the message > *Play audio* (play/pause, position bar, 4/6 skip 10 s; up/down or 2/8 play the previous/next audio of the chat, and the next one starts by itself when a track ends) or *Save audio* to the media folder.
+- **Type inside the chat** (new in 0.30.0): press the centre key or any number key and write in the bar at the bottom while the conversation stays on screen. The bar grows to three lines, then scrolls; the centre key sends. If the phone cannot open this text box, RetroTele uses the old full-screen one.
+- **Connection** (chat list Options > Connection, new in 0.30.0): choose the first network (for example Wi-Fi) and a backup (for example the SIM's internet). RetroTele starts on the first and moves to the backup when it cannot connect. You can also switch at any time without a restart, or turn on *Ask every time*. The backup may cost mobile data.
+- **Voice messages** (new in 0.29.0): press the centre key on one and it plays inside the chat, with a position bar, while you keep reading; press it again to pause. RetroTele decodes Telegram's Opus/OGG itself, because the phone cannot. To send one, use Options > *Record voice message*: the centre key stops, then you can listen (0), send it (centre key) or discard it. Reply, forward, save and delete for a voice message are under Options > *Selected message*.
 - **Send files, voice notes and round video notes**: Options > Attach file picks one or more files (any type, with captions). *Send voice note* and *Send video note* send a recording or clip that is already on the phone as a voice message or a round video message.
-- **Save any file**: select a document, video, GIF or voice note and choose *Save video* / *Save file*: it downloads with progress, a big-file warning and resume. Saves stay organised and keep the sender's file name: pictures in `media\Pictures\`, videos in `media\Videos\`, music and voice notes in `media\Sounds\`, everything else in `media\Files\` (under `E:\RetroTele\` or `C:\Data\RetroTele\`). A file that is already there is not downloaded again. *Save picture (original)* saves a photo at its largest size instead of the 320 px chat preview.
+- **Save any file**: select a document, video, GIF or voice note and choose *Save video* / *Save file*: it downloads with progress, a big-file warning and resume. Saves stay organised and keep the sender's file name, also with *Open file*: pictures in `media\Pictures\`, videos in `media\Videos\`, music and voice notes in `media\Sounds\`, everything else in `media\Files\` (under `E:\RetroTele\` or `C:\Data\RetroTele\`). A file that is already there is not downloaded again. *Save picture (original)* saves a photo at its largest size instead of the 320 px chat preview, named by its date.
 - **Open files with the phone's own apps**: *Open file* downloads a PDF/zip/anything and starts the app registered for that type; *Play video* does the same with the phone's video player.
 - **Emoji** are drawn as pictures (the phone's fonts have none), and **stickers** show as their big emoji
 - **Send stickers**: Options > Send sticker lists your installed sticker packs; pick one, scroll its stickers left/right and press Select to send. Stickers are WebP/Lottie/WebM pictures this phone can't draw, so each one is shown as the emoji it stands for
@@ -86,11 +91,12 @@ If it isn't on, the install fails with **"Update error"** or **"requested applic
 - **Call** a contact's phone number as a normal phone call
 - **Telegram voice calls** with the official Telegram apps: call library 7.0.0 (current apps, for example Telegram Desktop 7.2.9) or 2.7.7 (older apps), with full-duplex audio. Calls are voice only.
 - The chat list is cached, so it appears instantly when the app starts
+- **Text size** (Settings > Text size, or Options in a chat, new in 0.32.0): message text at 15 (Normal), 13 (Small), 11 (Tiny), 9 or 8, so more of a chat fits on the screen
 - **Chat background** (Settings > Chat background): Telegram blue, Mint, Sunset, Lavender, Light grey or Night, solid or gradient
-- **Profile** of any chat (Options > View profile, or right key in a chat): big photo, status, phone, username, bio or description, members, and Mute/Unmute
+- **Profile** of any chat (Options > View profile): big photo, status, phone, username, bio or description, members, and Mute/Unmute
 - **Fast mode** (on by default): received data is decrypted but its SHA-256 integrity hash isn't checked, which makes loading 2-3x faster on the phone. Switch it off in Settings for the full check. Big packets are decrypted in slices so keys keep working meanwhile.
 
-There's no secret chats, no video or GIF **playback** (MP4/WebP/Lottie, which Python for S60 1.4.5 can't decode) and voice messages use Opus/OGG, which the N79 can't decode yet. Their files can still be downloaded with *Save file* / *Save voice message*, and photos at full size with *Save picture (original)*; the downloaded files are shown with their full path, since the phone has no generic "open with" API for the app to call.
+There's no secret chats, no video or GIF **playback** (MP4/WebP/Lottie, which Python for S60 1.4.5 can't decode) in the app. Their files can still be downloaded with *Save file*, and photos at full size with *Save picture (original)*; the downloaded files are shown with their full path, since the phone has no generic "open with" API for the app to call.
 
 ### Keys
 
@@ -99,11 +105,11 @@ There's no secret chats, no video or GIF **playback** (MP4/WebP/Lottie, which Py
 | Chat list | Up/down | Move |
 | Chat list | Left/right | Switch tab |
 | Chat list | Centre | Open chat |
-| Chat | Up/down | Select message (scrolling up loads older ones) |
+| Chat | Up/down | Scroll a long message, then select the next one (scrolling up loads older ones) |
+| Chat | Left/right | Skip to the previous/next message |
 | Chat | Centre | On a message: reply / read in full. On the input bar: write |
 | Chat | Any number key | Write a message |
-| Chat | Right | Profile |
-| Chat | Left or right softkey | Back to chats |
+| Chat | Right softkey | Back to chats |
 
 ## Install
 
@@ -113,14 +119,14 @@ There's no secret chats, no video or GIF **playback** (MP4/WebP/Lottie, which Py
 
 0. Make sure the phone is hacked and **Open4All rp+** is on (see [Requirements](#requirements-a-hacked-unlocked-phone)).
 1. Install `RetroTele.sis`. It holds the app and Nokia's **VoIP Audio Services** (see [What's in RetroTele.sis](#whats-in-retrotelesis)); Python for S60 1.4.5 must already be installed (the installer warns if it is missing). If VoIP Audio Services is already on the phone, the installer keeps it. Choose **phone memory or memory card**: either works, wherever Python for S60 is installed, on a hacked phone (Open4All on, see Requirements). A Python for S60 1.4.5 app on a different drive from Python normally closes at once, because Python's `appuifw` looks for its resource file `appuifwmodule.rsc` on the app's drive. The package includes that file and a tiny native program that the installer runs once to put it in place (see [pys60/rscfix/README.md](pys60/rscfix/README.md)). Tested on a Nokia N79 with RetroTele on the memory card and Python in phone memory. On a phone that isn't unlocked, install RetroTele on the same drive as Python.
-2. Open RetroTele and choose an access point (Wi-Fi or packet data). RetroTele has its own built-in Telegram API key, so there is nothing to register. To use your own key instead, create one at <https://my.telegram.org> (API development tools) and enter it in Settings > Telegram API key.
+2. Open RetroTele and choose an access point (Wi-Fi or packet data), then a backup if you want one. RetroTele has its own built-in Telegram API key, so there is nothing to register. To use your own key instead, create one at <https://my.telegram.org> (API development tools) and enter it in Settings > Telegram API key.
 3. Log in with **QR code** (the default): on another device open Telegram > Settings > Devices > Link Desktop Device and scan the code on the phone. Or choose **Log in with phone number**: the code goes to your Telegram app, and if it doesn't arrive, cancel the prompt and pick SMS or a phone call, or switch to QR.
 
 The first connection creates a secure key with Telegram, which takes a few seconds of 2048-bit math on the phone. After that, start-up is quick. Data lives in `E:\RetroTele\` (session, settings). The log is `E:\retrotele_log.txt`.
 
 ### Two-step verification
 
-If your account has a cloud password, Telegram wants a hash made with 100,000 rounds of PBKDF2-SHA512. In pure Python on an N79, that takes roughly an hour. You have two options:
+If your account has a cloud password, Telegram wants a hash made with 100,000 rounds of PBKDF2-SHA512. In pure Python on the phone, that takes roughly an hour. You have two options:
 
 - **Enter password (phone)**: keep RetroTele open on the charger and watch the progress in the title bar.
 - **Use hash from PC helper**: RetroTele writes `RetroTele\2fa_salts.txt` to the memory card. Connect the phone as mass storage and run `python3 tools/tg2fa.py /path/to/card/RetroTele`, then type the password. Back on the phone, select **Continue**.
@@ -131,7 +137,7 @@ This is needed only once, at login.
 
 `native/tgnative/tgnative.c` is a small compiled extension (AES-256-IGE, SHA-1, SHA-256, PBKDF2-SHA512) that replaces the pure-Python crypto when it's installed. It's hundreds of times faster: chats, pictures and music download quickly, the integrity check stays on, and two-step login takes seconds. The `.sis` installs it as `C:\sys\bin\tgnative.pyd`. If it's missing or fails its self-test, RetroTele falls back to Python automatically. **About** shows which one is in use.
 
-A prebuilt `pys60/native/tgnative.pyd` is in the repo. To rebuild it, set up a GnuPoc toolchain for S60 3rd Edition FP2 (CodeSourcery GCCE 3.4.3, the S60 3.2 SDK and the PyS60 1.4.5 SDK plugin), then run `SYMBIAN_SDK=/path/to/it sh native/build_native.sh`.
+A prebuilt `pys60/native/tgnative.pyd` is in the repo. To rebuild it, set up a GnuPoc toolchain for S60 3rd Edition FP2 (CodeSourcery GCCE 3.4.3, the S60 3.2 SDK and the PyS60 1.4.5 SDK plugin), then run `SYMBIAN_SDK=/path/to/it sh native/build_native.sh`. With `GCC14` set to the `gcc` folder of [GCC 14.2 for Symbian](https://github.com/klaxons1/gcc-symbian), Opus is built with it and runs about twice as fast.
 
 ## Build and test (Linux)
 
@@ -146,7 +152,7 @@ sh pys60/build_sis.sh          # -> pys60/dist/RetroTele.sis
 
 The PyS60 networking pitfalls (main-thread sockets, never `close()`) are the same as in [RetroSend](https://github.com/RetroSym/RetroSend/blob/main/docs/PYS60-NOTES.md). Crypto code follows the Python 2.2 integer rules described at the top of `pys60/tgcrypto.py`, which `tools/check_ints.py` enforces.
 
-## More apps for the Nokia N79
+## More apps for S60v3 phones
 
 - **[RetroTorch](https://github.com/RetroSym/RetroTorch)**: a torch app: the camera's LED flash as a steady light, plus the screen, keypad and extra lights.
 - **[RetroSend](https://github.com/RetroSym/RetroSend)**: send and receive files and text with the LocalSend app on phones and computers, over Wi-Fi.

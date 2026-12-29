@@ -6,16 +6,17 @@ CAPABILITY    NetworkServices LocalServices ReadUserData WriteUserData UserEnvir
 VENDORID      0
 
 NOSTRICTDEF
+MACRO         TG_NO_ROUTING
 
 
 SYSTEMINCLUDE \epoc32\include
 SYSTEMINCLUDE \epoc32\include\libc
 SYSTEMINCLUDE \epoc32\include\python
-USERINCLUDE   ..\..\opus\bench ..
+USERINCLUDE   ..\..\opus\bench ..\..\opus\src\include ..
 EPOCALLOWDLLDATA
 
 SOURCEPATH    ..
-SOURCE        tgcall.cpp loopback.cpp
+SOURCE        tgcall.cpp loopback.cpp voicefile.c voicerec.cpp
 
 STATICLIBRARY tgopus.lib
-LIBRARY       python222.lib euser.lib estlib.lib mediaclientaudioinputstream.lib mediaclientaudiostream.lib audiooutputrouting.lib
+LIBRARY       python222.lib euser.lib efsrv.lib estlib.lib mediaclientaudioinputstream.lib mediaclientaudiostream.lib

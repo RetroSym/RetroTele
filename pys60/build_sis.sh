@@ -26,7 +26,7 @@ if [ ! -f cert/retrotele_key.pem ]; then
   openssl rsa -in cert/retrotele_key.pem -traditional -out cert/retrotele_key.pem
 fi
 
-MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py tgclient.py tgsrp.py tgui.py tgqr.py lang.py lang_ru.py lang_uk.py lang_de.py lang_es.py lang_fr.py lang_pt.py lang_tr.py callaudio.py callvideo.py filepick.py v7probe.py oggopus.py"
+MODULES="tgcrypto.py tl.py mtproto.py fileinfo.py voice.py tgclient.py tgsrp.py tgui.py tgqr.py lang.py lang_ru.py lang_uk.py lang_de.py lang_es.py lang_fr.py lang_pt.py lang_tr.py callaudio.py callvideo.py filepick.py v7probe.py"
 # built-in api_id/api_hash: apikey.py is git-ignored; without it users enter their own key
 [ -f apikey.py ] && MODULES="$MODULES apikey.py"
 for f in retrotele.py launcher.py videomirror.py $MODULES; do python3 tools/check_py22.py "$f" >/dev/null; done
@@ -46,6 +46,20 @@ if [ -f native/tgnative.pyd ] && [ "$NATIVE" != 0 ]; then
   cp native/tgnative.pyd build/app/extras/sys/bin/
   EXTRAS="--extrasdir=extras"
   echo "including native/tgnative.pyd"
+fi
+# tglang.pyd: the list behind Input language in the message box; without it the old dialog is used
+if [ -f native/tglang.pyd ]; then
+  mkdir -p build/app/extras/sys/bin
+  cp native/tglang.pyd build/app/extras/sys/bin/
+  EXTRAS="--extrasdir=extras"
+  echo "including native/tglang.pyd (input language)"
+fi
+# tgbox.pyd: typing inside the chat; without it the message box fills the screen
+if [ -f native/tgbox.pyd ]; then
+  mkdir -p build/app/extras/sys/bin
+  cp native/tgbox.pyd build/app/extras/sys/bin/
+  EXTRAS="--extrasdir=extras"
+  echo "including native/tgbox.pyd (typing inside the chat)"
 fi
 # tgcall.pyd: live audio + the Opus benchmark behind Settings > Call test. Without it the
 # device check says "tgcall module missing", so the baseline package ships it.
