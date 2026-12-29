@@ -247,7 +247,7 @@ Letters on touch phones: [Roboto](https://github.com/googlefonts/roboto) by Goog
 
 Sound on the 808: the decoders of [RetroYTM](https://github.com/RetroSym/RetroYTM), published as [audio-decoders-cpp](https://github.com/RetroSym/audio-decoders-cpp). They include [minimp3](https://github.com/lieff/minimp3) (CC0), [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett (public domain / MIT) and [Opus](https://opus-codec.org/) (BSD). `native/tgplay/build.sh` copies them from a RetroYTM checkout next to this one.
 
-Stickers on the 808 (`native/tgstick`): [rlottie](https://github.com/Samsung/rlottie) by Samsung (MIT, with parts under other licences), [libvpx](https://chromium.googlesource.com/webm/libvpx) and [libwebp](https://chromium.googlesource.com/webm/libwebp) by the WebM project (BSD). Their licences are in `native/tgstick/licenses/` and `native/tgstick/webp/COPYING`. `native/tgstick/build.sh` fetches the first two.
+Stickers on Symbian^3 (`native/tgstick`, also published as [sticker-decoder-cpp](https://github.com/RetroSym/sticker-decoder-cpp)): [rlottie](https://github.com/Samsung/rlottie) by Samsung (MIT, with parts under other licences), [libvpx](https://chromium.googlesource.com/webm/libvpx) and [libwebp](https://chromium.googlesource.com/webm/libwebp) by the WebM project (BSD). Their licences are in `native/tgstick/licenses/` and `native/tgstick/webp/COPYING`. `native/tgstick/build.sh` fetches the first two.
 
 RetroTele is an independent client. It is not made or endorsed by Telegram.
 
