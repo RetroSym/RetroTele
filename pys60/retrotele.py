@@ -4763,5 +4763,18 @@ def main():
         show_crash("main")
 
 
+# RetroTele S^3 for the Nokia 808: only that build ships edition.py and tgclassic.py, which
+# swap in screens made of the phone's own lists and menus (Symbian Classic). Without them
+# (the S60 3rd Edition build) nothing changes.
+CLASSIC = 0
+try:
+    import edition
+    CLASSIC = getattr(edition, "CLASSIC", 0)
+except:
+    pass
+if CLASSIC:
+    import tgclassic
+    tgclassic.install(globals())
+
 if not getattr(appuifw, "FAKE", 0):
     main()

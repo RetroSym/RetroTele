@@ -111,6 +111,23 @@ If your account has a cloud password, Telegram wants a hash made with 100,000 ro
 
 This is needed only once, at login.
 
+## RetroTele S^3 for the Nokia 808 (Symbian Classic)
+
+**RetroTele S^3** is the same app for the Nokia 808 PureView (Symbian^3 / Belle, 360x640 touch), with every screen made of the phone's own controls, like the *Symbian Classic* interface of [RetroYTM](https://github.com/RetroSym/RetroYTM): lists in the phone's theme that scroll under your finger, tabs in the status bar, the Options menu, pop-up menus and a setting list. It shows as **RetroTele S^3** in the phone's menu. The S60 3rd Edition app above is unchanged.
+
+- **Chats:** tabs at the top (All, your folders, Unread, Personal, Groups, Channels, Contacts) with unread counts. Each chat is a row with a picture for its kind (person, group, channel, bot, Saved Messages, Archived), the unread count after the name, the time and the last message.
+- **A chat:** one row per message, oldest at the top: who and when (the day when it changes, *edited*, *read*), then the reply, forward, media and the text. *Load older messages* is the first row and *Write message* the last. Tap a message for its menu (Reply, Forward, Copy text, React, Save, Delete...); a long one starts with *Read full message*. A voice message plays when you tap it.
+- **Writing:** the phone's own full-screen editor, with its touch keyboard; Options > Send.
+- **Settings** is a setting list: the name, and under it what it is set to. *Theme* says whether your phone's theme is dark or light, so the text in message boxes can be read. Chat background and Text size are left out: the lists follow the phone's theme and font.
+- **Music player, voice recorder, reactions, stickers, chat info and Connection** are lists of rows to tap, because the 808 has no keys for the drawn screens. Reactions and stickers go by name (*Like, Heart, Fire...*), as the phone's font has no emoji; emoji it can't draw are left out of list text.
+- The QR login code, photos, the call screen and the call test stay pictures, with the status bar and the softkeys always shown.
+
+Install: Python for S60 1.4.5 first (as above), then `RetroTele-S3-<version>.sis`. It has the same UID as `RetroTele.sis`, so it replaces the S60 3rd Edition app on a phone that has it, and your login, chats and settings in `E:\RetroTele\` carry over. If the older RetroTele-808 (Python for S60 2.0) is installed, remove it first in Application manager. Nokia's VoIP Audio Services is not in this package, because Symbian^3 has its own. The call helpers need a hacked phone, as above.
+
+Status (S^3 0.35.0): built and checked on the PC with the fake phone modules; not yet run on an 808, so the first install is a test. If it misbehaves, `E:\retrotele_log.txt` says what happened.
+
+Build: `sh pys60/build_sis_s3.sh` (the S^3 version is set at its top). The screens are in `pys60/tgclassic.py`, the list pictures in `pys60/tools/make_s3_icons.py`, and `pys60/tests/test_classic.py` checks them on the PC.
+
 ## Native crypto module
 
 `native/tgnative/tgnative.c` is a small compiled extension (AES-256-IGE, SHA-1, SHA-256, PBKDF2-SHA512) that replaces the pure-Python crypto when it's installed. It's hundreds of times faster: chats, pictures and music download quickly, the integrity check stays on, and two-step login takes seconds. The `.sis` installs it as `C:\sys\bin\tgnative.pyd`. If it's missing or fails its self-test, RetroTele falls back to Python automatically. **About** shows which one is in use.
@@ -124,6 +141,7 @@ tools/setup.sh                 # private Python 2.7 + Ensymble (once)
 sh pys60/tests/run.sh          # Python 2.2 checks + PC tests (LIVE=1 also talks to Telegram)
 sh pys60/tests/preview/preview.sh out/   # PNG screenshots of every screen (python3 + Pillow)
 sh pys60/build_sis.sh          # -> pys60/dist/RetroTele.sis
+sh pys60/build_sis_s3.sh       # -> pys60/dist/RetroTele-S3-<version>.sis (Nokia 808)
 ```
 
 `schema/make_schema.py` regenerates `pys60/schema.txt` from Telegram Desktop's `api.tl` and `mtproto.tl` (currently layer 233).
