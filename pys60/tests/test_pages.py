@@ -218,7 +218,9 @@ for r in app.dialogs[:]:
 g = [r for r in app.dialogs if r["key"] == "u1"][0]
 acts = dict(S.chat_items(app, g))
 acts[u"Unpin"](); acts[u"Mark as unread"](); run(); assert last("messages.markDialogUnread") and g["mark"]
-acts[u"Clear history"](); v.draw(); yes(1); assert last("messages.deleteHistory")["revoke"] and last("messages.deleteHistory")["just_clear"]
+acts[u"Clear history"](); v.draw(); pop(1); yes(); assert last("messages.deleteHistory")["revoke"] and last("messages.deleteHistory")["just_clear"]
+acts[u"Clear history"](); pop(0); yes(); assert not last("messages.deleteHistory").get("revoke")
+assert [i[0] for i in S.clear_items(app, "h6")] == [] and [i[0] for i in S.clear_items(app, "u7")] == [u"Clear history"], S.clear_items(app, "u7")
 acts[u"Archive"](); run(); assert last("folders.editPeerFolders")["folder_peers"][0]["folder_id"] == 1 and not app.dialog_for("u1")
 acts = dict(S.chat_items(app, app.dialog_for("h5"))); acts[u"Leave group"](); yes(); assert not app.dialog_for("h5")
 assert last("channels.leaveChannel")

@@ -573,6 +573,8 @@ def phone_model():
 
 
 class Client(tgmore.More):
+    came = 0                       # when a piece of a file last came
+
     def __init__(self, net, schema, ui, store, api_id, api_hash, version="1.0.0"):
         self.net = net
         self.schema = schema
@@ -584,6 +586,7 @@ class Client(tgmore.More):
         self.version = version
         self.device_model = phone_model()
         self.sessions = {}
+        self.coming = []       # files on their way (their states, see download)
         self.main_dc = int(store.get("main_dc", "2"))
         self.peers = {}        # key -> info dict (see peer_info)
         self.typing = {}       # key -> (expiry time, "Alice" in groups or "")
@@ -756,17 +759,27 @@ class Client(tgmore.More):
             on_err(RpcError(-4, "cannot write " + part))
             return {}
         state = {"offset": start}
+        if info.get("size", 0) < 1000000:       # a film the user waits for holds nothing up
+            self.coming.append(state)
+        self.came = time.time()
+
+        def over(self=self, state=state):
+            if state in self.coming:
+                self.coming.remove(state)
 
         def got(res, self=self, info=info, path=path, part=part, on_ok=on_ok,
-                on_err=on_err, progress=progress, state=state):
+                on_err=on_err, progress=progress, state=state, over=over):
             if state.get("stop"):
+                over()
                 return
+            self.came = time.time()
             data = res.get("bytes") or ""
             try:
                 f = open(part, "ab")
                 f.write(data)
                 f.close()
             except:
+                over()
                 on_err(RpcError(-4, "cannot write " + part))
                 return
             state["offset"] = state["offset"] + len(data)
@@ -776,6 +789,7 @@ class Client(tgmore.More):
             if len(data) == CH:
                 fetch(state["offset"])
                 return
+            over()
             try:
                 if os.path.exists(path):
                     os.remove(path)
@@ -785,7 +799,8 @@ class Client(tgmore.More):
                 return
             on_ok(path)
 
-        def bad(e, on_err=on_err, state=state):
+        def bad(e, on_err=on_err, state=state, over=over):
+            over()
             if not state.get("stop"):
                 on_err(e)
 

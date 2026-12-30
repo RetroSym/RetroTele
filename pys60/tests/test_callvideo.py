@@ -87,10 +87,10 @@ assert STARTED == ["tgvideo.exe"] and v.state == cv.S_STARTING
 assert v.status_text().startswith(u"Starting video")
 v.tick()                                   # helper silent: nothing sent yet
 assert SENT == []
-v.on_status("T hello")
-v.tick()
+v.on_status("T hello")                    # answered at once, no tick needed
 assert SENT[-1] == ("S 176 144 15 128 1 0 80 0", ("127.0.0.1", 47012)), SENT
 assert SENT[-2][0] == "L 0"                # no loopback decoder (QCIF-only, not needed)
+v.tick()
 assert v.state == cv.S_WAIT_RUN
 assert ca.sent == []                       # nothing announced before the camera runs
 v.on_status("T 1 1 176 144 150 150 150 12 7500 0 0 1 1")
@@ -101,7 +101,7 @@ assert v.status_text() == u"Video on - front camera"
 # self-view frames (hidden by default: key 7 shows them)
 assert v.frame() is None
 v.toggle_self()
-HDR[11] = 5; HDR[12] = 176; HDR[13] = 144
+HDR[11] = 5; HDR[12] = 176; HDR[13] = 144; HDR[14] = 1
 v.tick()
 f = v.frame()
 assert f is not None and f[1:] == (176, 144) and (1, 4, -1) in RENDERS, RENDERS   # preview, mirrored (front)

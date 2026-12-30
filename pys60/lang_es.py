@@ -551,7 +551,6 @@ T = {
     u"Data and storage": u"Datos y almacenamiento",
     u"Chat folders": u"Carpetas de chats",
     u"Unarchived": u"Desarchivado",
-    u"Also for %s": u"Tambi\u00e9n para %s",
     u"Delete all messages with %s? This cannot be undone.": u"\u00bfEliminar todos los mensajes con %s? No se puede deshacer.",
     u"Group name": u"Nombre del grupo",
     u"Channel name": u"Nombre del canal",
@@ -684,4 +683,6 @@ T = {
     u"Password (if needed)": u"Contrase\u00f1a (si hace falta)",
     u"You can also enter a whole t.me/proxy link as the server.": u"Tambi\u00e9n puede escribir un enlace t.me/proxy completo como servidor.",
     u"Add": u"A\u00f1adir",
+    u"Select": u"Seleccionar",
+    u"Delete %d messages?": u"\u00bfEliminar %d mensajes?",
 }

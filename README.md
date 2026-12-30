@@ -58,9 +58,11 @@ S60v3 phones is separate and still uses 1.4.5. The screens follow **Telegram for
   behind the smiley are the emoji and the stickers with recent ones, favourites and your packs. Tap a
   sticker in a chat to see its pack and add or remove it, hold one for the menu. *Settings > Stickers*
   has your packs (move, archive, remove), trending packs with a search through all of Telegram, and the
-  archived ones. `t.me/addstickers/...` works in the search as well
-- a camera button in the message field: take a photo or a video with either camera, look at it, add a
-  caption, send it
+  archived ones. `t.me/addstickers/...` works in the search as well. In a chat, stickers load after messages and pictures
+- a camera button in the message field: take a photo or a video with either camera, with flash (off,
+  auto, on) or the lamp for video, look at it, add a caption of several lines, send it
+- delete messages for yourself or for everyone, one or many (hold a message > *Select*); clear a chat's
+  history or delete the chat from its menu
 - the picture viewer zooms (double tap or two fingers) and has forward, save and delete
 - downloads show how much is there, on the file itself; a tap stops them
 - hold the message field to paste
@@ -84,7 +86,12 @@ The softkeys are hidden in the chat, which gets their space; the phone's status 
 
 **Tested on a Nokia 808 with 0.39.0** (30 December 2026): the proxy settings, a proxy link in a chat, the
 way back to a direct connection when the proxy cannot be reached (about 9 seconds), the phone's own
-questions and lists. Lists move at 61 frames a second, page slides at 61 to 66. **No working proxy was
+questions and lists; a photo with a caption of three lines, sent and shown; flash and lamp; recording a
+video and looking at it; a message of two lines; selecting two messages and deleting them in Saved
+Messages. The camera shows its first picture 0.7 to 0.8 seconds after it is started (its start used to
+take about 4 seconds), the other camera 1.1 seconds after the switch. Lists move at 61 frames a second,
+page slides at 61 to 66. Not tried on a phone: deleting for everyone, actually clearing a history, and
+video calls with the changed camera program (it was only run by itself in its call mode). **No working proxy was
 tried on a phone:** MTProto and SOCKS5 were tested on a PC against stand-in proxies only.
 
 With 0.38.0 (29 December 2026), not repeated since: photos and a video with the in-chat camera,

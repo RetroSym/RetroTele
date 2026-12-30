@@ -92,6 +92,7 @@ I_DEC_H = 6
 I_PREV_COUNT = 11
 I_PREV_W = 12
 I_PREV_H = 13
+I_CAM = 14          # whose picture it is
 I_RX_STATE = 28     # 0 none, 1 decoder starting, 2 decoding, 3 decoder unavailable (for good),
                     # 4 picture too large (waiting for a smaller one), 5 decoder error (resyncing),
                     # 6 decoder thread restarting
@@ -211,6 +212,9 @@ class CallVideo:
         self.pimg = None
         self.pimg_size = (0, 0)
         self.p_last = -1
+        self.img_cam = -1       # whose picture img is
+        self.drawn = 0
+        self.t_drawn = 0
         self.rx_at_s = 0
         self.t_heard = 0
         self.restarts = 0
@@ -296,7 +300,11 @@ class CallVideo:
         if self.rx_lines <= 3 or (st is not None and st != self.hstate):
             self.log("helper status #%d: %s" % (self.rx_lines, data[:90]))
         if st is not None:
+            news = st != self.hstate
             self.hstate = st
+            if news and not self.stopping and (self.state == S_WAIT_RUN or
+                    st == 2 and self.state in (S_STARTING, S_RXSTART)):
+                self.step()                      # at once, not with the next tick
             if st == 1 and self.state == S_RUNNING:
                 self.follow(data)
                 sts = parse_stats(data)
@@ -461,8 +469,10 @@ class CallVideo:
                 self.update_frames()
             except:
                 self.errors = self.errors + 1
-        # painting gets at most a third of the time: camera, codecs and sound need the rest
-        self.ftimer.after(max(FAST[0], min(1.0, 2 * (time.time() - t))), self.look)
+        self.ftimer.after(max(self.pause, min(1.0, self.rest * (time.time() - t))), self.look)
+
+    pause = 0.06
+    rest = 2            # painting gets a third of the time: camera, codecs and sound need the rest
 
     def start_rx(self):
         """Peer video only: launch the helper without the camera so the peer's picture can be
@@ -539,7 +549,9 @@ class CallVideo:
         if self.state == S_IDLE:
             return
         self.stopping = 1
-        self.log("stop")
+        self.log("stop, %d own pictures shown in %.1f s" % (self.drawn, self.drawn and
+                                                            time.time() - self.t_drawn))
+        self.drawn = 0
         self.set_audio_video(0)
         self.set_fwd(0)
         self.rx_on = 0
@@ -830,7 +842,7 @@ class CallVideo:
                 self.img = None
                 return
         flags = fit
-        if self.cam == CAM_FRONT:
+        if inf[I_CAM] == CAM_FRONT:         # while they change it is still the old one's
             flags = flags | 4
         if flags != self.last_flags:
             self.last_flags = flags
@@ -841,6 +853,10 @@ class CallVideo:
             return
         if rc >= 0 and rc != self.last_dec:
             self.last_dec = rc
+            self.img_cam = inf[I_CAM]
+            if not self.drawn:
+                self.t_drawn = time.time()
+            self.drawn = self.drawn + 1
             self.frame_new = 1
             self.changed()
 

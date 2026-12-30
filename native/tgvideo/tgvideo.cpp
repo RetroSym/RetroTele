@@ -47,54 +47,44 @@
 
 // ---------------------------------------------------------------- log
 static RFs gFs;
-static TFileName gLogPath[3];
-static TInt gLogN = 0;
+static RFile gLogFile;
 static TBool gLogOk = EFalse;
-#define TGV_HELPER_VERSION "0.38.0"
+#define TGV_HELPER_VERSION "0.39.0"
 
+static TInt gTickUs = 1000;
+static TInt NowMs() { return (TInt)(((TInt64)User::NTickCount() * gTickUs) / 1000); }
+static TInt gLogT0 = 0;
+
+// One file, kept open and not flushed: opening and flushing three of them for every line made
+// up much of the time the camera took to start. The file server keeps what a crash leaves.
 static void Log(TRefByValue<const TDesC8> aFmt, ...)
 {
     if (!gLogOk) return;
     VA_LIST l;
     VA_START(l, aFmt);
-    TBuf8<400> b;
-    b.FormatList(aFmt, l);
+    TBuf8<420> b;
+    b.Format(_L8("%6d "), NowMs() - gLogT0);
+    b.AppendFormatList(aFmt, l);
     VA_END(l);
     b.Append('\n');
-    // every line goes to ALL log files that could be opened (card + phone), one open per line
-    for (TInt i = 0; i < gLogN; i++) {
-        RFile f;
-        if (f.Open(gFs, gLogPath[i], EFileWrite | EFileShareAny) != KErrNone) continue;
-        TInt pos = 0;
-        f.Seek(ESeekEnd, pos);
-        f.Write(b);
-        f.Flush();
-        f.Close();
-    }
+    gLogFile.Write(b);
 }
 
 static void InitLog()
 {
     _LIT(KCard, "E:\\retrotele_videomirror.txt");
-    _LIT(KCard2, "E:\\retrotele_videohelper.txt");
-    _LIT(KPhone, "C:\\Data\\retrotele_videohelper.txt");
-    gFs.MkDirAll(KPhone);
-    const TDesC* names[3] = { &KCard, &KCard2, &KPhone };
-    for (TInt i = 0; i < 3; i++) {
-        RFile f;
-        TInt e = f.Open(gFs, *names[i], EFileWrite | EFileShareAny);
-        if (e != KErrNone) e = f.Create(gFs, *names[i], EFileWrite | EFileShareAny);
-        if (e == KErrNone) {
-            f.Close();
-            gLogPath[gLogN].Copy(*names[i]);
-            gLogN++;
-        }
+    _LIT(KPhone, "C:\\Data\\retrotele_videomirror.txt");
+    const TDesC* names[2] = { &KCard, &KPhone };
+    for (TInt i = 0; i < 2 && !gLogOk; i++) {
+        TInt e = gLogFile.Open(gFs, *names[i], EFileWrite | EFileShareAny);
+        if (e != KErrNone) e = gLogFile.Create(gFs, *names[i], EFileWrite | EFileShareAny);
+        if (e != KErrNone) continue;
+        TInt pos = 0;
+        gLogFile.Seek(ESeekEnd, pos);
+        if (pos > 300000) gLogFile.SetSize(0);
+        gLogOk = ETrue;
     }
-    gLogOk = gLogN > 0;
 }
-
-static TInt gTickUs = 1000;
-static TInt NowMs() { return (TInt)(((TInt64)User::NTickCount() * gTickUs) / 1000); }
 
 // ---------------------------------------------------------------- waiting
 static volatile TInt gQuit = 0;
@@ -180,16 +170,24 @@ public:
     ~CSend() { Cancel(); }
     void Send(const TDesC8& aMsg)
     {
-        if (IsActive() || !gSockOk) return;
+        if (!gSockOk) return;
+        if (IsActive()) { iNext.Copy(aMsg.Left(iNext.MaxLength())); return; }
         iPtr.Copy(aMsg.Left(KMaxPkt));
         iTo.SetAddress(INET_ADDR(127, 0, 0, 1));
         iTo.SetPort(47011);
         gTxSock.SendTo(iPtr, iTo, 0, iStatus);
         SetActive();
     }
-    void RunL() {}
+    void RunL()
+    {
+        if (iNext.Length() == 0) return;
+        TBuf8<200> b(iNext);
+        iNext.Zero();
+        Send(b);
+    }
     void DoCancel() { gTxSock.CancelSend(); }
 private:
+    TBuf8<200> iNext;               // came while the last one was on its way
     TUint8 iBuf[KMaxPkt];
     TPtr8 iPtr;
     TInetAddr iTo;
@@ -1254,6 +1252,8 @@ public:
 };
 static CEnc* gEncoder;
 
+static void SetState(TInt aState);
+
 // ---------------------------------------------------------------- camera
 static TInt gRot[2] = { 0, 0 };      // clockwise degrees per camera (0 rear, 1 front)
 
@@ -1279,6 +1279,9 @@ static void MapPlane(const TUint8* aSrc, TInt aSw, TInt aSh, TUint8* aDst, TInt 
         }
     }
 }
+static TInt gFlashes = 0;         // what the open camera can do (CCamera::TFlash bits)
+static TInt gFlash = 0;           // command X: the CCamera::TFlash wanted
+
 // Nokia's ECamUIOrientationOverrideCustomAPI.h (not in the SDK): the wsini screen mode, before Reserve()
 class MUiOrientation { public: virtual void SetOrientationModeL(TInt aMode) = 0; };
 
@@ -1290,11 +1293,11 @@ public:
     TInt iIdx, iW, iH, iSIdx, iRIdx, iRate100;
     TBool iCapturing, iPoweredOn, iIsReserved;
     TInt iLastTs;
-    TBool iVf, iMap;
+    TBool iVf, iMap, iFirst;
     TInt iRot, iSw, iSh;
     TUint8* iYuv;
 
-    CCam() { iVf = EFalse; iYuv = NULL; iShotPath = NULL; }
+    CCam() { iFirst = ETrue; iVf = EFalse; iYuv = NULL; iShotPath = NULL; }
     ~CCam() { Close(); }
 
     // Reserve + PowerOn + size/rate choice. aW/aH: wanted size (exact, else the largest smaller one).
@@ -1349,13 +1352,14 @@ public:
         // sensible picture for a call: automatic exposure and white balance, no flash
         TRAPD(x1, iCam->SetExposureL(CCamera::EExposureAuto));
         TRAPD(x2, iCam->SetWhiteBalanceL(CCamera::EWBAuto));
-        TRAPD(x3, iCam->SetFlashL(CCamera::EFlashNone));
-        Log(_L8("cam%d auto exposure err=%d, auto white balance err=%d, flash off err=%d"), aIdx, x1, x2, x3);
+        TInt x3 = Flash();
+        Log(_L8("cam%d auto exposure err=%d, auto white balance err=%d, flash err=%d"), aIdx, x1, x2, x3);
         TCameraInfo ci;
         iCam->CameraInfo(ci);
         Log(_L8("cam%d info: options=0x%x exposure modes=0x%x white balance=0x%x flash=0x%x zoom %d..%d digital zoom max %d"), aIdx,
             (TInt)ci.iOptionsSupported, (TInt)ci.iExposureModesSupported, (TInt)ci.iWhiteBalanceModesSupported,
             (TInt)ci.iFlashModesSupported, ci.iMinZoom, ci.iMaxZoom, ci.iMaxDigitalZoom);
+        gFlashes = ci.iFlashModesSupported;
         // size: exact match, else the largest one not bigger than requested
         TInt best = -1, bestArea = 0, exact = -1, over = -1, overArea = 0x7fffffff;
         for (TInt s = 0; s < ci.iNumVideoFrameSizesSupported; s++) {
@@ -1407,6 +1411,17 @@ public:
         return KErrNone;
     }
 
+    // what was asked for with X, or none where this camera has no such light
+    TInt Flash()
+    {
+        TCameraInfo ci;
+        iCam->CameraInfo(ci);
+        TInt f = (ci.iFlashModesSupported & gFlash) == gFlash ? gFlash : 0;
+        TRAPD(e, iCam->SetFlashL((CCamera::TFlash)f));
+        Log(_L8("cam%d flash 0x%x of 0x%x: err=%d"), iIdx, f, (TInt)ci.iFlashModesSupported, e);
+        return e;
+    }
+
     // a photo into aPath; the moving picture stands still meanwhile and goes on afterwards
     volatile TInt iShot; TInt iShotErr; const TDesC* iShotPath;
     TInt Shoot(const TDesC& aPath)
@@ -1431,6 +1446,7 @@ public:
         Log(_L8("cam%d photo: formats=0x%x, format=0x%x, size %d (%d wide), prepare err=%d"), iIdx,
             (TInt)ci.iImageFormatsSupported, (TInt)f, best, bestW, e);
         if (e == KErrNone) {
+            Flash();
             iCam->CaptureImage();
             gPump->Run(8000, &iShot);
             e = iShot ? iShotErr : KErrTimedOut;
@@ -1440,7 +1456,7 @@ public:
         Log(_L8("cam%d photo err=%d"), iIdx, e);
         if (!gQuit) {
             TInt b = Begin();
-            if (b != KErrNone) { Err(); HSet(TGV_W_STATE, 3); }
+            if (b != KErrNone) { Err(); SetState(3); }
             else if (gEncoder) gEncoder->KeyFrame();
         }
         return e;
@@ -1486,6 +1502,7 @@ public:
             H[TGV_W_CAM] = iIdx;
             H[TGV_W_PREV_SEQ]++;
             H[TGV_W_PREV_COUNT]++;
+            if (iFirst) { iFirst = EFalse; Log(_L8("cam%d: first picture"), iIdx); }
             if (gEncoder) {
                 TInt64 ts = gEncoder->TsNowUs();
                 LatNote(ts, NowMs());
@@ -1617,6 +1634,21 @@ static TInt gAskW = 176, gAskH = 144;
 static TInt CamW(TInt aCam) { return gSide && aCam == 0 ? gAskH : gAskW; }
 static TInt CamH(TInt aCam) { return gSide && aCam == 0 ? gAskW : gAskH; }
 
+static void StatusLine()
+{
+    Status(_L8("T %d %d %d %d %d %d %d %d %d %d %d %d %d %d"), H ? (TInt)H[TGV_W_STATE] : 0, gCamIdx, gW, gHt,
+           H ? (TInt)H[TGV_W_CAP_FPS] : 0, H ? (TInt)H[TGV_W_ENC_FPS] : 0, H ? (TInt)H[TGV_W_DEC_FPS] : 0, gSt.iLat,
+           H ? (TInt)H[TGV_W_BPS] : 0, gSt.iErrors, gSt.iDrops, H ? (TInt)H[TGV_W_ENC_OK] : 0, H ? (TInt)H[TGV_W_DEC_OK] : 0,
+           gFlashes);
+}
+
+// told at once: the app does not wait for the next second
+static void SetState(TInt aState)
+{
+    HSet(TGV_W_STATE, aState);
+    StatusLine();
+}
+
 static void StopPipeline()
 {
     Log(_L8("step: stop pipeline"));
@@ -1702,6 +1734,13 @@ static void BuildCodecs()
     BuildEnc(sz);
 }
 
+// In a chat the picture comes first: the encoder is made while the camera already shows.
+static void FilmEnc()
+{
+    SetState(1);
+    BuildEnc(TSize(gW, gHt));
+}
+
 static TInt BeginCam(CCam* c)
 {
     return gOrder == 2 ? c->BeginViewFinder() : c->Begin();
@@ -1717,7 +1756,7 @@ static void StartPipeline(TInt aW, TInt aH, TInt aFps, TInt aKbps, TInt aCam)
     if (aCam < 0 || aCam >= CCamera::CamerasAvailable()) aCam = 0;      // some phones have no front camera
     gAskW = aW; gAskH = aH;
     gW = CamW(aCam); gHt = CamH(aCam); gFps = aFps; gKbps = aKbps; gCamIdx = aCam;
-    HSet(TGV_W_STATE, 0);
+    SetState(0);
     HSet(TGV_W_ORDER, gOrder + 1);
     ResetStats();
     gEncToDec = 1;
@@ -1731,19 +1770,21 @@ static void StartPipeline(TInt aW, TInt aH, TInt aFps, TInt aKbps, TInt aCam)
     if (e != KErrNone) {
         Log(_L8("camera open failed err=%d"), e);
         Err();
-        HSet(TGV_W_STATE, 3);
+        SetState(3);
         delete gCam; gCam = NULL;
         return;
     }
     TBool sizeChanged = (c->iW != gW || c->iH != gHt);
     gW = c->iW; gHt = c->iH;
     HSet(TGV_W_CAM, gCamIdx);
-    if (gOrder == 3) BuildEnc(TSize(gW, gHt));
+    if (gFilm && gOrder == 3) { }
+    else if (gOrder == 3) BuildEnc(TSize(gW, gHt));
     else if (gOrder > 0 && !sizeChanged) BuildEnc(TSize(gW, gHt)); else BuildCodecs();
     e = BeginCam(c);
-    if (e != KErrNone) { Err(); HSet(TGV_W_STATE, 3); return; }
-    if (gOrder == 3) LateDecoder();
-    HSet(TGV_W_STATE, 1);
+    if (e != KErrNone) { Err(); SetState(3); return; }
+    if (gFilm && gOrder == 3) FilmEnc();
+    else if (gOrder == 3) LateDecoder();
+    SetState(1);
     Log(_L8("pipeline running %dx%d"), gW, gHt);
 }
 
@@ -1754,7 +1795,7 @@ static void SwitchCamera(TInt aNew)
     TInt old = gCamIdx;
     if (gCam) gCam->Close();
     delete gCam; gCam = NULL;
-    HSet(TGV_W_STATE, 0);
+    SetState(0);
     CCam* c = new CCam;
     if (!c) { Err(); return; }
     gCam = c;
@@ -1767,7 +1808,7 @@ static void SwitchCamera(TInt aNew)
         if (!c) return;
         gCam = c;
         e = c->Open(old, CamW(old), CamH(old), gFps);
-        if (e != KErrNone) { Log(_L8("camera %d reopen failed err=%d"), old, e); HSet(TGV_W_STATE, 3); return; }
+        if (e != KErrNone) { Log(_L8("camera %d reopen failed err=%d"), old, e); SetState(3); return; }
         aNew = old;
     }
     gCamIdx = aNew;
@@ -1776,15 +1817,17 @@ static void SwitchCamera(TInt aNew)
     if (c->iW != gW || c->iH != gHt || (gExport && gOrder == 3)) {
         Log(_L8("camera %d offers %dx%d (was %dx%d), export %d: rebuilding codecs"), gCamIdx, c->iW, c->iH, gW, gHt, gExport);
         gW = c->iW; gHt = c->iH;
-        if (gOrder == 3) { delete gDecoder; gDecoder = NULL; BuildEnc(TSize(gW, gHt)); } else BuildCodecs();
-        needDec = (gOrder == 3);
+        if (gFilm && gOrder == 3) { delete gEncoder; gEncoder = NULL; }
+        else if (gOrder == 3) { delete gDecoder; gDecoder = NULL; BuildEnc(TSize(gW, gHt)); } else BuildCodecs();
+        needDec = (gOrder == 3 && !gFilm);
     } else if (gEncoder) {
         gEncoder->KeyFrame();
     }
     e = BeginCam(c);
-    if (e != KErrNone) { Err(); HSet(TGV_W_STATE, 3); return; }
+    if (e != KErrNone) { Err(); SetState(3); return; }
     if (needDec) LateDecoder();
-    HSet(TGV_W_STATE, 1);
+    if (gFilm && !gEncoder) FilmEnc();
+    SetState(1);
     if (gEncoder) gEncoder->KeyFrame();
 }
 
@@ -1897,7 +1940,7 @@ static void SweepL()
 {
     TInt t0 = NowMs();
     HSet(TGV_W_SWEEP, 1);
-    HSet(TGV_W_STATE, 5);
+    SetState(5);
     Mem::FillZ(gBothV, sizeof(gBothV));
     gBoth.Zero();
     ParseClip();
@@ -2066,14 +2109,14 @@ static void SweepL()
     }
     HSet(TGV_W_ORDER, gOrder + 1);
     HSet(TGV_W_SWEEP, 2);
-    HSet(TGV_W_STATE, 2);
+    SetState(2);
 }
 
 static void RunSweep()
 {
     TInt sw = gW, sh = gHt, sf = gFps, sk = gKbps, sc = gCamIdx;
     TRAPD(e, SweepL());
-    if (e) { Log(_L8("order sweep leave %d"), e); StopPipeline(); HSet(TGV_W_SWEEP, 2); HSet(TGV_W_STATE, 2); }
+    if (e) { Log(_L8("order sweep leave %d"), e); StopPipeline(); HSet(TGV_W_SWEEP, 2); SetState(2); }
     // back to a running mirror with the best known order
     if (!gQuit) {
         StartPipeline(sw, sh, sf, sk, sc);
@@ -2105,6 +2148,7 @@ static void DoQuit()
     Log(_L8("quit: releasing"));
     HSet(TGV_W_STATE, 4);
     StopPipeline();
+    StatusLine();                   // the camera is free now
     CActiveScheduler::Stop();
 }
 
@@ -2164,6 +2208,10 @@ static void Exec(const TDesC8& aCmd)
         Status(_L8("J %d %d"), e, gRot[gCamIdx == 1]);      // and how far it has to be turned
         break;
     }
+    case 'X':
+        gFlash = v[0];
+        if (gCam && gCam->iPoweredOn) gCam->Flash();
+        break;
     case 'U':
         gSide = v[0] ? 1 : 0;
         gFilm = v[0] == 2;
@@ -2179,7 +2227,7 @@ static void Exec(const TDesC8& aCmd)
         Log(_L8("cmd T (stop camera + encoder, keep the peer-video decoder)"));
         gExport = 0;
         StopPipeline();
-        HSet(TGV_W_STATE, 2);
+        SetState(2);
         break;
     case 'C':
         Log(_L8("cmd C %d"), v[0]);
@@ -2250,9 +2298,7 @@ static TInt StatTick(TAny*)
          decF = (TInt)((TInt64)dec * 10000 / el), bps = (TInt)((TInt64)bytes * 1000 / el);
     HSet(TGV_W_CAP_FPS, capF); HSet(TGV_W_ENC_FPS, encF); HSet(TGV_W_DEC_FPS, decF); HSet(TGV_W_BPS, bps);
     HSet(TGV_W_ERRORS, gSt.iErrors); HSet(TGV_W_DROPS, gSt.iDrops);
-    TInt st = H ? H[TGV_W_STATE] : 0;
-    Status(_L8("T %d %d %d %d %d %d %d %d %d %d %d %d %d"), st, gCamIdx, gW, gHt, capF, encF, decF, gSt.iLat, bps,
-           gSt.iErrors, gSt.iDrops, H ? (TInt)H[TGV_W_ENC_OK] : 0, H ? (TInt)H[TGV_W_DEC_OK] : 0);
+    StatusLine();
     if (gExport && gSecs % 5 == 4)
         Log(_L8("export: units=%d drops=%d"), gExpUnits, gExpDrops);
     if (H && H[TGV_W_STATE] == 1) {
@@ -2265,13 +2311,6 @@ static TInt StatTick(TAny*)
             capF / 10, capF % 10, encF / 10, encF % 10, bps, kk, dd, encms, el, gExpUnits, gExpDrops, gW, gHt, gQuality, gKbps);
     }
     RxSecond(el);
-    if (gSecs % 10 == 0) {
-        // the phone's file system does not update the modified time when we append through a
-        // fresh Open each line (0.15.0 logs looked stale on the PC although they were written)
-        TTime t;
-        t.UniversalTime();
-        for (TInt i = 0; i < gLogN; i++) gFs.SetModified(gLogPath[i], t);
-    }
     if (++gSecs % 5 == 0)
         Log(_L8("stats: cap=%d.%d enc=%d.%d dec=%d.%d fps lat=%d ms %d B/s err=%d drops=%d keys=%d"), capF / 10, capF % 10,
             encF / 10, encF % 10, decF / 10, decF % 10, gSt.iLat, bps, gSt.iErrors, gSt.iDrops, gSt.iKeys);
@@ -2295,6 +2334,10 @@ static void RunL()
 
     Log(_L8("step: chunk %s"), TGV_CHUNK_NAME);
     TInt ce = CreateChunk();
+    for (TInt i = 0; ce == KErrAlreadyExists && i < 40; i++) {      // the last helper is still ending
+        User::After(50000);
+        ce = CreateChunk();
+    }
     Log(_L8("chunk create err=%d size=%d"), ce, (TInt)TGV_CHUNK_SIZE);
     User::LeaveIfError(ce);
 
@@ -2305,6 +2348,7 @@ static void RunL()
     local.SetAddress(INET_ADDR(127, 0, 0, 1));
     local.SetPort(47012);
     TInt be = gCmdSock.Bind(local);
+    for (TInt i = 0; be != KErrNone && i < 40; i++) { User::After(50000); be = gCmdSock.Bind(local); }
     Log(_L8("cmd socket bind err=%d"), be);
     User::LeaveIfError(be);
     User::LeaveIfError(gTxSock.Open(gSs, KAfInet, KSockDatagram, KProtocolInetUdp));
@@ -2334,7 +2378,7 @@ static void RunL()
     CleanupStack::PushL(tick);
     tick->Start(1000000, 1000000, TCallBack(StatTick, NULL));
 
-    HSet(TGV_W_STATE, 2);
+    SetState(2);
     Status(_L8("T hello " TGV_HELPER_VERSION));
     Log(_L8("ready, waiting for commands on 127.0.0.1:47012"));
     CActiveScheduler::Start();
@@ -2364,8 +2408,9 @@ GLDEF_C TInt E32Main()
     InitLog();
     TInt p = 0;
     if (HAL::Get(HAL::ENanoTickPeriod, p) == KErrNone && p > 0) gTickUs = p;
-    Log(_L8("mirror start: tgvideo.exe " TGV_HELPER_VERSION " built " __DATE__ " " __TIME__ ", %d log files"), gLogN);
+    Log(_L8("mirror start: tgvideo.exe " TGV_HELPER_VERSION " built " __DATE__ " " __TIME__ ""));
     RxLimits();
+    gLogT0 = NowMs();
     TRAPD(err, RunL());
     if (err) Log(_L8("fatal err=%d"), err);
     StopPipeline();

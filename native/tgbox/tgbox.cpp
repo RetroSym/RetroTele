@@ -433,11 +433,13 @@ static PyObject* tb_font_drop(PyObject* /*self*/, PyObject* args)
 
 #ifdef TGBOX_MENU                      // list.cpp: touch phones only
 PyObject* tl_menu(PyObject*, PyObject*);
+PyObject* tl_ask(PyObject*, PyObject*);
 #endif
 
 static const PyMethodDef tb_methods[] = {
 #ifdef TGBOX_MENU
     {"menu", (PyCFunction)tl_menu, METH_VARARGS, NULL},
+    {"ask", (PyCFunction)tl_ask, METH_VARARGS, NULL},
 #endif
     {"font_add", (PyCFunction)tb_font_add, METH_VARARGS, NULL},
     {"font_drop", (PyCFunction)tb_font_drop, METH_VARARGS, NULL},

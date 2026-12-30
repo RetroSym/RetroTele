@@ -549,7 +549,6 @@ RetroTele folder	Папка RetroTele	Папка RetroTele	RetroTele-Ordner	Carp
 Data and storage	Данные и память	Дані та пам'ять	Daten und Speicher	Datos y almacenamiento	Données et stockage	Dados e armazenamento	Veri ve depolama
 Chat folders	Папки с чатами	Папки з чатами	Chat-Ordner	Carpetas de chats	Dossiers de chats	Pastas de chats	Sohbet klasörleri
 Unarchived	Возвращён из архива	Повернуто з архіву	Aus dem Archiv geholt	Desarchivado	Désarchivé	Desarquivado	Arşivden çıkarıldı
-Also for %s	Также для %s	Також для %s	Auch für %s	También para %s	Aussi pour %s	Também para %s	%s için de
 Delete all messages with %s? This cannot be undone.	Удалить все сообщения с %s? Это нельзя отменить.	Видалити всі повідомлення з %s? Це не можна скасувати.	Alle Nachrichten mit %s löschen? Das lässt sich nicht rückgängig machen.	¿Eliminar todos los mensajes con %s? No se puede deshacer.	Supprimer tous les messages avec %s ? C'est irréversible.	Apagar todas as mensagens com %s? Não dá para desfazer.	%s ile tüm mesajlar silinsin mi? Bu geri alınamaz.
 Group name	Название группы	Назва групи	Gruppenname	Nombre del grupo	Nom du groupe	Nome do grupo	Grup adı
 Channel name	Название канала	Назва каналу	Kanalname	Nombre del canal	Nom du canal	Nome do canal	Kanal adı
@@ -682,3 +681,5 @@ User name (if needed)	Имя пользователя (если нужно)	Ім
 Password (if needed)	Пароль (если нужен)	Пароль (якщо потрібно)	Passwort (falls nötig)	Contraseña (si hace falta)	Mot de passe (si besoin)	Senha (se necessário)	Parola (gerekirse)
 You can also enter a whole t.me/proxy link as the server.	Вместо сервера можно ввести всю ссылку t.me/proxy.	Замість сервера можна ввести все посилання t.me/proxy.	Als Server geht auch ein ganzer t.me/proxy-Link.	También puede escribir un enlace t.me/proxy completo como servidor.	Vous pouvez aussi saisir un lien t.me/proxy entier comme serveur.	Você também pode digitar um link t.me/proxy inteiro como servidor.	Sunucu yerine tam bir t.me/proxy bağlantısı da girebilirsiniz.
 Add	Добавить	Додати	Hinzufügen	Añadir	Ajouter	Adicionar	Ekle
+Select	Выбрать	Вибрати	Auswählen	Seleccionar	Sélectionner	Selecionar	Seç
+Delete %d messages?	Удалить сообщения (%d)?	Видалити повідомлення (%d)?	%d Nachrichten löschen?	¿Eliminar %d mensajes?	Supprimer %d messages ?	Eliminar %d mensagens?	%d mesaj silinsin mi?

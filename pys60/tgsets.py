@@ -216,7 +216,7 @@ def group_name(app, keys):
 
 def new_channel(app):
     def build(page):
-        return [field("name", tr(u"Channel name"), 128), field("about", tr(u"Description"), 255),
+        return [field("name", tr(u"Channel name"), 128), field("about", tr(u"Description"), 255, 1),
                 note(tr(u"You can add an optional description of your channel."))]
 
     def make(app=app):
@@ -1231,10 +1231,17 @@ def chat_items(app, r):
     if key[0] in "hc" and not cl.peer(key).get("left"):
         items.append((tr(cl.peer(key)["kind"] == "channel" and u"Leave channel" or
                          u"Leave group"), lambda app=app, k=key: leave_chat(app, k)))
-    if key[0] in "uc":
-        items.append((tr(u"Clear history"), lambda app=app, k=key: clear_chat(app, k, 1)))
-        if cl.peer(key)["kind"] != "self":
-            items.append((tr(u"Delete chat"), lambda app=app, k=key: clear_chat(app, k, 0)))
+    return items + clear_items(app, key)
+
+
+def clear_items(app, key):
+    """Clear history and Delete chat, where Telegram allows them: [(line, action)]."""
+    p = app.client.peer(key)
+    if key[0] == "h" and (p["kind"] == "channel" or p.get("username") or p.get("left")):
+        return []
+    items = [(tr(u"Clear history"), lambda app=app, k=key: clear_chat(app, k, 1))]
+    if key[0] != "h" and p["kind"] != "self":
+        items.append((tr(u"Delete chat"), lambda app=app, k=key: clear_chat(app, k, 0)))
     return items
 
 
@@ -1280,25 +1287,40 @@ def leave_chat(app, key):
 
 
 def clear_chat(app, key, keep):
-    """Deletes all messages; keep=0: the chat as well."""
-    tick = None
-    if app.client.peer(key)["kind"] == "user":
-        tick = tr(u"Also for %s") % to_u(app.client.short_name(key))
-
-    def go(both, app=app, key=key, keep=keep):
-        def ok(app=app, key=key, keep=keep):
-            if app.msgs.has_key(key):
-                del app.msgs[key]
-            app.done_wait()
-            if keep:
-                app.load_dialogs()
-            else:
-                drop_row(app, key)
-        app.status(tr(u"Deleting..."))
-        app.client.clear_history(key, both and 1 or 0, keep, ok, app.load_failed)
+    """Deletes all messages; keep=0: the chat as well. For whom first, then a last question."""
     title = tr(keep and u"Clear history" or u"Delete chat")
-    ask(app, title, tr(u"Delete all messages with %s? This cannot be undone.") %
-        to_u(app.client.peer_name(key)), tr(u"Delete"), go, tick)
+
+    def sure(both, app=app, key=key, keep=keep, title=title):
+        text = tr(u"Delete all messages with %s? This cannot be undone.") % to_u(app.client.peer_name(key))
+        if both:
+            text = tr(u"Delete for me and %s") % to_u(app.client.short_name(key)) + u". " + text
+        ask(app, title, text, tr(u"Delete"), lambda t, app=app, key=key, both=both, keep=keep:
+            clear_now(app, key, both, keep))
+    if app.client.peer(key)["kind"] == "user":
+        choose(app, title, [tr(u"Delete for me"), tr(u"Delete for me and %s") %
+                            to_u(app.client.short_name(key))], None, sure)
+    else:
+        sure(0)
+
+
+def clear_now(app, key, both, keep):
+    def ok(app=app, key=key, keep=keep):
+        for k in app.msgs.keys():
+            if k == key:
+                app.msgs[k] = []
+        app.done_wait()
+        if keep:
+            app.load_dialogs()
+            app.redraw()
+        else:
+            drop_row(app, key)
+            if app.chat_key == key and app.screen == "chat":
+                app.back_to_chats()
+    top = (app.dialog_for(key) or {}).get("top", 0)
+    for m in app.msgs.get(key, []):
+        top = max(top, m["id"])
+    app.status(tr(u"Deleting..."))
+    app.client.clear_history(key, both, keep, ok, app.load_failed, top)
 
 
 SHARED = ((u"Photos and videos", "gallery", "PhotoVideo"), (u"Files", "file", "Document"),

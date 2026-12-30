@@ -551,7 +551,6 @@ T = {
     u"Data and storage": u"Veri ve depolama",
     u"Chat folders": u"Sohbet klas\u00f6rleri",
     u"Unarchived": u"Ar\u015fivden \u00e7\u0131kar\u0131ld\u0131",
-    u"Also for %s": u"%s i\u00e7in de",
     u"Delete all messages with %s? This cannot be undone.": u"%s ile t\u00fcm mesajlar silinsin mi? Bu geri al\u0131namaz.",
     u"Group name": u"Grup ad\u0131",
     u"Channel name": u"Kanal ad\u0131",
@@ -684,4 +683,6 @@ T = {
     u"Password (if needed)": u"Parola (gerekirse)",
     u"You can also enter a whole t.me/proxy link as the server.": u"Sunucu yerine tam bir t.me/proxy ba\u011flant\u0131s\u0131 da girebilirsiniz.",
     u"Add": u"Ekle",
+    u"Select": u"Se\u00e7",
+    u"Delete %d messages?": u"%d mesaj silinsin mi?",
 }

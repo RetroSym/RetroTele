@@ -18,4 +18,4 @@ MACRO         TGBOX_MENU
 SOURCE        tgbox.cpp menu.cpp
 
 LIBRARY       python25.lib euser.lib libc.lib cone.lib eikcore.lib eikcoctl.lib etext.lib form.lib gdi.lib ws32.lib bafl.lib estor.lib efsrv.lib
-LIBRARY       avkon.lib
+LIBRARY       avkon.lib eikdlg.lib

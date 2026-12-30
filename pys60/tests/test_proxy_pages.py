@@ -86,3 +86,11 @@ for t in re.findall(r'(?:Bad|fail)\(u"([^"]*)"', open(os.path.join(HERE, "..", "
     assert lang_ru.T.has_key(t.decode('ascii')), t
 
 print "questions + proxy pages OK"
+# text of several lines: the phone's own editor parts them its own way
+import tgbox
+was = []
+tgbox.ask = lambda title, t, limit: was.append((title, t, limit)) or u" one\u2029two\u2028three "
+assert L.text(u"Caption", u"a\nb", 1000) == u"one\ntwo\nthree" and was == [(u"Caption", u"a\u2029b", 1000)]
+tgbox.ask = lambda *a: None
+assert L.text(u"Caption") is None
+print "several lines OK"

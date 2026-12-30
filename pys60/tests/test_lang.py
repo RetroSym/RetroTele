@@ -32,7 +32,7 @@ PIECES = 1700
 class C(tgclient.Client):
     def __init__(self):
         self.n = 0
-        self.q = []
+        self.q = []; self.coming = []
     def file_call(self, dc, func, on_ok, on_err, tries=0):
         assert func["offset"] == self.n * CH and func["limit"] == CH
         assert func["offset"] % 4096 == 0 and 1048576 % func["limit"] == 0

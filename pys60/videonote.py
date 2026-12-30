@@ -10,6 +10,7 @@ import voice
 
 SIDE = 384                 # what Telegram's own apps send
 KBPS = 480
+LIGHT = 128
 LONGEST = 60               # seconds
 RATE = 48000
 
@@ -18,6 +19,10 @@ class Cam(callvideo.CallVideo):
     """The camera part of a video call, without the call."""
     size = (SIDE, SIDE)        # of the front camera; the rear one stands (tgvideo.exe, U 1)
     kbps = KBPS
+    pause = 0.02               # no call goes on: the picture may be shown more often
+    rest = 0.5
+    flash = 0                  # wanted: 0 none, 1 auto, 2 always, LIGHT the lamp for filming
+    flashes = 0                # what the camera in use has of these
     shot = None                # called with (error, degrees to turn) once a photo is written
 
     def on_status(self, data):
@@ -29,7 +34,14 @@ class Cam(callvideo.CallVideo):
                 part = data.split()
                 f(int(part[1]), int(part[2]))
             return
+        part = data.split()
+        if len(part) > 14 and part[14].isdigit():
+            self.flashes = int(part[14])
         callvideo.CallVideo.on_status(self, data)
+
+    def set_flash(self, n):
+        self.flash = n
+        self.send("X %d" % n)
 
     def shape(self):
         """(width, height) of what is filmed."""
@@ -41,6 +53,13 @@ class Cam(callvideo.CallVideo):
         return "S %d %d 15 %d %d 0 70 %d" % (self.size[0], self.size[1], self.kbps, self.cam,
                                               callvideo.REAR_ROTATION_DEG)
 
+    def off(self):
+        """The camera off, its program stays: start() brings it back quickly."""
+        if self.state == callvideo.S_RUNNING:
+            self.send("T")
+            self.want_send = 0
+            self.state = callvideo.S_RXIDLE
+
     def judge(self, sts):
         pass                               # nothing is sent while filming: one quality
 
@@ -49,6 +68,8 @@ class Cam(callvideo.CallVideo):
             return 1                       # no call engine to give the pictures to
         if data == "U 1":
             data = "U 2"                   # filmed to a file: full pictures often
+        if data[:2] == "S ":
+            callvideo.CallVideo.send(self, "X %d" % self.flash)
         return callvideo.CallVideo.send(self, data)
 
 

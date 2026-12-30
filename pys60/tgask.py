@@ -58,6 +58,18 @@ def menu(names, label=u"", old=appuifw.popup_menu):
     return i
 
 
+def text(title, t=u"", limit=1024):
+    """The phone's own text question with several lines; None when it was cancelled."""
+    try:
+        import tgbox
+        t = tgbox.ask(to_u(title), to_u(t).replace(u"\n", u"\u2029"), limit)
+    except:
+        t = appuifw.query(title, "text", t)
+    if t is None:
+        return None
+    return t.replace(u"\u2029", u"\n").replace(u"\u2028", u"\n").strip()[:limit]
+
+
 def choose(p):
     """Shows a question or list and waits; the action chosen, or None."""
     if isinstance(p, T.Ask):

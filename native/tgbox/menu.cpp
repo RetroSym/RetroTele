@@ -4,6 +4,9 @@
  *
  *   menu(title, [unicode, ...]) -> the line chosen, or -1
  *
+ *   ask(title, text, limit) -> unicode or None: the phone's own text question, but of several
+ *                     lines: Enter begins a new one. Lines are parted by U+2029
+ *
  * Errors raise RuntimeError(<Symbian error>).
  */
 #include <e32std.h>
@@ -12,6 +15,9 @@
 #include <eiklbm.h>
 #include <aknlists.h>
 #include <aknpopup.h>
+#include <aknquerydialog.h>
+#include <aknquerycontrol.h>
+#include <eikedwin.h>
 #include <badesca.h>
 #include <avkon.rsg>
 #include "Python.h"
@@ -126,4 +132,78 @@ PyObject* tl_menu(PyObject*, PyObject* aArgs)
     if (err)
         return Fail(err);
     return Py_BuildValue("i", i);
+}
+
+const TInt KAskLines = 5;
+
+class CAskText : public CAknTextQueryDialog
+{
+public:
+    CAskText(TDes& aText) : CAknTextQueryDialog(aText, ENoTone) {}
+    void PreLayoutDynInitL()
+    {
+        CAknTextQueryDialog::PreLayoutDynInitL();
+        CAknQueryControl* q = QueryControl();
+        if (!q) return;
+        iEd = (CEikEdwin*)q->ControlByLayoutOrNull(EDataLayout);
+        if (!iEd) return;
+        iEd->RemoveFlagFromUserFlags(CEikEdwin::ENoLineOrParaBreaks);
+        iEd->AddFlagToUserFlags(CEikEdwin::EResizable);         // the box grows with the text
+        iEd->SetMaximumHeightInLines(KAskLines);
+    }
+    TKeyResponse OfferKeyEventL(const TKeyEvent& aKey, TEventCode aType)
+    {
+        if (iEd && aKey.iCode == EKeyEnter)         // else it means OK
+            return iEd->OfferKeyEventL(aKey, aType);
+        return CAknTextQueryDialog::OfferKeyEventL(aKey, aType);
+    }
+private:
+    CEikEdwin* iEd;
+};
+
+static TInt AskL(const TDesC& aTitle, TDes& aText)
+{
+    CAskText* d = new (ELeave) CAskText(aText);
+    CleanupStack::PushL(d);
+    d->SetPromptL(aTitle);
+    CleanupStack::Pop(d);
+    d->SetPredictiveTextInputPermitted(ETrue);
+    d->PrepareLC(R_AVKON_DIALOG_QUERY_VALUE_TEXT);
+    d->SetMaxLength(aText.MaxLength());
+    return d->RunLD();
+}
+
+PyObject* tl_ask(PyObject*, PyObject* aArgs)
+{
+    Py_UNICODE *s, *t;
+    int n, tn, limit;
+    if (!PyArg_ParseTuple(aArgs, "u#u#i", &s, &n, &t, &tn, &limit))
+        return NULL;
+    limit = Max(1, Min(limit, 4096));
+    HBufC* title = TPtrC((const TUint16*)s, n).Alloc();
+    HBufC* text = HBufC::New(limit);
+    if (!title || !text) {
+        delete title;
+        delete text;
+        return PyErr_NoMemory();
+    }
+    TPtr p(text->Des());
+    p.Copy(TPtrC((const TUint16*)t, Min(tn, limit)));
+    TInt ok = 0;
+    TInt err;
+    Py_BEGIN_ALLOW_THREADS
+    TRAP(err, ok = AskL(*title, p));
+    Py_END_ALLOW_THREADS
+    PyObject* r;
+    if (err)
+        r = Fail(err);
+    else if (ok)
+        r = Py_BuildValue("u#", p.Ptr(), p.Length());
+    else {
+        Py_INCREF(Py_None);
+        r = Py_None;
+    }
+    delete title;
+    delete text;
+    return r;
 }

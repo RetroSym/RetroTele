@@ -1136,6 +1136,16 @@ class App:
             return
         self.net.later(0.2, lambda self=self, msg=msg: self.ask_code(msg))
 
+    def ask_text(self, title, t=u"", limit=1000):
+        """Text of several lines where the phone can; None when cancelled."""
+        if DROID[0] is not None:
+            import tgask
+            return tgask.text(title, t, limit)
+        t = appuifw.query(title, "text", t)
+        if t is not None:
+            t = t.strip()[:limit]
+        return t
+
     def ask_code(self, msg):
         code = appuifw.query(msg + u". Enter it:", "text")
         if not code:
@@ -2022,6 +2032,8 @@ class App:
                  (tr(u"View profile"), self.view_profile),
                  (tr(u"Text size"), self.pick_text_size),
                  (tr(u"Refresh"), self.reload_chat)]
+        if DROID[0] is not None:
+            m = m + sets().clear_items(self, key)
         p = self.client.peer(key)
         if key[0] == "h" and p.get("left"):
             m.append((u"Join " + self.kind_word(key), self.join_current))
@@ -2392,6 +2404,9 @@ class App:
         if not m["service"] or m["out"]:
             items.append(tr(u"Delete"))
             acts.append(lambda self=self, m=m: self.delete_message(m))
+            if DROID[0] is not None and m["id"] > 0:
+                items.append(tr(u"Select"))
+                acts.append(lambda self=self, m=m: self.view.mark(m))
         if m.get("from_key") and m["from_key"] != self.chat_key and not m["out"] and \
                 m["from_key"][0] == "u":
             items.append(tr(u"Message %s") % to_u(self.client.short_name(m["from_key"])))
@@ -3729,6 +3744,9 @@ class App:
 
     def chat_back(self):
         """The right key in a chat: closes the message menu first."""
+        if getattr(self.view, "marks", None) is not None:
+            self.view.mark_end()
+            return
         if isinstance(self.view, tgui.ChatView) and self.view.sheet is not None:
             self.view.close_sheet()
             return
@@ -4105,10 +4123,7 @@ class App:
             return
         caption = u""
         if c == 1:
-            caption = appuifw.query(tr(u"Caption"), "text", u"")
-            if caption is None:
-                caption = u""
-            caption = caption.strip()[:1000]
+            caption = self.ask_text(tr(u"Caption")) or u""
         if len(items) == 1:
             q = u"Send " + one_line(items[0][1], 40) + u" (" + fileinfo.human_size(total) + u")?"
         else:
@@ -4314,43 +4329,50 @@ class App:
         self.client.forward(key, [m["id"]], to, ok, self.send_failed)
 
     def delete_message(self, m):
+        self.delete_many([m])
+
+    def delete_many(self, ms):
+        """Asks for whom, then deletes these messages of the open chat."""
+        if not ms:
+            return
         key = self.chat_key
+        title = tr(u"Delete message?")
+        if len(ms) > 1:
+            title = tr(u"Delete %d messages?") % len(ms)
         choices = [tr(u"Delete for me")]
         revokes = [0]
-        name = self.client.short_name(key)
         if key[0] == "h":
             choices = [tr(u"Delete for everyone")]
             revokes = [1]
-        elif m["out"] or key[0] == "c":
-            if key[0] == "u" and key != "u%d" % (self.client.me or 0):
-                choices.append(tr(u"Delete for me and %s") % to_u(name))
-                revokes.append(1)
-            elif key[0] == "c":
-                choices.append(tr(u"Delete for everyone"))
-                revokes.append(1)
-        elif key[0] == "u" and key != "u%d" % (self.client.me or 0):
-            choices.append(tr(u"Delete for me and %s") % to_u(name))
+        elif key[0] == "c":
+            choices.append(tr(u"Delete for everyone"))
             revokes.append(1)
+        elif key != "u%d" % (self.client.me or 0):
+            choices.append(tr(u"Delete for me and %s") % to_u(self.client.short_name(key)))
+            revokes.append(1)
+        ids = map(lambda m: m["id"], ms)
         if DROID[0] is not None:
-            tick = None
             if len(choices) > 1:
-                tick = choices[1]
-            sets().ask(self, tr(u"Delete message?"), choices[0], tr(u"Delete"),
-                       lambda t, self=self, m=m, r=revokes: self.delete_now(m, r[t]), tick)
+                sets().choose(self, title, choices, None,
+                              lambda i, self=self, k=key, ids=ids, r=revokes: self.delete_now(k, ids, r[i]))
+            else:
+                sets().ask(self, title, choices[0], tr(u"Delete"),
+                           lambda t, self=self, k=key, ids=ids, r=revokes: self.delete_now(k, ids, r[0]))
             return
-        i = appuifw.popup_menu(choices, tr(u"Delete message?"))
+        i = appuifw.popup_menu(choices, title)
         if i is not None:
-            self.delete_now(m, revokes[i])
+            self.delete_now(key, ids, revokes[i])
 
-    def delete_now(self, m, revoke):
-        key = self.chat_key
+    def delete_now(self, key, ids, revoke):
         self.status(tr(u"Deleting..."))
-        mid = m["id"]
+        v = self.view
+        if getattr(v, "marks", None) is not None:
+            v.mark_end()
 
-        def ok(res, self=self, key=key, mid=mid):
+        def ok(res, self=self, key=key, ids=ids):
             self.done_wait()
-            self.messages_deleted(key, [mid])
-        self.client.delete_messages(key, [mid], revoke, ok, self.send_failed)
+            self.messages_deleted(key, ids)
+        self.client.delete_messages(key, ids, revoke, ok, self.send_failed)
 
     def messages_deleted(self, key, ids):
         gone = {}

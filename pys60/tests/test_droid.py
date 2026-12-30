@@ -427,6 +427,18 @@ bad()
 # going to a message scrolls to it
 app.msgs["u1"] = [msg(i, u"line %d" % i) for i in range(1, 60)]; app.chat_key = "u1"; app.screen = "chat"
 c = D.Chat(app, "u1"); app.view = c; app.redraw = c.draw; c.show(); assert c.up_px == 0
+# several messages: Select in the menu, taps, for whom; back ends it; a long press marks as well
+sent = []
+app.client.delete_messages = lambda key, ids, revoke, ok, err: sent.append((key, ids, revoke))
+app.message_menu(app.msgs["u1"][-1]); dict([l[:2] for l in c.pop.items])[u"Select"](); c.close_pop(); c.draw(); bad()
+assert c.marks == {59: 1} and c.foot(None, 360, 614) == (614, 614)
+c.touch_act(("msg", 57)); c.body_long(9, 9, ("msg", 56)); c.touch_act(("msg", 56)); c.swipe(1, 200, 300); assert sorted(c.marks) == [58, 59]
+h = tgui.hit_find(c.hits, 340, 28); c.draw(); assert h == c.mark_delete, h
+h(); assert c.pop.title == u"Delete 2 messages?" and len(c.pop.items) == 2, c.pop.title
+act = c.pop.items[1][1]; c.close_pop(); act(); assert sent == [("u1", [58, 59], 1)] and c.marks is None
+c.mark(app.msgs["u1"][3]); app.chat_back(); assert c.marks is None and app.view is c
+c.mark(app.msgs["u1"][3]); c.touch_act(("msg", 3)); assert c.marks is None; bad()
+del app.client.delete_messages
 app.jump_to_message("u1", 5); bad(); assert c.up_px > 500 and c.flash == 5 and app.jump_mid is None, c.up_px
 # the camera of a chat: a photo, then a video
 app.back_to_chat(); c = D.Chat(app, "u1"); app.view = c; app.redraw = c.draw; c.show(); bad()
@@ -436,6 +448,14 @@ v.begin(); assert v.state == "ready"
 cam.state = videonote.callvideo.S_RUNNING
 cam.img = Image.new((360, 480)); cam.img_size = (360, 480); cam.last_dec = 1; v.draw(); bad()
 assert cam.params() == "S 640 480 15 1000 0 0 70 90" and cam.shape() == (480, 640)
+# flash: only where the camera has it; off, auto, on; the lamp in video; kept for the next photo
+assert v.flash_next not in [z[4] for z in v.hits]
+cam.on_status("T 1 0 480 640 100 100 0 0 1 0 0 1 0 139"); v.draw(); bad(); assert v.flash_next in [z[4] for z in v.hits]
+v.flash_next(); assert sent[-1] == "X 1"; v.flash_next(); assert sent[-1] == "X 2"; bad()
+v.swap(); assert sent[-1] == "X 0"; v.flash_next(); assert sent[-1] == "X 128"; v.swap(); assert sent[-1] == "X 2"; v.flash_next(); assert sent[-1] == "X 0"
+# the old picture stays, dark, until the other camera has one; no second change meanwhile
+cam.img_cam = 0; v.flip(); assert sent[-1] == "C 1" and v.changing() and v.shown; n = len(sent); v.flip(); assert len(sent) == n; bad()
+cam.img_cam = 1; assert not v.changing(); v.flip(); cam.img_cam = 0; v.draw(); bad()
 v.begin(); assert v.state == "work" and sent[-1] == "J " + v.rec.base + ".j"; bad()
 cam.on_status("J -4 90"); assert v.state == "ready"; bad()
 v.begin(); open(v.rec.base + ".j", "wb").write("x"); cam.on_status("J 0 90")
@@ -444,7 +464,9 @@ tgplay.cb["thumb"](0, 960, 1280); app.net.q[:] = app.net.q[-1:]; app.net.run(); 
 assert tgplay.calls[-1][1:] == (v.rec.base + ".jpg", 480, 0, 1), tgplay.calls[-1]
 tgplay.cb["thumb"](0, 360, 480); assert v.state == "review" and v.last.size == (360, 480); v.draw(); bad()
 assert not os.path.exists(v.rec.base + ".j")
-v.go_back(); assert v.state == "ready" and app.view is v; bad()             # back: once more
+assert "T" in sent and not v.rec.live()                                 # the camera is off while one looks at it
+v.go_back(); assert v.state == "ready" and app.view is v and v.changing(); bad()             # back: once more
+cam.state = videonote.callvideo.S_RUNNING; assert not v.changing()
 v.begin(); cam.on_status("J 0 90"); tgplay.cb["thumb"](0, 960, 1280); app.net.q[:] = app.net.q[-1:]; app.net.run(); tgplay.cb["thumb"](0, 360, 480)
 open(v.rec.base + ".jpg", "wb").write("jpg"); v.caption = u"cap"; v.send()
 assert app.screen == "chat" and ups[-1][1] == v.rec.base + ".jpg" and ups[-1][4:] == (u"cap", None), ups[-1]

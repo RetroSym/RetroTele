@@ -134,11 +134,14 @@ class Shop:
         if self.bad.has_key(name):
             return None
         if self.have.has_key(name):
-            if self.made[0] == S.turn and self.made[1] >= 4:
-                self.changed()                  # the rest in the next picture: they take time
-                return None
+            most = 4
+            if S.moving():
+                most = S.slide is None
             if self.made[0] != S.turn:
                 self.made = (S.turn, 0)
+            if self.made[1] >= most:
+                self.changed()                  # the rest in the next picture: they take time
+                return None
             self.made = (S.turn, self.made[1] + 1)
             try:
                 n, w, h, frames = S.make(S.lib.sticker, to_u(self.dir + name + ".stk"))
@@ -179,6 +182,27 @@ class Shop:
             self.armed = 1
             self.app.net.later(secs, self.work)
 
+    def last(self):
+        """In a chat stickers come after everything else: 1 while others still load. Where nothing
+        moves for 10 s they go on."""
+        a = self.app
+        v = a.view
+        busy = 0
+        if a.screen == "chat" and getattr(v, "pop", None) is None:
+            busy = a.loading_older or a.media.jobs or a.media.running or a.avatars.queue
+            for d in a.client.coming:
+                if not d.get("sticker") and not d.get("stop"):
+                    busy = 1
+        now = time.time()
+        if not busy:
+            self.since = 0
+            return 0
+        if not self.since:
+            self.since = now
+        return now - max(self.since, a.client.came) < 10
+
+    since = 0
+
     def work(self):
         self.armed = 0
         if glview.STAGE.moving():
@@ -186,6 +210,9 @@ class Shop:
             return
         if self.jobs:
             self.check()
+        if self.want and self.last():
+            self.arm(0.3)
+            return
         while self.want and len(self.loads) < 3:
             best = None                         # what was painted last, from its top
             for k in self.want.keys():
@@ -221,7 +248,7 @@ class Shop:
                 self.lists = {}                 # asked again when the panel opens
             self.arm(0.1)
         self.loads[name] = 1
-        self.app.client.download(src, raw, ok, fail)
+        self.app.client.download(src, raw, ok, fail)["sticker"] = 1
 
     # ------------------------------------------------ tgstick.exe
 

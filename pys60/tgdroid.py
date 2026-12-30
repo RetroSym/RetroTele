@@ -596,7 +596,7 @@ def bars(keys):
 NOW = [None]            # the View on the screen
 
 # menu line -> icon
-ICONS = [(u"Gallery", "gallery"), (u"File", "file"), (u"Reply", "reply"), (u"Forward", "fwd"), (u"Copy text", "copy"), (u"Copy link", "link"), (u"Use this proxy", "link"),
+ICONS = [(u"Gallery", "gallery"), (u"File", "file"), (u"Reply", "reply"), (u"Forward", "fwd"), (u"Copy text", "copy"), (u"Copy link", "link"), (u"Use this proxy", "link"), (u"Select", "check"),
          (u"Delete", "del"), (u"Edit", "pen"), (u"React", "smile"), (u"Save file", "save"),
          (u"Save video", "save"), (u"Save voice message", "save"), (u"Save audio", "save"),
          (u"Save picture (original)", "save"), (u"View picture", "photo"),
@@ -2186,6 +2186,7 @@ class Chat(View, OldChatView):
         self.flash = None        # message id shown brighter after a jump
         self.newest = None
         self.want = None         # a message index to bring on the screen
+        self.marks = None        # {id: 1} while messages are being selected
 
     # ------------------------------------------------ data
 
@@ -2894,8 +2895,51 @@ class Chat(View, OldChatView):
 
     # ------------------------------------------------ the screen
 
+    # ------------------------------------------------ selecting messages
+
+    def mark(self, m):
+        """Selects a message or lets it go; the last one ends it."""
+        if self.marks is None:
+            if self.app.inline is not None:
+                self.app.cancel_compose()           # the text stays as a draft
+            if self.app.view is not self:
+                return
+            self.marks = {}
+        k = m["id"]
+        if self.marks.has_key(k):
+            del self.marks[k]
+        elif k > 0 and len(self.marks) < 100:       # Telegram's limit for one request
+            self.marks[k] = 1
+        if not self.marks:
+            self.marks = None
+        self.draw()
+
+    def mark_end(self):
+        self.marks = None
+        self.draw()
+
+    def marked(self):
+        return filter(lambda m, d=self.marks or {}: d.has_key(m["id"]), self.messages())
+
+    def mark_bar(self, g, w):
+        P = pal()
+        g.rectangle((0, 0, w, 56), fill=P["head"])
+        self.round_press(g, 25, 28, self.mark_end)
+        icon(g, "close", 25, 28, WHITE)
+        self.hit(0, 0, w, 56, ("none",))
+        self.hit(0, 0, 54, 56, self.mark_end)
+        txt(g, 66, 34, str(len(self.marked())).decode("ascii"), WHITE, "head")
+        self.round_press(g, w - 27, 28, self.mark_delete)
+        icon(g, "del", w - 27, 28, WHITE)
+        self.hit(w - 60, 0, w, 56, self.mark_delete)
+
+    def mark_delete(self):
+        self.app.delete_many(self.marked())
+
     def foot(self, g, w, h):
         """(top of the input bar, bottom of it)."""
+        if self.marks is not None:
+            return h, h
         bottom = h
         if self.edit_lines and self.kbd:
             bottom = h - KEYBOARD
@@ -2956,6 +3000,8 @@ class Chat(View, OldChatView):
                 self.row_press(g, 0, y1, w, y2, a)
                 if self.flash == it[1][0]["id"]:
                     veil(g, 0, y1, w, y2, 0, P["accent"], 60)
+                if self.marks is not None and self.marks.has_key(it[1][0]["id"]):
+                    veil(g, 0, y1, w, y2, 0, P["accent"], 90)
             last = n
             n = n + 1
             if y <= lo:
@@ -2979,10 +3025,14 @@ class Chat(View, OldChatView):
             self.hit(cx - 28, cy - 28, w, cy + 26, self.to_newest)
         if fb < h:
             g.rectangle((0, fb, w, h), fill=0)
-        self.input_bar(g, w, ft, fb)
+        if self.marks is None:
+            self.input_bar(g, w, ft, fb)
         if pin is not None:
             self.pin_bar(g, w, pin)
-        self.chat_bar(g, w)
+        if self.marks is None:
+            self.chat_bar(g, w)
+        else:
+            self.mark_bar(g, w)
         if self.itimer is None and self.pop is None and not g.gl:
             self.later("itimer", 0.08, self.ahead)
 
@@ -3332,14 +3382,20 @@ class Chat(View, OldChatView):
             msgs = self.messages()
             if a[1] < len(msgs):
                 self.sel = a[1]
-                self.app.message_tap(msgs[a[1]])
+                if self.marks is not None:
+                    self.mark(msgs[a[1]])
+                else:
+                    self.app.message_tap(msgs[a[1]])
 
     def body_long(self, x, y, a):
         if type(a) is type(()) and a[0] == "msg":
             msgs = self.messages()
             if a[1] < len(msgs):
                 self.sel = a[1]
-                self.app.message_menu(msgs[a[1]])
+                if self.marks is not None:
+                    self.mark(msgs[a[1]])
+                else:
+                    self.app.message_menu(msgs[a[1]])
         elif type(a) is type(()) and a[0] == "field":
             self.field_menu(x)
 
@@ -3349,7 +3405,7 @@ class Chat(View, OldChatView):
             return
         if not to_left and x0 < 80:
             self.app.net.later(0, self.go_back)
-        elif to_left and self.app.client.can_write(self.key_):
+        elif to_left and self.marks is None and self.app.client.can_write(self.key_):
             a = tgui.hit_find(self.hits, x0, y0)
             msgs = self.messages()
             if type(a) is type(()) and a[0] == "msg" and a[1] < len(msgs) and \
@@ -4250,7 +4306,7 @@ class Gallery(View, tgui.CanvasView):
         if self.picked:
             y = h - 60
             g.rectangle((0, y, w, h), fill=P["head"])
-            t = self.caption or tr(u"Add a caption...")
+            t = self.caption.replace(u"\n", u" ") or tr(u"Add a caption...")
             txt(g, 20, y + 36, fit(g, t, "text", w - 110), self.caption and WHITE or P["sub"], "text")
             self.hit(0, y, w - 84, h, self.write)
             disc(g, w - 68, y - 22, 56, P["accent"])
@@ -4303,9 +4359,9 @@ class Gallery(View, tgui.CanvasView):
             self.draw()
 
     def write(self):
-        t = appuifw.query(tr(u"Caption"), "text", self.caption)
+        t = self.app.ask_text(tr(u"Caption"), self.caption)
         if t is not None:
-            self.caption = t.strip()[:1000]
+            self.caption = t
         self.draw()
 
     def send(self):
@@ -4409,7 +4465,45 @@ class VideoNote(View, tgui.CanvasView):
         return self.shown
 
     def flip(self):
-        self.rec.cam.switch_camera()
+        if not self.changing():
+            self.rec.cam.switch_camera()
+            self.draw()
+
+    def changing(self):
+        """The camera asked for has no picture yet: the old one stays, darker."""
+        cam = self.rec.cam
+        if not self.rec.live():
+            return self.last is None and self.shown is not None and not self.rec.broken()
+        return self.last is None and cam.img_cam not in (-1, cam.cam)
+
+    # flash: for photos off, auto or on (kept until the app ends), for films the lamp
+    mode = "video"
+    lamp = 0
+    PHOTO = [0]
+
+    def flash_now(self):
+        if self.mode == "photo":
+            return self.PHOTO[0]
+        return self.lamp and videonote.LIGHT
+
+    def flash_next(self):
+        if self.mode == "photo":
+            self.PHOTO[0] = (self.PHOTO[0] + 1) % 3
+        else:
+            self.lamp = not self.lamp
+        self.rec.cam.set_flash(self.flash_now())
+        self.draw()
+
+    def flash_part(self):
+        """For the bar, where the camera has one."""
+        cam = self.rec.cam
+        need = videonote.LIGHT
+        if self.mode == "photo":
+            need = 3
+        if self.state not in ("ready", "rec") or not self.rec.live() or cam.flashes & need != need:
+            return []
+        n = self.flash_now()
+        return [((n == 0 and "flashoff") or (n == 1 and "flashauto") or "flash", self.flash_next)]
 
     def send(self):
         if self.state == "review":
@@ -4454,6 +4548,8 @@ class VideoNote(View, tgui.CanvasView):
             centred(g, x, x + D, y + D / 2 + 6, t, P["grey"], "small")
         else:
             g.blit(im, target=(x, y), mask=round_mask(D))
+            if self.changing():
+                veil(g, x, y, x + D, y + D, D / 2, 0, 140)
         if not chip:
             g.ellipse((x - 5, y - 5, x + D + 5, y + D + 5), outline=P["line"], width=4)
         secs = self.ms / 1000.0
@@ -4502,6 +4598,7 @@ class VideoNote(View, tgui.CanvasView):
         right = []
         if self.state == "ready":
             right = [("file", self.app.video_from_file)]
+        right = right + self.flash_part()
         self.bar(g, w, tr(u"Video message"), self.app.client.short_name(self.chat), right)
 
 
@@ -4524,6 +4621,7 @@ class CameraShot(VideoNote):
 
     def open(self):
         glview.STAGE.trim()
+        self.rec.cam.flash = self.flash_now()
         self.rec.open(videonote.callvideo.CAM_REAR)
         self.tick()
 
@@ -4533,13 +4631,10 @@ class CameraShot(VideoNote):
             self.shown = f[0]
         return self.shown
 
-    def flip(self):
-        self.shown = None
-        VideoNote.flip(self)
-
     def swap(self):
         if self.state == "ready":
             self.mode = self.mode == "photo" and "video" or "photo"
+            self.rec.cam.set_flash(self.flash_now())
             self.draw()
 
     def begin(self):
@@ -4603,6 +4698,8 @@ class CameraShot(VideoNote):
             self.gen = gen + 1
             self.photo = out
             self.state = "review"
+            # both together leave the phone's caption box no graphics memory: it hangs
+            self.rec.cam.off()
             self.draw()
         side = self.BOX[1]
         if self.rec.cam.shape()[0] > self.rec.cam.shape()[1]:
@@ -4613,15 +4710,16 @@ class CameraShot(VideoNote):
         if self.photo is None:
             self.app.close_note()
             return
-        self.photo = self.last = None           # the camera still runs: the next try
+        self.photo = self.last = None
+        self.rec.cam.start(self.rec.cam.cam)    # the next try
         self.caption = u""
         self.state = "ready"
         self.draw()
 
     def write(self):
-        t = appuifw.query(tr(u"Caption"), "text", self.caption)
+        t = self.app.ask_text(tr(u"Caption"), self.caption)
         if t is not None:
-            self.caption = t.strip()[:1000]
+            self.caption = t
         self.draw()
 
     def send(self):
@@ -4656,6 +4754,8 @@ class CameraShot(VideoNote):
             x = (w - iw) / 2
             y = self.TOP + (bh - ih) / 2
             g.blit(im, target=(x, y))
+            if self.changing():
+                veil(g, x, y, x + iw, y + ih, 0, 0, 140)
             if c is not None and c.out:
                 g.hole(x, y, iw, ih, 0)
         if c is not None:
@@ -4694,7 +4794,7 @@ class CameraShot(VideoNote):
                     glass(g, w / 2 - 36, self.TOP + bh / 2 - 36, 72, 0, 110)
                     icon(g, "play", w / 2, self.TOP + bh / 2, WHITE)
                 self.hit(0, self.TOP, w, self.TOP + bh, self.watch)
-            t = self.caption or tr(u"Add a caption...")
+            t = self.caption.replace(u"\n", u" ") or tr(u"Add a caption...")
             txt(g, 20, mid + 6, fit(g, t, "text", w - 110), self.caption and WHITE or P["grey"], "text")
             self.hit(0, self.TOP + bh, w - 84, h, self.write)
             disc(g, w - 68, mid - 28, 56, P["accent"])
@@ -4708,6 +4808,7 @@ class CameraShot(VideoNote):
         right = []
         if self.state == "review" and self.photo is not None:
             right = [("del", self.drop)]
+        right = right + self.flash_part()
         self.bar(g, w, self.app.client.short_name(self.chat), sub, right)
 
 

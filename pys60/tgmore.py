@@ -149,12 +149,13 @@ class More:
             {"_": "inputFolderPeer", "peer": self.input_peer(key), "folder_id": on}]},
             self.with_updates(on_ok), on_err)
 
-    def clear_history(self, key, revoke, keep, on_ok, on_err):
+    def clear_history(self, key, revoke, keep, on_ok, on_err, top=0):
         """Deletes the messages of a private chat or small group, for the other side too
-        (revoke); keep: the chat stays in the list."""
+        (revoke); keep: the chat stays in the list. top: the newest message, for a supergroup
+        (only for me there)."""
         if key[0] == "h":
             self.call({"_": "channels.deleteHistory", "channel": self.input_channel(key),
-                       "max_id": 0}, self.with_updates(on_ok), on_err)
+                       "max_id": top}, self.with_updates(on_ok), on_err)
             return
 
         def ok(res, self=self, key=key, revoke=revoke, keep=keep, on_ok=on_ok, on_err=on_err):

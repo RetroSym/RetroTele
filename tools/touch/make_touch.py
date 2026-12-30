@@ -64,7 +64,7 @@ ICONS = {
     "unarch": ("unarchive", 24), "logout": ("logout", 24), "minus": ("remove_circle_outline", 24),
     "ron": ("radio_button_checked", 24), "roff": ("radio_button_unchecked", 24),
     "star": ("star", 24), "history": ("history", 24), "trend": ("trending_up", 24),
-    "flash": ("flash_on", 26), "done": ("check", 28), "camera30": ("photo_camera", 30),
+    "flash": ("flash_on", 26), "flashoff": ("flash_off", 26), "flashauto": ("flash_auto", 26), "done": ("check", 28), "camera30": ("photo_camera", 30),
 }
 
 

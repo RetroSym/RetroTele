@@ -79,7 +79,7 @@ class C2(Client):
     def forget_recent(self, ok, err): ok(1)
     def other_packs(self, what, ok, err, q=""): self.sent.append((what, q)); ok([DOGS])
     def send_sticker(self, key, s, reply, ok, err): self.sent.append((key, s["id"], reply)); ok(1)
-app.client = C2()
+app.client = C2(); app.client.coming = []; app.client.came = 0
 
 
 def program(name, folder):
@@ -126,6 +126,9 @@ pop = lambda: [q for g in tggl.state["layer"][glview.L_POP] for q in g[4]]
 big = lambda qs, s=176: [q for q in qs if q[3] == s and q[0] in tggl.names and tggl.names[q[0]][1] in (176, 96)]
 assert not big(page())                                    # the emoji stands there first
 assert not os.path.exists(shop.dir + "5b.raw")
+app.client.coming.append({"offset": 0}); had = len(downs); turn(5); assert len(downs) == had and shop.want     # a photo is still coming: stickers wait
+turn(8); assert len(downs) > had                          # it hangs: they go on
+app.client.coming[:] = []
 turn(); c.render(); bad()
 assert len(big(page())) == 3, (big(page()), errors, shop.bad, shop.jobs)      # 77: its big one is bad, the small one shows
 assert sorted([tggl.names[q[0]][1] for q in big(page())]) == [96, 176, 176]

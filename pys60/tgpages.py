@@ -47,9 +47,9 @@ def person(app, key, act, **k):
     return Row("person", to_u(cl.peer_name(key)), act, key=key, **k)
 
 
-def field(name, label, limit=64):
-    """A text field; page.val[name] holds the text."""
-    return Row("field", label, None, name=name, limit=limit)
+def field(name, label, limit=64, many=0):
+    """A text field; page.val[name] holds the text. many: 1 when Enter begins a new line."""
+    return Row("field", label, None, name=name, limit=limit, lines_ok=many)
 
 
 class Page(D.View, tgui.CanvasView):
@@ -325,10 +325,13 @@ class Page(D.View, tgui.CanvasView):
         """The keyboard for a field."""
         if self.at == r.name and self.kbd:
             return
-        self.edit(r.name, r.limit)
+        self.edit(r.name, r.limit, r.lines_ok)
 
-    def edit(self, name, limit):
+    many = 0               # 1: Enter begins a new line in this field
+
+    def edit(self, name, limit, many=0):
         self.unfocus()
+        self.many = many
         self.at = name
         self.limit = limit
         self.reveal = 1
@@ -356,7 +359,8 @@ class Page(D.View, tgui.CanvasView):
         self.app.net.later(ed.EVERY, lambda self=self, ed=ed: self.look(ed))
 
     def typed(self, kbd, cur, text):
-        text = text.replace(u"\n", u" ")
+        if not self.many:
+            text = text.replace(u"\n", u" ")
         if len(text) > self.limit:
             text = text[:self.limit]
             self.ed.mod.set(self.ed.box, text)
