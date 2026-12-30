@@ -212,6 +212,14 @@ for dark in (1, 0):
     c.go_back(); assert c.pop is None and app.screen == "chat"
     c.stickers(); c.attach(); c.close_pop()
     c.to_newest(); bad()
+    # the picture beside a message opens that person's profile, not the message
+    x1, y1, x2, y2, a = [z for z in c.hits if type(z[4]) is tuple and z[4][0] == "who"][0]
+    m = app.msgs["h5"][a[1]]; opened = []; app.view_profile = lambda *w: opened.append(w)
+    px = (y1 + y2) / 2
+    assert x2 == 54 and tgui.hit_find(c.hits, 20, px) == a and tgui.hit_find(c.hits, 100, px)[0] == "msg"
+    c.touch_act(a); assert opened == [(m["from_key"], ("h5", m["id"]))], opened
+    c.body_long(20, px, a); assert c.pop is not None and len(opened) == 1; c.go_back()
+    del app.view_profile
 
     # new messages do not move the page while older ones are read
     c.scroll_by(-500); c.render(); was = c.up_px

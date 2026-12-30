@@ -2998,6 +2998,9 @@ class Chat(View, OldChatView):
                 y2 = min(y + it[2], ft)
                 self.hit(0, y1, w, y2, a)
                 self.row_press(g, 0, y1, w, y2, a)
+                lay = it[1][1]
+                if lay.get("face") and lay["last"]:
+                    self.hit(0, max(y + it[2] - 50, y1), 54, y2, ("who", it[3]))
                 if self.flash == it[1][0]["id"]:
                     veil(g, 0, y1, w, y2, 0, P["accent"], 60)
                 if self.marks is not None and self.marks.has_key(it[1][0]["id"]):
@@ -3378,17 +3381,20 @@ class Chat(View, OldChatView):
     def touch_act(self, a):
         if a[0] == "field":
             self.tap_field(self.last[0], self.last[1])
-        elif a[0] == "msg":
+        elif a[0] in ("msg", "who"):
             msgs = self.messages()
             if a[1] < len(msgs):
                 self.sel = a[1]
                 if self.marks is not None:
                     self.mark(msgs[a[1]])
+                elif a[0] == "who" and msgs[a[1]].get("from_key"):
+                    m = msgs[a[1]]
+                    self.app.view_profile(m["from_key"], (self.key_, m["id"]))
                 else:
                     self.app.message_tap(msgs[a[1]])
 
     def body_long(self, x, y, a):
-        if type(a) is type(()) and a[0] == "msg":
+        if type(a) is type(()) and a[0] in ("msg", "who"):
             msgs = self.messages()
             if a[1] < len(msgs):
                 self.sel = a[1]
@@ -3408,7 +3414,7 @@ class Chat(View, OldChatView):
         elif to_left and self.marks is None and self.app.client.can_write(self.key_):
             a = tgui.hit_find(self.hits, x0, y0)
             msgs = self.messages()
-            if type(a) is type(()) and a[0] == "msg" and a[1] < len(msgs) and \
+            if type(a) is type(()) and a[0] in ("msg", "who") and a[1] < len(msgs) and \
                     not msgs[a[1]]["service"]:
                 self.app.net.later(0, lambda self=self, m=msgs[a[1]]: self.app.compose(m["id"]))
 
@@ -3631,7 +3637,7 @@ class Profile(View, OldProfileView):
             stamp(g, "fab", w - 78, fy - 6, 0)
             disc(g, w - 70, fy, 56, P["accent"])
             icon(g, "text", w - 42, fy + 28, WHITE)
-            self.hit(w - 74, fy - 4, w, fy + 60, app.back_to_chat)
+            self.hit(w - 74, fy - 4, w, fy + 60, app.profile_write)
         self.still(g)
         self.bar(g, w, u"")
 

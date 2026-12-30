@@ -25,7 +25,7 @@ Not supported yet / known issues:
 - **Bluetooth and wired headsets in calls.** They are ignored: calls always use the phone microphone and the phone speaker or earpiece (key 2 toggles); RetroTele asks the phone to keep the call audio on its own speaker/earpiece even when a headset is connected. (Modern earbuds such as the Galaxy Buds 2 Pro connect to the N79 for music (A2DP) only. An experimental Bluetooth routing exists behind a config flag, see docs/CALL-277-SPEC.md.)
 - If call audio ever stays silent, restart the phone (the Nokia VoIP audio service can get stuck).
 
-## Symbian^3, Anna and Belle phones (touch): 0.39.0, pre-release
+## Symbian^3, Anna and Belle phones (touch): 0.39.2, pre-release
 
 <p>
 <img src="docs/screens/808-chat.jpg" width="180" alt="A chat with a video and a sticker">
@@ -49,9 +49,11 @@ S60v3 phones is separate and still uses 1.4.5. The screens follow **Telegram for
 - chat list with real profile pictures, unread badges and ticks
 - chats with message bubbles, profile pictures beside group messages, pictures, voice messages that
   play in the bubble, files, polls, reactions, day labels, the pinned message and a jump-to-newest button
+- in a group, a tap on the picture beside a message opens that person's profile
 - typing inside the chat with the phone's own split keyboard, which stays open after Send; an emoji
   panel; reply (swipe a message to the left) and edit
-- voice and video calls: front and rear camera, tap the small picture to swap it with the big one
+- voice and video calls: front and rear camera, tap the small picture to swap it with the big one. Video can
+  also be turned on and off during a voice call (not when the other side is on a current Telegram Desktop)
 - a gallery of the phone's photos and videos to pick from (up to 10 at once, with a caption); other
   files go through the file list
 - stickers as in Telegram for Android: still, animated and video stickers show and move in the chat;
@@ -84,14 +86,16 @@ S60v3 phones is separate and still uses 1.4.5. The screens follow **Telegram for
 
 The softkeys are hidden in the chat, which gets their space; the phone's status bar stays.
 
-**Tested on a Nokia 808 with 0.39.0** (30 December 2026): the proxy settings, a proxy link in a chat, the
+**Tested on a Nokia 808 with 0.39.2** (30 December 2026): a voice call to an official Telegram app in which
+video was turned on, with both pictures; a tap on the picture beside a group message, which opens the profile.
+
+With 0.39.0 (the same day): the proxy settings, a proxy link in a chat, the
 way back to a direct connection when the proxy cannot be reached (about 9 seconds), the phone's own
 questions and lists; a photo with a caption of three lines, sent and shown; flash and lamp; recording a
 video and looking at it; a message of two lines; selecting two messages and deleting them in Saved
 Messages. The camera shows its first picture 0.7 to 0.8 seconds after it is started (its start used to
 take about 4 seconds), the other camera 1.1 seconds after the switch. Lists move at 61 frames a second,
-page slides at 61 to 66. Not tried on a phone: deleting for everyone, actually clearing a history, and
-video calls with the changed camera program (it was only run by itself in its call mode). **No working proxy was
+page slides at 61 to 66. Not tried on a phone: deleting for everyone and actually clearing a history. **No working proxy was
 tried on a phone:** MTProto and SOCKS5 were tested on a PC against stand-in proxies only.
 
 With 0.38.0 (29 December 2026), not repeated since: photos and a video with the in-chat camera,
@@ -105,8 +109,7 @@ messages; full-screen video; sending from the gallery.
 Measured on the 808 in 0.38.0: lists 60 to 61 frames a second, page slides 59 to 63, menus 55 to 66. Also
 run on the 808 with the limits for 256 MB phones (lists still 60 to 61) and with the graphics chip turned
 off (about 24 ms for a picture).
-**Not tested:** any phone other than the 808 (the E6's wide screen was only drawn on a PC); a call that is answered
-in this version (one rang and was ended); adding, removing or archiving sticker packs, favourites, the pack
+**Not tested:** any phone other than the 808 (the E6's wide screen was only drawn on a PC); adding, removing or archiving sticker packs, favourites, the pack
 search; zooming with two fingers; saving changes to the profile, privacy, folders or devices; incoming
 calls; a new sign-in; sending a reaction; forum topics.
 Known limits: one account; no emoji-to-sticker suggestions; stickers in the panel stand still; custom
@@ -123,7 +126,7 @@ Install:
 2. Install `pips.sis`, then `Python_2.0.0.sis` (Python for S60 2.0.0).
 3. If *RetroTele S^3* 0.35.0 is installed, uninstall it. This version has another UID (0xE7A3D5B8) and
    would sit beside it. The login in `RetroTele\` is kept.
-4. Install `RetroTele-Symbian3-0.39.0.sis`, on E: or the drive you like.
+4. Install `RetroTele-Symbian3-0.39.2.sis`, on E: or the drive you like.
 
 Sign in with a **QR code** (Telegram > Settings > Devices > Link Desktop Device). The phone-number
 login stays as a fallback.

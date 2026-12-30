@@ -238,6 +238,13 @@ for key, line in (("u1", u"Block"), ("u3", u"Add to contacts"), ("h5", u"Members
         look()
         if line == u"Members": assert len(rows()) == 2
         back(); assert app.screen == "profile", app.screen
+# somebody who wrote in the group: known only by name, so asked for through the message
+app.chat_key = "h5"; app.client.peer("u1")["min"] = 1; app.view_profile("u1", ("h5", 9)); run()
+iu = last("users.getFullUser")["id"]
+assert (iu["_"], iu["msg_id"], iu["user_id"]) == ("inputUserFromMessage", 9, 1) and app.view.key_ == "u1", iu
+app.client.peer("u1")["min"] = 0; app.view_profile(app.profile_key); run()
+assert last("users.getFullUser")["id"]["_"] == "inputUser" and app.chat_key == "h5"
+went = []; app.open_chat = went.append; app.profile_write(); del app.open_chat; assert went == ["u1"]
 app.chat_key = "h5"; app.view_profile(); run(); dict(appuifw.app.menu)[u"Invite link"](); run(); assert app.clipboard == u"https://t.me/+abc"
 S.edit_contact(app, "u1"); look(); app.view.tools[0][1](); run(); assert last("contacts.addContact")["id"]["user_id"] == 1
 # shared media: a kind, its messages, more of them, and the way to one

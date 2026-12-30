@@ -1376,4 +1376,29 @@ for chosen, want in ((["2.7.7"], "2.7.7"), (["7.0.0"], "7.0.0")):
     c.call_connected(cs, {"protocol": {"library_versions": chosen}, "connections": []})
     assert c.call_version == want, (chosen, c.call_version)
     c.cs = None
+# video needs 2.7.7: only that is offered, unless the other app could not take it
+offer = lambda cs: c.protocol_for(cs)["library_versions"]
+c.set_call_version("auto")
+both = ["7.0.0", "2.7.7"]
+def ends(why):
+    cs = c.new_call("u7", 1); cs["id"] = 5
+    o = offer(cs)
+    if why.find("_") >= 0:
+        c.call_fail(cs, tgclient.RpcError(406, why))
+    else:
+        c.call_update({"_": "phoneCallDiscarded", "id": 5, "reason": {"_": "phoneCallDiscardReason" + why}})
+    return o
+assert ends("Busy") == ["2.7.7"] and ends("Missed") == ["2.7.7"] and ends("Hangup") == ["2.7.7"]
+assert ends("Disconnect") == ["2.7.7"] and app.cfg.get("no_277") == "u7"
+assert ends("Missed") == both and ends("Disconnect") == both       # failed with both too: not the reason
+assert ends("CALL_PROTOCOL_COMPAT_LAYER_INVALID") == ["2.7.7"] and offer(c.new_call("u7", 1)) == both
+cs = c.new_call("u7", 1); cs["kb"] = "\0" * 256
+c.call_connected(cs, {"protocol": {"library_versions": ["2.7.7"]}, "connections": []})
+assert offer(c.new_call("u7", 1)) == ["2.7.7"] and app.cfg.get("no_277") == ""
+for lib, want in ((["10.0.0", "2.7.7", "7.0.0"], ["2.7.7"]), (["7.0.0", "11.0.0"], both)):
+    c.cs = None
+    c.call_update({"_": "phoneCallRequested", "participant_id": c.me, "id": 6, "access_hash": 1,
+                   "admin_id": 7, "protocol": {"library_versions": lib}})
+    assert offer(c.cs) == want and not c.cs.get("video"), lib
+c.cs = None
 print "auto call version OK"

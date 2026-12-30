@@ -11,7 +11,7 @@ import sys
 import appuifw
 import e32
 
-VERSION = u"0.39.0"  # single source of truth: build_sis.sh reads this
+VERSION = u"0.39.2"  # single source of truth: build_sis.sh reads this
 SUPPORT = "https://github.com/RetroSym/RetroTele#support"      # shown in About, also as a QR code
 APP = u"RetroTele"
 
@@ -518,6 +518,7 @@ class App:
         self.toast_text = None
         self.toast_gen = 0
         self.call_gen = 0
+        self.profile_key = None     # whose profile was opened last
         self.call_timer = 0
         self.call_audio = None
         self.call_video = None
@@ -996,6 +997,8 @@ class App:
             default = "1"
         self.client.verify = self.cfg.get("verify", default) == "1"
         self.client.set_call_version("auto")       # 7.0.0 or 2.7.7, whichever the server picks
+        for k in self.cfg.get("no_277", "").split():
+            self.client.no_277[k] = 1
         if os.path.exists(self.client.V7_FLAG):
             self.client.set_call_version("7.0.0")  # test: offer 7.0.0 only
         boot_log("call version %s" % self.client.call_mode)
@@ -3662,10 +3665,12 @@ class App:
         elif DROID[0] is None or not px().offer(self, b.get("url", "")):
             appuifw.note(u"Link:\n" + to_u(b.get("url", "")), "info")
 
-    def view_profile(self):
-        key = self.chat_key
+    def view_profile(self, key=None, via=None):
+        """The open chat's profile, or that of somebody who wrote in it (via: see get_profile)."""
+        key = key or self.chat_key
         if key is None:
             return
+        self.profile_key = key
         self.screen = "profile"
         self.set_screen("large")
         v = tgui.ProfileView(self, key)
@@ -3679,11 +3684,21 @@ class App:
             if self.view is v:
                 self.profile_menu(v)
                 v.draw()
-        self.client.get_profile(key, got, self.load_failed)
+
+        self.client.get_profile(key, got, self.load_failed, via)
+
+    def profile_write(self):
+        """Send message in a profile: back to its chat, or to the person's own chat."""
+        key = self.view.key_
+        if key == self.chat_key:
+            self.back_to_chat()
+            return
+        self.leave_topic()
+        self.open_chat(key)
 
     def profile_menu(self, v):
         key = v.key_
-        menu = [(tr(u"Send message"), self.back_to_chat)]
+        menu = [(tr(u"Send message"), self.profile_write)]
         if key[0] == "u" and self.client.peer(key)["kind"] == "user":
             menu.append((tr(u"Telegram call"), lambda self=self, k=key: self.telegram_call(k)))
             menu.append((tr(u"Video call"), lambda self=self, k=key: self.telegram_call(k, 1)))
@@ -3713,7 +3728,7 @@ class App:
             else:
                 self.show_toast(tr(u"Unmuted"), to_u(self.client.peer_name(key)))
             if self.screen == "profile":
-                self.view_profile()
+                self.view_profile(self.profile_key)
         self.client.set_mute(key, flag, ok, self.load_failed)
 
     def chat_info(self):
@@ -4689,6 +4704,9 @@ class App:
                 self.client.call_version == "2.7.7" and getattr(ca, "v277", 0) and
                 hasattr(ca, "set_video"))
 
+    def no_277_changed(self):
+        self.cfg.set("no_277", " ".join(self.client.no_277.keys()))
+
     def call_video_on(self):
         cv = self.call_video
         return cv is not None and cv.active()
@@ -5121,7 +5139,7 @@ class App:
         elif ret in ("chat", "record", "compose", "film") and self.chat_key is not None:
             self.back_to_chat()
         elif ret == "profile" and self.chat_key is not None:
-            self.view_profile()
+            self.view_profile(self.profile_key)
         elif ret == "page" and self.pages:
             sets().T.show(self)
         else:

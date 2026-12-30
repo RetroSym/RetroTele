@@ -546,7 +546,7 @@ def home(app):
         app.show_welcome()
         tgui.right_key(app.exit, u"Exit")
     elif was == "profile" and app.chat_key is not None:
-        app.view_profile()
+        app.view_profile(app.profile_key)
     elif was == "chat" and app.chat_key is not None:
         app.back_to_chat()
     else:

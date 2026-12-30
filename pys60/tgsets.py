@@ -1409,7 +1409,7 @@ def drop_contact(app, key):
             app.contacts = None
             app.client.peer(key)["contact"] = 0
             if app.screen == "profile":
-                app.view_profile()
+                app.view_profile(app.profile_key)
         app.client.delete_contact(key, ok, app.load_failed)
     ask(app, tr(u"Delete contact"), to_u(app.client.peer_name(key)), tr(u"Delete"), go)
 

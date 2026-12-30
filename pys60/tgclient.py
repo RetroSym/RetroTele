@@ -596,6 +596,8 @@ class Client(tgmore.More):
         self.verify = 0        # full msg_key check on received data (slow)
         self.call_protocol = self.CALL_PROTOCOL
         self.call_version = "2.4.4"
+        self.call_mode = ""
+        self.no_277 = {}            # "u<id>" of people whose app could not take a 2.7.7 call
         self.me = None
         uid = store.get("user_id")
         if uid:
@@ -961,7 +963,7 @@ class Client(tgmore.More):
                 "phone": u.get("phone") or "", "contact": u.get("contact", 0),
                 "username": u.get("username") or "", "photo": photo,
                 "premium": u.get("premium", 0), "photo_id": photo_id, "photo_dc": photo_dc,
-                "status": status, "members": 0}
+                "status": status, "members": 0, "min": u.get("min", 0)}
         if old is not None:
             if not info["hash"]:
                 info["hash"] = old.get("hash", 0)
@@ -1491,8 +1493,9 @@ class Client(tgmore.More):
                 "loc": {"_": "inputPeerPhotoFileLocation", "peer": self.input_peer(key),
                         "photo_id": p["photo_id"]}}
 
-    def get_profile(self, key, on_ok, on_err):
-        """Bio / description and member count: {"about", "members", "calls"}."""
+    def get_profile(self, key, on_ok, on_err, via=None):
+        """Bio / description and member count: {"about", "members", "calls"}. via: (chat key,
+        message id) where the person was seen, for one the server only told us the name of."""
         def ok(res, self=self, key=key, on_ok=on_ok):
             full = res.get("full_user") or res.get("full_chat") or {}
             d = {"about": full.get("about") or "", "members": 0,
@@ -1511,6 +1514,9 @@ class Client(tgmore.More):
             ip = self.input_peer(key)
             if ip["_"] == "inputPeerSelf":
                 iu = {"_": "inputUserSelf"}
+            elif via is not None and self.peer(key).get("min"):
+                iu = {"_": "inputUserFromMessage", "peer": self.input_peer(via[0]),
+                      "msg_id": via[1], "user_id": ip["user_id"]}
             else:
                 iu = {"_": "inputUser", "user_id": ip["user_id"],
                       "access_hash": ip["access_hash"]}
@@ -1651,12 +1657,32 @@ class Client(tgmore.More):
                                           "10.0.0", "11.0.0", "12.0.0", "13.0.0"]}
         elif cs.get("video") and self.call_version != "2.4.4":
             p = self.CALL_PROTOCOL_277          # our 7.0.0 engine has no video
+        elif self.call_mode == "auto" and self.want_277(cs):
+            # offered both, the server takes 7.0.0: video could never be turned on in this call
+            p = self.CALL_PROTOCOL_277
         else:
             p = self.call_protocol
+        cs["only_277"] = p is self.CALL_PROTOCOL_277
         self.log("call announces protocol: udp_p2p=%s udp_reflector=%s layers %s-%s versions=%s" % (
             p.get("udp_p2p"), p.get("udp_reflector"), p.get("min_layer"), p.get("max_layer"),
             str(p.get("library_versions"))))
         return p
+
+    def want_277(self, cs):
+        """2.7.7 is the engine that can turn video on during a call. A caller tells us whether
+        their app has it; our own calls use it unless it failed with this person before."""
+        if cs["out"]:
+            return not self.no_277.has_key(cs["key"])
+        return "2.7.7" in ((cs.get("peer_protocol") or {}).get("library_versions") or [])
+
+    def set_no_277(self, key, no):
+        if (no and 1 or 0) == self.no_277.has_key(key):
+            return
+        if no:
+            self.no_277[key] = 1
+        else:
+            del self.no_277[key]
+        self.ui.no_277_changed()
 
     def set_call_version(self, version):
         """'2.4.4' (legacy, works with modded/old clients), '2.7.7' (official
@@ -1719,6 +1745,9 @@ class Client(tgmore.More):
 
     def call_fail(self, cs, e):
         if cs["state"] != "ended":
+            if cs["out"] and cs.get("only_277") and (e.message.find("PROTOCOL") >= 0 or
+                                                     e.message.find("VERSION") >= 0):
+                self.set_no_277(cs["key"], 1)
             self.call_state(cs, "ended", "Call failed: " + e.message)
             self.ui.call_changed()
 
@@ -1893,6 +1922,7 @@ class Client(tgmore.More):
                 self.call_version = "7.0.0"
             elif "2.7.7" in chosen:
                 self.call_version = "2.7.7"
+                self.set_no_277(cs["key"], 0)
             self.log("call engine %s (server chose %s)" % (self.call_version, str(chosen)))
         self.log("call custom_parameters: %s" % str(c.get("custom_parameters")))
         if self.call_version == "mimic":
@@ -1924,6 +1954,8 @@ class Client(tgmore.More):
             cs["peer_protocol"] = pr
             if c.get("video") and "2.7.7" in (pr.get("library_versions") or []):
                 cs["video"] = 1
+            if self.want_277(cs):
+                self.set_no_277(cs["key"], 0)
             self.log("call incoming protocol: udp_p2p=%s udp_reflector=%s min_layer=%s "
                      "max_layer=%s versions=%s" % (pr.get("udp_p2p"), pr.get("udp_reflector"),
                      pr.get("min_layer"), pr.get("max_layer"), str(pr.get("library_versions"))))
@@ -1938,6 +1970,9 @@ class Client(tgmore.More):
         if n == "phoneCallDiscarded":
             self.log("call discarded: %s" % str(c))
             r = (c.get("reason") or {}).get("_", "")
+            if cs["out"] and not cs["start"] and r in ("", "phoneCallDiscardReasonDisconnect"):
+                # maybe answered by an app without 2.7.7 (current Desktop): the next one offers both
+                self.set_no_277(cs["key"], cs.get("only_277"))
             text = "Call ended"
             if r == "phoneCallDiscardReasonBusy":
                 text = "Call ended (busy)"
